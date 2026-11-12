@@ -23,7 +23,8 @@ KERNEL_ENTRY_PA := 0x80200000
 OBJDUMP := rust-objdump --arch-name=riscv64
 OBJCOPY := rust-objcopy --binary-architecture=riscv64
 
-CHAPTER ?= $(shell git rev-parse --abbrev-ref HEAD | sed -E 's/ch([0-9])/\1/')
+# UTcore 从训练营 ch5 派生，使用 main 和功能分支时仍构建第五章应用。
+CHAPTER ?= 5
 TEST ?= $(CHAPTER)
 BASE ?= 1
 
@@ -49,7 +50,7 @@ $(KERNEL_BIN): kernel
 kernel:
 	@make -C ../user build TEST=$(TEST) CHAPTER=$(CHAPTER) BASE=$(BASE)
 	@echo Platform: $(BOARD)
-	@cargo build $(MODE_ARG)
+	@cargo build $(MODE_ARG) --locked
 
 clean:
 	@cargo clean

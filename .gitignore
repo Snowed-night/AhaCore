@@ -7,6 +7,7 @@ ci-user/
 user/
 target/
 Cargo.lock
+!os/Cargo.lock
 os/src/link_app.S
 os/last-*
 os/.gdb_history

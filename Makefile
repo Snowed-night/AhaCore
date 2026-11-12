@@ -1,3 +1,12 @@
+.DEFAULT_GOAL := build
+BASE ?= 1
+OFFLINE ?= 1
+
+# 基线入口：先构建第五章用户程序和内核，run 再启动 QEMU。
+.PHONY: build run
+build run:
+	$(MAKE) -C os $@ BASE=$(BASE) OFFLINE=$(OFFLINE)
+
 CONTAINER_NAME ?= rcore-container-qemu8
 DOCKER_NAME ?= rcore-docker-qemu8
 .PHONY: docker build_docker attach_docker rebuild_docker fmt
