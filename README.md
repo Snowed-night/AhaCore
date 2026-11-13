@@ -1,16 +1,56 @@
-# UTcore
+## 
+```text
+ _   _ _____
+| | | |_   _|___ ___  _ __ ___
+| | | | | |/ __/ _ \| '__/ _ \
+| |_| | | | (_| (_) | | |  __/
+ \___/  |_|\___\___/|_|  \___|
 
-UTcore 是基于 LearningOS rCore 训练营第五章的 RISC-V 教学内核，用于操作系统设计赛原理赛道的模块实验。当前版本提供可构建、可启动、可运行第五章基础测例的起点。
+```
 
-## 基线来源
+UTcore 是一套以 [LearningOS rCore](https://learningos.cn/rCore-Tutorial-Guide/index.html) 的 `ch5` 为上游的操作系统内核实验。
 
-| 组件 | 来源 |
-| --- | --- |
-| 内核 | [LearningOS 训练营仓库](https://github.com/LearningOS/2026a-rcore-Alayfolk64) 的 `ch5`，提交 `1480adce36ca2c85e2d1b20d2d6f5c2458203c2c` |
-| 用户程序和基础测例 | [LearningOS/rCore-Tutorial-Test](https://github.com/LearningOS/rCore-Tutorial-Test) 的提交 `a0593662ad55d670ba8c27ce1763347cd0dd552f`，作为 `user/` 子模块 |
-| 启动固件 | 上游自带 RustSBI 0.4.1，版本、校验值和许可见 [bootloader](bootloader/) |
+实验指导：[第五章练习](https://learningos.cn/rCore-Tutorial-Guide/chapter5/4exercise.html)  
+用户程序和基础测例：[LearningOS/rCore-Tutorial-Test](https://github.com/LearningOS/rCore-Tutorial-Test)
 
-Git 历史保留上游内核的原始提交。UTcore 第一版固定测试子模块和内核依赖，提供独立的构建、运行入口。上游许可证保留在 [LICENSE](LICENSE)，课程用法见 [上游课程说明](docs/learningos-course.md)。
+## 上游内核已有内容
+
+| 模块 | 已实现内容 | 主要代码位置 |
+| --- | --- | --- |
+| 启动与初始化 | RustSBI 引导，进入内核，初始化内存、异常处理和首个进程 | `entry.asm`、`main.rs` |
+| 异常与系统调用 | 保存和恢复用户现场，分发系统调用，处理时钟中断及用户程序异常 | `trap/`、`syscall/` |
+| 虚拟内存 | Sv39 三级页表，独立用户地址空间，读、写、执行和用户访问权限 | `mm/page_table.rs`、`mm/memory_set.rs` |
+| 物理内存 | 物理页帧分配、清零和回收，通过 `FrameTracker` 管理页面生命周期 | `mm/frame_allocator.rs` |
+| 内核堆 | 为内核中的动态容器和对象提供内存分配 | `mm/heap_allocator.rs` |
+| 用户堆 | `sbrk` 调整堆边界，增长时分配页面，收缩时解除映射并回收页面 | `task/task.rs`、`mm/memory_set.rs` |
+| 进程管理 | PID 分配、独立内核栈、父子关系；`fork` 立即复制用户页面，`exec` 替换程序，`exit/waitpid` 完成退出和回收 | `task/`、`syscall/process.rs` |
+| 进程调度 | FIFO 就绪队列与时钟抢占组成时间片轮转；支持 `yield` 主动让出 CPU | `task/manager.rs`、`task/processor.rs`、`trap/mod.rs` |
+| 程序加载 | 用户程序在构建时嵌入内核，运行时按名称查找 ELF 并建立地址空间 | `loader.rs`、`mm/memory_set.rs` |
+| 控制台 I/O | 通过 SBI 读写控制台，提供标准输入 `read` 和标准输出 `write` | `sbi.rs`、`syscall/fs.rs` |
+
+代码路径均相对于 `os/src/`。
+
+## 待完成的基线内核
+
+在现有 `ch5` 内核上补齐进程调度、进程创建、内存映射和时间查询。完成后运行课程测例，固定通过验证的版本，作为后续扩展实验的对照。
+
+| 模块 | 待完善内容 | 验证方法 |
+| --- | --- | --- |
+| 进程调度 | 实现进程优先级设置和 Stride 调度 | 让不同优先级的进程持续计算，检查 CPU 时间份额是否大致与优先级成正比 |
+| 进程管理 | 实现 `spawn`，直接加载指定程序并创建子进程 | 检查子进程能否运行、退出，父进程能否通过 `waitpid` 回收 |
+| 内存管理 | 实现匿名 `mmap` 和 `munmap`，检查地址范围和访问权限 | 验证映射后可读写、重复映射会被拒绝、解除映射后访问会触发缺页 |
+| 时间查询 | 实现 `sys_get_time`，将秒和微秒写入用户空间 | 连续查询时间，检查返回值及时间格式，并验证结果随时间推进 |
+
+
+### 预定基线内核验收
+
+| 验收内容 | 使用测例 | 预期结果 |
+| --- | --- | --- |
+| 启动与交互 | QEMU RISC-V、`ch5b_user_shell` | 内核正常启动，用户 shell 能接收命令、运行程序并返回提示符。 |
+| 已有功能回归 | `ch5b_usertest`、训练营基础检查器 | 控制台输出、主动让出 CPU、`fork/exec`、进程退出与回收、`sbrk` 堆增长和收缩符合预期。访问已释放页面时触发预期缺页。 |
+| 新增功能 | `ch5_usertest`、训练营实验检查器 | `spawn` 创建的子进程可运行并回收；匿名映射按权限访问，重复映射被拒绝，解除映射后访问触发缺页；时间查询返回有效的秒和微秒，读数随时间推进。 |
+| Stride 调度 | `ch5_stride` | 六个进程均能完成。各进程的运行次数除以优先级后，最大值与最小值之比小于 `1.5`。 |
+| 国赛基础功能补充 | 国赛 `basic` 的 `getpid`、`fork`、`yield` 源码适配版 | 返回正确的进程标识；父子进程分别执行，子进程退出后可被回收；多个进程主动让出 CPU 后均能继续运行并完成。 |
 
 ## 构建与运行
 
@@ -32,15 +72,3 @@ cargo +nightly-2024-05-02 install cargo-binutils --version 0.4.0 --locked
 
 内核 ELF 位于 `os/target/riscv64gc-unknown-none-elf/release/os`。根目录构建入口默认选择第五章基础测例（`BASE=1`）。
 
-## 内核范围
-
-- 已有 Sv39 用户地址空间、物理页帧分配、`sbrk` 堆增长和基础控制台 I/O。
-- 已有 `fork`、`exec`、`waitpid` 和进程退出。应用在构建时嵌入内核，`fork` 会立即复制用户页面。
-- 当前调度器是 FIFO 就绪队列加时钟抢占。相关代码位于 `os/src/task/` 和 `os/src/trap/`。
-- Stride、`spawn`、`mmap/munmap` 和课程时间查询仍是上游实验任务。信号量与阻塞唤醒可作为后续扩展。
-
-基础测例用于验证运行环境和现有内核功能。课程完整评测另有实验要求，见 [第五章练习](https://learningos.cn/rCore-Tutorial-Guide/chapter5/4exercise.html)。
-
-## 基线验证
-
-在 WSL Ubuntu 上使用 `make run` 启动 QEMU，运行 `ch5b_usertest`。11 个用例均运行完成，串口输出 `Basic usertests passed!`。其中 10 个用例退出码为 0，`ch4b_sbrk` 在故意写入已释放页面时按预期触发缺页，退出码为 -2。
