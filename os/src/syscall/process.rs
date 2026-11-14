@@ -6,7 +6,7 @@ use crate::{
     mm::{translated_refmut, translated_str},
     task::{
         add_task, current_task, current_user_token, exit_current_and_run_next,
-        suspend_current_and_run_next,
+        suspend_current_and_run_next, TaskControlBlock,
     },
 };
 
@@ -141,14 +141,23 @@ pub fn sys_sbrk(size: i32) -> isize {
     }
 }
 
-/// YOUR JOB: Implement spawn.
-/// HINT: fork + exec =/= spawn
-pub fn sys_spawn(_path: *const u8) -> isize {
-    trace!(
-        "kernel:pid[{}] sys_spawn NOT IMPLEMENTED",
-        current_task().unwrap().pid.0
-    );
-    -1
+/// Create a child process directly from a named executable.
+pub fn sys_spawn(path: *const u8) -> isize {
+    let name = translated_str(current_user_token(), path);
+    let Some(elf) = get_app_data_by_name(&name) else {
+        return -1;
+    };
+
+    let parent = current_task().unwrap();
+    let child = Arc::new(TaskControlBlock::new(elf));
+    let pid = child.getpid();
+    child.inner_exclusive_access().parent = Some(Arc::downgrade(&parent));
+    parent
+        .inner_exclusive_access()
+        .children
+        .push(Arc::clone(&child));
+    add_task(child);
+    pid as isize
 }
 
 // YOUR JOB: Set task priority.
