@@ -27,6 +27,7 @@ OBJCOPY := rust-objcopy --binary-architecture=riscv64
 CHAPTER ?= 5
 TEST ?= $(CHAPTER)
 BASE ?= 1
+UT_TESTS ?= 0
 
 # Disassembly
 DISASM ?= -x
@@ -48,7 +49,11 @@ $(KERNEL_BIN): kernel
 	@$(OBJCOPY) $(KERNEL_ELF) --strip-all -O binary $@
 
 kernel:
+ifeq ($(UT_TESTS),1)
+	+@python3 ../UTtests/build_user.py $(MAKE) -C ../user build TEST=$(TEST) CHAPTER=$(CHAPTER) BASE=$(BASE)
+else
 	@make -C ../user build TEST=$(TEST) CHAPTER=$(CHAPTER) BASE=$(BASE)
+endif
 	@echo Platform: $(BOARD)
 	@cargo build $(MODE_ARG) --locked
 
