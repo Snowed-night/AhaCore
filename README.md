@@ -72,3 +72,13 @@ cargo +nightly-2024-05-02 install cargo-binutils --version 0.4.0 --locked
 
 内核 ELF 位于 `os/target/riscv64gc-unknown-none-elf/release/os`。根目录构建入口默认选择第五章基础测例（`BASE=1`）。
 
+## UTcore 自有回归测试
+
+测试脚本放在 [UTtests/](UTtests/)，用户态 Rust 测例放在 `UTtests/user/`。现有第五章基础测例沿用 `ch5b_*.rs` 命名，由构建流程一并嵌入内核。
+
+```sh
+python3 UTtests/test_exec_heap.py
+```
+
+手动运行时，在 WSL 终端执行 `make run UT_TESTS=1`，启动后在 QEMU 的 `>>` 提示符输入 `ch5b_exec_heap_probe`。如果还要加载课程作业测例，启动时加上 `BASE=2`。问题原因和预期结果见 [exec 堆边界修复](docs/exec-heap-fix.md)。
+
