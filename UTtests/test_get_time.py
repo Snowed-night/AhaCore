@@ -1,4 +1,4 @@
-"""构建 UTcore 并通过 QEMU shell 验证 get_time 的 tick 换算与主机时钟一致。"""
+"""构建 UTcore 并通过 QEMU shell 验证 get_time 的 tick 换算与跨页写回。"""
 
 import os
 import re
@@ -10,8 +10,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PROBE = "ch5b_gettime_probe"
+CROSSPAGE = "ch5b_gettime_crosspage"
 EXPECTED = 2.0
 TOLERANCE = 0.15
+CASE_TIMEOUT = 60
+EXIT_ZERO = re.compile(r"(?m)^Shell: Process \d+ exited with code 0\r?$")
 
 
 def build_kernel():
@@ -34,7 +37,7 @@ def pump(qemu, output, deadline):
     return True
 
 
-def read_until(qemu, output, marker, timeout=30):
+def read_until(qemu, output, marker, timeout=CASE_TIMEOUT):
     """持续读取串口直到 output 中出现 marker，返回该 marker 到达的时刻。"""
     needle = marker.encode("ascii")
     deadline = time.monotonic() + timeout
@@ -46,12 +49,49 @@ def read_until(qemu, output, marker, timeout=30):
     return time.monotonic()
 
 
-def decode(output):
-    return output.decode("utf-8", errors="replace")
+def check_output(app, output, marker):
+    """断言输出里有成功标记且进程退出码为 0。"""
+    text = output.decode("utf-8", errors="replace")
+    for line in text.splitlines():
+        if line.startswith(("GETTIME_", "CROSSPAGE ")):
+            print(line)
+    if "panicked at" in text:
+        raise RuntimeError(f"{app} 触发内核 panic：\n{text}")
+    if marker not in text or not EXIT_ZERO.search(text):
+        raise RuntimeError(f"{app} 未通过：\n{text}")
+    print(f"{app}: PASS")
+    return text
+
+
+def run_case(qemu, app, marker):
+    """跑一个不需要额外计时的测例。"""
+    output = bytearray()
+    qemu.stdin.write(app.encode("ascii") + b"\r")
+    read_until(qemu, output, ">> ")
+    return check_output(app, output, marker)
+
+
+def run_timed(qemu):
+    """跑计时探针，用宿主的 monotonic 时钟核对探针自报的 2 秒。"""
+    output = bytearray()
+    qemu.stdin.write(PROBE.encode("ascii") + b"\r")
+    begin = read_until(qemu, output, "GETTIME_BEGIN")
+    end = read_until(qemu, output, "GETTIME_END")
+    read_until(qemu, output, ">> ")
+    check_output(PROBE, output, "GETTIME PASS")
+
+    elapsed = end - begin
+    print(f"宿主计时：{elapsed:.3f} s（期望 {EXPECTED:.2f} ± {TOLERANCE:.2f} s）")
+    if abs(elapsed - EXPECTED) > TOLERANCE:
+        raise RuntimeError(
+            "内核自报的 2 秒与宿主时钟不符："
+            f"宿主 {elapsed:.3f} s。换算偏快时该值会明显偏小（按 12.5 MHz 计算约"
+            "为 1.6 s），检查 config.rs 的 CLOCK_FREQ 与 timer.rs 的换算。"
+        )
 
 
 def run_tests():
-    """先跑基础回归，再用宿主时钟核对探针自报的 2 秒。"""
+    """依次跑基础回归、计时探针和跨页写回探针。"""
     args = [
         "qemu-system-riscv64", "-machine", "virt", "-nographic",
         "-bios", "bootloader/rustsbi-qemu.bin", "-device",
@@ -62,41 +102,10 @@ def run_tests():
         stderr=subprocess.STDOUT, bufsize=0,
     ) as qemu:
         try:
-            output = bytearray()
-            read_until(qemu, output, ">> ")
-
-            # 基础回归：确认改动没有影响 ch5b 原有测例。
-            output.clear()
-            qemu.stdin.write(b"ch5b_usertest\r")
-            read_until(qemu, output, ">> ")
-            text = decode(output)
-            if "Basic usertests passed!" not in text:
-                raise RuntimeError(f"ch5b_usertest 未通过：\n{text}")
-            print("ch5b_usertest: PASS")
-
-            # 计时探针：探针按内核时间忙等 2 秒，真实耗时由这里的 monotonic 计时给出。
-            output.clear()
-            qemu.stdin.write(PROBE.encode("ascii") + b"\r")
-            begin = read_until(qemu, output, "GETTIME_BEGIN")
-            end = read_until(qemu, output, "GETTIME_END")
-            read_until(qemu, output, ">> ")
-            text = decode(output)
-            for line in text.splitlines():
-                if line.startswith("GETTIME_"):
-                    print(line)
-            if "GETTIME PASS" not in text or not re.search(
-                r"(?m)^Shell: Process \d+ exited with code 0\r?$", text
-            ):
-                raise RuntimeError(f"{PROBE} 未通过：\n{text}")
-
-            elapsed = end - begin
-            print(f"宿主计时：{elapsed:.3f} s（期望 {EXPECTED:.2f} ± {TOLERANCE:.2f} s）")
-            if abs(elapsed - EXPECTED) > TOLERANCE:
-                raise RuntimeError(
-                    "内核自报的 2 秒与宿主时钟不符："
-                    f"宿主 {elapsed:.3f} s。换算偏快时该值会明显偏小（按 12.5 MHz "
-                    "计算约为 1.6 s），检查 config.rs 的 CLOCK_FREQ 与 timer.rs 的换算。"
-                )
+            read_until(qemu, bytearray(), ">> ")
+            run_case(qemu, "ch5b_usertest", "Basic usertests passed!")
+            run_timed(qemu)
+            run_case(qemu, CROSSPAGE, "CROSSPAGE PASS")
         finally:
             qemu.kill()
 

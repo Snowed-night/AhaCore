@@ -6,6 +6,8 @@
 
 判据不能只看内核自报的时间——换算错了它自己也会自圆其说。自有探针 [`ch5b_gettime_probe`](../UTtests/user/ch5b_gettime_probe.rs) 按内核时间忙等 2 秒，并在开始时打印 `GETTIME_BEGIN`、结束时打印 `GETTIME_END`；[`test_get_time.py`](../UTtests/test_get_time.py) 用宿主机的 `time.monotonic()` 夹住这两行，用真实耗时做判据。探针还会验证空指针返回 `-1`（而不是让内核 panic）、`usec` 始终小于 `1e6`、以及时间不会倒退。
 
+另一个探针 [`ch5b_gettime_crosspage`](../UTtests/user/ch5b_gettime_crosspage.rs) 覆盖本 PR 的跨页写回：把 `TimeVal` 的起点放在页内偏移 4088，前 8 字节（`sec`）在页尾、后 8 字节（`usec`）在下一页开头。`copy_to_user` 若只按第一页算长度，`usec` 就会丢；探针同时检查结构体前后各一个字节仍为 0，确认写回没有溢出到边界外。
+
 | 内核版本 | `ch5b_usertest` | 宿主测得的 2 秒忙等耗时 |
 | --- | --- | --- |
 | 上游 `ch5`（12.5 MHz） | 通过 | 约 1.60 s |
@@ -17,4 +19,6 @@
 python3 UTtests/test_get_time.py
 ```
 
-手动观察时用 `make run UT_TESTS=1` 启动，在 `>>` 提示符后输入 `ch5b_gettime_probe`，对比 `GETTIME_END` 前后你在终端上看到的真实间隔。
+脚本按顺序跑 `ch5b_usertest`（回归）、`ch5b_gettime_probe`（计时 + 参数校验）、`ch5b_gettime_crosspage`（跨页写回），任一失败即非零退出。
+
+手动观察时用 `make run UT_TESTS=1` 启动，在 `>>` 提示符后分别输入 `ch5b_gettime_probe` 和 `ch5b_gettime_crosspage`，前者对比 `GETTIME_END` 前后你在终端上看到的真实间隔。
