@@ -183,6 +183,39 @@ pub fn translated_byte_buffer(token: usize, ptr: *const u8, len: usize) -> Vec<&
     v
 }
 
+/// Read a NUL-terminated UTF-8 string from readable user pages.
+pub fn read_user_cstr(token: usize, ptr: *const u8, max_len: usize) -> Option<String> {
+    if ptr.is_null() {
+        return None;
+    }
+
+    let page_table = PageTable::from_token(token);
+    let mut addr = ptr as usize;
+    let mut bytes = Vec::new();
+    while bytes.len() < max_len {
+        let va = VirtAddr::from(addr);
+        if usize::from(va) != addr {
+            return None;
+        }
+        let pte = page_table.translate(va.floor())?;
+        if !pte.flags().contains(PTEFlags::V | PTEFlags::U | PTEFlags::R) {
+            return None;
+        }
+
+        let page = pte.ppn().get_bytes_array();
+        let offset = va.page_offset();
+        let len = (page.len() - offset).min(max_len - bytes.len());
+        let chunk = &page[offset..offset + len];
+        if let Some(end) = chunk.iter().position(|&byte| byte == 0) {
+            bytes.extend_from_slice(&chunk[..end]);
+            return String::from_utf8(bytes).ok();
+        }
+        bytes.extend_from_slice(chunk);
+        addr = addr.checked_add(len)?;
+    }
+    None
+}
+
 /// Translate&Copy a ptr[u8] array end with `\0` to a `String` Vec through page table
 /// 根据用户字符串ptr逐个获得虚拟地址，再通过页表转换为物理地址，返回拼接好的字符串
 pub fn translated_str(token: usize, ptr: *const u8) -> String {

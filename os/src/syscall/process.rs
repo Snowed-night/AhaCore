@@ -3,7 +3,7 @@ use alloc::sync::Arc;
 
 use crate::{
     loader::get_app_data_by_name,
-    mm::{translated_refmut, translated_str},
+    mm::{read_user_cstr, translated_refmut, translated_str},
     task::{
         add_task, current_task, current_user_token, exit_current_and_run_next,
         suspend_current_and_run_next, TaskControlBlock,
@@ -143,7 +143,10 @@ pub fn sys_sbrk(size: i32) -> isize {
 
 /// Create a child process directly from a named executable.
 pub fn sys_spawn(path: *const u8) -> isize {
-    let name = translated_str(current_user_token(), path);
+    // Embedded executable names must terminate within 256 bytes.
+    let Some(name) = read_user_cstr(current_user_token(), path, 256) else {
+        return -1;
+    };
     let Some(elf) = get_app_data_by_name(&name) else {
         return -1;
     };
