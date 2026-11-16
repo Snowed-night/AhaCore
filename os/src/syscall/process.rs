@@ -3,7 +3,7 @@ use alloc::sync::Arc;
 
 use crate::{
     loader::get_app_data_by_name,
-    mm::{read_user_cstr, translated_refmut, translated_str},
+    mm::{read_user_cstr, translated_refmut},
     task::{
         add_task, current_task, current_user_token, exit_current_and_run_next,
         suspend_current_and_run_next, TaskControlBlock,
@@ -16,6 +16,11 @@ pub struct TimeVal {
     pub sec: usize,
     pub usec: usize,
 }
+
+/// Upper bound on a user-supplied program name.
+// Embedded executable names are far shorter than this; the limit keeps a missing
+// terminator from walking the whole address space.
+const MAX_PATH_LEN: usize = 256;
 
 /// task exits and submit an exit code
 pub fn sys_exit(exit_code: i32) -> ! {
@@ -53,8 +58,10 @@ pub fn sys_fork() -> isize {
 
 pub fn sys_exec(path: *const u8) -> isize {
     trace!("kernel:pid[{}] sys_exec", current_task().unwrap().pid.0);
-    let token = current_user_token();
-    let path = translated_str(token, path);
+    // The path comes from user space too: a bogus pointer must yield -1, not a panic.
+    let Some(path) = read_user_cstr(current_user_token(), path, MAX_PATH_LEN) else {
+        return -1;
+    };
     if let Some(data) = get_app_data_by_name(path.as_str()) {
         let task = current_task().unwrap();
         task.exec(data);
@@ -143,8 +150,7 @@ pub fn sys_sbrk(size: i32) -> isize {
 
 /// Create a child process directly from a named executable.
 pub fn sys_spawn(path: *const u8) -> isize {
-    // Embedded executable names must terminate within 256 bytes.
-    let Some(name) = read_user_cstr(current_user_token(), path, 256) else {
+    let Some(name) = read_user_cstr(current_user_token(), path, MAX_PATH_LEN) else {
         return -1;
     };
     let Some(elf) = get_app_data_by_name(&name) else {

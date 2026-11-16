@@ -198,7 +198,10 @@ pub fn read_user_cstr(token: usize, ptr: *const u8, max_len: usize) -> Option<St
             return None;
         }
         let pte = page_table.translate(va.floor())?;
-        if !pte.flags().contains(PTEFlags::V | PTEFlags::U | PTEFlags::R) {
+        if !pte
+            .flags()
+            .contains(PTEFlags::V | PTEFlags::U | PTEFlags::R)
+        {
             return None;
         }
 
@@ -218,6 +221,12 @@ pub fn read_user_cstr(token: usize, ptr: *const u8, max_len: usize) -> Option<St
 
 /// Translate&Copy a ptr[u8] array end with `\0` to a `String` Vec through page table
 /// 根据用户字符串ptr逐个获得虚拟地址，再通过页表转换为物理地址，返回拼接好的字符串
+///
+/// Panics as soon as a page cannot be translated, so it must not be used on
+/// user-supplied pointers: use [`read_user_cstr`] there instead, which returns
+/// `None` and lets the syscall report `-1`. Kept for callers that already know
+/// the buffer is valid, hence the `dead_code` allowance.
+#[allow(dead_code)]
 pub fn translated_str(token: usize, ptr: *const u8) -> String {
     let page_table = PageTable::from_token(token);
     let mut string = String::new();
