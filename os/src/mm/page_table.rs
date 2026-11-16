@@ -179,7 +179,10 @@ pub fn copy_to_user(token: usize, start: usize, bytes: &[u8]) -> bool {
         let Some(pte) = table.translate(va.floor()) else {
             return false;
         };
-        if !pte.flags().contains(PTEFlags::V | PTEFlags::U | PTEFlags::W) {
+        if !pte
+            .flags()
+            .contains(PTEFlags::V | PTEFlags::U | PTEFlags::W)
+        {
             return false;
         }
         let offset = va.page_offset();
