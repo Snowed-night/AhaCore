@@ -17,9 +17,7 @@ pub struct TimeVal {
     pub usec: usize,
 }
 
-/// Upper bound on a user-supplied program name.
-// Embedded executable names are far shorter than this; the limit keeps a missing
-// terminator from walking the whole address space.
+/// Maximum bytes to scan for a program name, including the NUL terminator.
 const MAX_PATH_LEN: usize = 256;
 
 /// task exits and submit an exit code
@@ -58,7 +56,6 @@ pub fn sys_fork() -> isize {
 
 pub fn sys_exec(path: *const u8) -> isize {
     trace!("kernel:pid[{}] sys_exec", current_task().unwrap().pid.0);
-    // The path comes from user space too: a bogus pointer must yield -1, not a panic.
     let Some(path) = read_user_cstr(current_user_token(), path, MAX_PATH_LEN) else {
         return -1;
     };
@@ -109,7 +106,7 @@ pub fn sys_waitpid(pid: isize, exit_code_ptr: *mut i32) -> isize {
     // ---- release current PCB automatically
 }
 
-/// Write the current time as seconds and microseconds to user memory.
+/// Write seconds and microseconds to user memory.
 pub fn sys_get_time(ts: *mut TimeVal, _tz: usize) -> isize {
     let micros = crate::timer::get_time_us();
     let mut bytes = [0; core::mem::size_of::<TimeVal>()];
@@ -152,7 +149,7 @@ pub fn sys_sbrk(size: i32) -> isize {
     }
 }
 
-/// Create a child process directly from a named executable.
+/// Create a child process from an embedded executable.
 pub fn sys_spawn(path: *const u8) -> isize {
     let Some(name) = read_user_cstr(current_user_token(), path, MAX_PATH_LEN) else {
         return -1;

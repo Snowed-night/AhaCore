@@ -78,6 +78,8 @@ cargo +nightly-2024-05-02 install cargo-binutils --version 0.4.0 --locked
 
 ```sh
 python3 UTtests/test_exec_heap.py
+python3 UTtests/test_get_time.py
+python3 UTtests/test_spawn_ptr.py
 ```
 
 手动运行时，在 WSL 终端执行 `make run UT_TESTS=1`，启动后在 QEMU 的 `>>` 提示符输入 `ch5b_exec_heap_probe`。如果还要加载课程作业测例，启动时加上 `BASE=2`。问题原因和预期结果见 [exec 堆边界修复](docs/exec-heap-fix.md)。
