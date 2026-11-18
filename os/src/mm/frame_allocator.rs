@@ -1,5 +1,6 @@
 //! Implementation of [`FrameAllocator`] which
 //! controls all the frames in the operating system.
+//! 分配、回收物理页，并统计当前可用页数。
 use super::{PhysAddr, PhysPageNum};
 use crate::config::MEMORY_END;
 use crate::sync::UPSafeCell;
@@ -37,16 +38,18 @@ impl Drop for FrameTracker {
     }
 }
 
+//帧分配器
 trait FrameAllocator {
     fn new() -> Self;
     fn alloc(&mut self) -> Option<PhysPageNum>;
+    //释放存储器
     fn dealloc(&mut self, ppn: PhysPageNum);
 }
 /// an implementation for frame allocator
 pub struct StackFrameAllocator {
-    current: usize,
-    end: usize,
-    recycled: Vec<usize>,
+    current: usize,                 //未分配的物理页号起点
+    end: usize,                     //可分配物理号上界
+    recycled: Vec<usize>,           //分配后释放的页号
 }
 
 impl StackFrameAllocator {
@@ -109,6 +112,11 @@ pub fn frame_alloc() -> Option<FrameTracker> {
         .exclusive_access()
         .alloc()
         .map(FrameTracker::new)
+}
+
+pub(super) fn available_frames() -> usize {
+    let allocator = FRAME_ALLOCATOR.exclusive_access();
+    allocator.end - allocator.current + allocator.recycled.len()
 }
 
 /// Deallocate a physical page frame with a given ppn

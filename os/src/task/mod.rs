@@ -1,4 +1,5 @@
 //! Task management implementation
+//! 处理进程创建、让出 CPU 和退出时的状态转换。
 //!
 //! Everything about task management, like starting and switching tasks is
 //! implemented here.
@@ -49,7 +50,7 @@ pub fn suspend_current_and_run_next() {
     // ---- release current PCB
 
     // push back to ready queue.
-    add_task(task);
+    manager::requeue_task(task);
     // jump to scheduling cycle
     schedule(task_cx_ptr);
 }

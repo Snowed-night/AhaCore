@@ -30,19 +30,27 @@ UTcore 是一套以 [LearningOS rCore](https://learningos.cn/rCore-Tutorial-Guid
 
 代码路径均相对于 `os/src/`。
 
-## 待完成的基线内核
+## 基线内核
 
-在现有 `ch5` 内核上补齐进程调度、进程创建、内存映射和时间查询。完成后运行课程测例，固定通过验证的版本，作为后续扩展实验的对照。
+在训练营 `ch5` 上补齐匿名映射、Stride 调度、进程创建和时间查询，作为后续扩展实验的对照。内存映射和调度实现沿用 [PR #4](https://github.com/Snowed-night/UTcore/pull/4) 的 `ec61284`，本分支集成 `spawn`、补充注释和统一验收入口。
 
-| 模块 | 待完善内容 | 验证方法 |
+| 模块 | 已完成内容 | 验证方法 |
 | --- | --- | --- |
-| 进程调度 | 实现进程优先级设置和 Stride 调度 | 让不同优先级的进程持续计算，检查 CPU 时间份额是否大致与优先级成正比 |
-| 进程管理 | 实现 `spawn`，直接加载指定程序并创建子进程 | 检查子进程能否运行、退出，父进程能否通过 `waitpid` 回收 |
-| 内存管理 | 实现匿名 `mmap` 和 `munmap`，检查地址范围和访问权限 | 验证映射后可读写、重复映射会被拒绝、解除映射后访问会触发缺页 |
-| 时间查询 | 实现 `sys_get_time`，将秒和微秒写入用户空间 | 连续查询时间，检查返回值及时间格式，并验证结果随时间推进 |
+| 进程调度 | `set_priority` 和 Stride 调度；默认权重 16，最小为 2；累计步长回绕后仍可排序 | `ch5_stride` 六个进程运行量与权重大致成正比 |
+| 进程管理 | `spawn` 直接加载内置程序；`spawn/exec` 校验路径指针和长度 | 创建、退出、回收和无效路径测试 |
+| 内存管理 | 匿名 `mmap/munmap`，校验地址、长度、权限和重叠；支持局部解除映射、fork 复制和页帧回收 | 课程内存测例和 `ch5b_mmap_regression` |
+| 时间查询 | 按 QEMU virt 的 10 MHz 计数换算，支持 `TimeVal` 跨页写回 | `ch5b_gettime_crosspage` |
 
+### 基线验证
 
-### 预定基线内核验收
+在 WSL 终端执行一次完整验收，脚本会构建内核并检查各子程序退出码及 Stride 份额。
+
+```sh
+cd ~/code/oscomp/UTcore
+python3 UTtests/test_baseline.py
+```
+
+QEMU 8.2.2 下，课程基础套件、第五章实验套件和自有回归均通过。六个调度进程的归一化运行量最大／最小为 `1.043`，满足 `< 1.5`。以下记录各项的验证入口。
 
 | 验收内容 | 使用测例 | 预期结果 |
 | --- | --- | --- |
@@ -50,7 +58,8 @@ UTcore 是一套以 [LearningOS rCore](https://learningos.cn/rCore-Tutorial-Guid
 | 已有功能回归 | `ch5b_usertest`、训练营基础检查器 | 控制台输出、主动让出 CPU、`fork/exec`、进程退出与回收、`sbrk` 堆增长和收缩符合预期。访问已释放页面时触发预期缺页。 |
 | 新增功能 | `ch5_usertest`、训练营实验检查器 | `spawn` 创建的子进程可运行并回收；匿名映射按权限访问，重复映射被拒绝，解除映射后访问触发缺页；时间查询返回有效的秒和微秒，读数随时间推进。 |
 | Stride 调度 | `ch5_stride` | 六个进程均能完成。各进程的运行次数除以优先级后，最大值与最小值之比小于 `1.5`。 |
-| 国赛基础功能补充 | 国赛 `basic` 的 `getpid`、`fork`、`yield` 源码适配版 | 返回正确的进程标识；父子进程分别执行，子进程退出后可被回收；多个进程主动让出 CPU 后均能继续运行并完成。 |
+
+手动验证方式，在 WSL 终端执行 `make run BASE=2 UT_TESTS=1`。在 QEMU 的 `>>` 提示符中输入 `ch5_usertest` 运行第五章套件，或输入 `ch5b_mmap_regression` 查看匿名映射回归。
 
 ## 构建与运行
 
@@ -78,6 +87,9 @@ cargo +nightly-2024-05-02 install cargo-binutils --version 0.4.0 --locked
 
 ```sh
 python3 UTtests/test_exec_heap.py
+python3 UTtests/test_get_time.py
+python3 UTtests/test_spawn_ptr.py
+python3 UTtests/test_baseline.py
 ```
 
 手动运行时，在 WSL 终端执行 `make run UT_TESTS=1`，启动后在 QEMU 的 `>>` 提示符输入 `ch5b_exec_heap_probe`。如果还要加载课程作业测例，启动时加上 `BASE=2`。问题原因和预期结果见 [exec 堆边界修复](docs/exec-heap-fix.md)。
