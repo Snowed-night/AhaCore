@@ -343,6 +343,7 @@ impl MemorySet {
         let satp = self.page_table.token();
         unsafe {
             satp::write(satp);
+            //清空快表TLB
             asm!("sfence.vma");
         }
     }

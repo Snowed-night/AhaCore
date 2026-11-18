@@ -117,7 +117,7 @@ pub fn trap_handler() -> ! {
 /// finally, jump to new addr of __restore asm function
 pub fn trap_return() -> ! {
     set_user_trap_entry();
-    let trap_cx_ptr = TRAP_CONTEXT_BASE;
+    let trap_cx_ptr = TRAP_CONTEXT_BASE;   //保存上下文的ptr
     let user_satp = current_user_token();
     extern "C" {
         fn __alltraps();

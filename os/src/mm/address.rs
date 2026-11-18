@@ -21,7 +21,7 @@ pub struct PhysPageNum(pub usize);
 #[derive(Copy, Clone, Ord, PartialOrd, Eq, PartialEq)]
 pub struct VirtPageNum(pub usize);
 
-/// Debugging
+/// Debugging，转16进制
 
 impl Debug for VirtAddr {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
@@ -109,7 +109,7 @@ impl VirtAddr {
         self.0 & (PAGE_SIZE - 1)
     }
 
-    /// Check if the virtual address is aligned by page size
+    /// Check if the virtual address is aligned by page size校正
     pub fn aligned(&self) -> bool {
         self.page_offset() == 0
     }
@@ -156,7 +156,7 @@ impl From<PhysPageNum> for PhysAddr {
 }
 
 impl VirtPageNum {
-    /// Get the indexes of the page table entry
+    /// Get the indexes of the page table entry 取出三级VPN号，每级9位
     pub fn indexes(&self) -> [usize; 3] {
         let mut vpn = self.0;
         let mut idx = [0usize; 3];
@@ -176,17 +176,17 @@ impl PhysAddr {
     }
 }
 impl PhysPageNum {
-    /// Get the reference of page table(array of ptes)
+    /// 将 4 KiB 物理页解释为 512 个 8 字节的页表项。
     pub fn get_pte_array(&self) -> &'static mut [PageTableEntry] {
         let pa: PhysAddr = (*self).into();
         unsafe { core::slice::from_raw_parts_mut(pa.0 as *mut PageTableEntry, 512) }
     }
-    /// Get the reference of page(array of bytes)
+    /// Get the reference of page(array of bytes) 返回4096 个字节的数据
     pub fn get_bytes_array(&self) -> &'static mut [u8] {
         let pa: PhysAddr = (*self).into();
         unsafe { core::slice::from_raw_parts_mut(pa.0 as *mut u8, 4096) }
     }
-    /// Get the mutable reference of physical address
+    /// Get the mutable reference of physical address 返回一个T对象
     pub fn get_mut<T>(&self) -> &'static mut T {
         let pa: PhysAddr = (*self).into();
         pa.get_mut()

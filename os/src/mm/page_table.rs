@@ -39,6 +39,7 @@ impl PageTableEntry {
         PageTableEntry { bits: 0 }
     }
     /// Get the physical page number from the page table entry
+    /// 右移10位，与上44位1掩码清除高位
     pub fn ppn(&self) -> PhysPageNum {
         (self.bits >> 10 & ((1usize << 44) - 1)).into()
     }
@@ -88,6 +89,7 @@ impl PageTable {
         }
     }
     /// Find PageTableEntry by VirtPageNum, create a frame for a 4KB page table if not exist
+    /// VPN映射PPN，不存在创建页表
     fn find_pte_create(&mut self, vpn: VirtPageNum) -> Option<&mut PageTableEntry> {
         let idxs = vpn.indexes();
         let mut ppn = self.root_ppn;
@@ -207,7 +209,7 @@ impl PageTable {
     }
 }
 
-/// Copy bytes into writable user pages, validating the full range before writing.
+/// Validate all destination pages before copying bytes to user space.
 pub fn copy_to_user(token: usize, start: usize, bytes: &[u8]) -> bool {
     if start == 0 {
         return false;
@@ -267,6 +269,42 @@ pub fn translated_byte_buffer(token: usize, ptr: *const u8, len: usize) -> Vec<&
         start = end_va.into();
     }
     v
+}
+
+/// Read a NUL-terminated string from user space.
+pub fn read_user_cstr(token: usize, ptr: *const u8, max_len: usize) -> Option<String> {
+    if ptr.is_null() {
+        return None;
+    }
+
+    let page_table = PageTable::from_token(token);
+    let mut addr = ptr as usize;
+    let mut bytes = Vec::new();
+    while bytes.len() < max_len {
+        let va = VirtAddr::from(addr);
+        if usize::from(va) != addr {
+            return None;
+        }
+        let pte = page_table.translate(va.floor())?;
+        if !pte
+            .flags()
+            .contains(PTEFlags::V | PTEFlags::U | PTEFlags::R)
+        {
+            return None;
+        }
+
+        let page = pte.ppn().get_bytes_array();
+        let offset = va.page_offset();
+        let len = (page.len() - offset).min(max_len - bytes.len());
+        let chunk = &page[offset..offset + len];
+        if let Some(end) = chunk.iter().position(|&byte| byte == 0) {
+            bytes.extend_from_slice(&chunk[..end]);
+            return String::from_utf8(bytes).ok();
+        }
+        bytes.extend_from_slice(chunk);
+        addr = addr.checked_add(len)?;
+    }
+    None
 }
 
 /// Translate&Copy a ptr[u8] array end with `\0` to a `String` Vec through page table

@@ -3,10 +3,10 @@ use alloc::sync::Arc;
 
 use crate::{
     loader::get_app_data_by_name,
-    mm::{translated_refmut, translated_str},
+    mm::{read_user_cstr, translated_refmut},
     task::{
         add_task, current_task, current_user_token, exit_current_and_run_next,
-        suspend_current_and_run_next,
+        suspend_current_and_run_next, TaskControlBlock,
     },
 };
 
@@ -16,6 +16,9 @@ pub struct TimeVal {
     pub sec: usize,
     pub usec: usize,
 }
+
+/// Maximum bytes to scan for a program name, including the NUL terminator.
+const MAX_PATH_LEN: usize = 256;
 
 /// task exits and submit an exit code
 pub fn sys_exit(exit_code: i32) -> ! {
@@ -53,8 +56,9 @@ pub fn sys_fork() -> isize {
 
 pub fn sys_exec(path: *const u8) -> isize {
     trace!("kernel:pid[{}] sys_exec", current_task().unwrap().pid.0);
-    let token = current_user_token();
-    let path = translated_str(token, path);
+    let Some(path) = read_user_cstr(current_user_token(), path, MAX_PATH_LEN) else {
+        return -1;
+    };
     if let Some(data) = get_app_data_by_name(path.as_str()) {
         let task = current_task().unwrap();
         task.exec(data);
@@ -102,7 +106,7 @@ pub fn sys_waitpid(pid: isize, exit_code_ptr: *mut i32) -> isize {
     // ---- release current PCB automatically
 }
 
-/// Write the current time as seconds and microseconds to user memory.
+/// Write seconds and microseconds to user memory.
 pub fn sys_get_time(ts: *mut TimeVal, _tz: usize) -> isize {
     let micros = crate::timer::get_time_us();
     let mut bytes = [0; core::mem::size_of::<TimeVal>()];
@@ -147,14 +151,25 @@ pub fn sys_sbrk(size: i32) -> isize {
     }
 }
 
-/// YOUR JOB: Implement spawn.
-/// HINT: fork + exec =/= spawn
-pub fn sys_spawn(_path: *const u8) -> isize {
-    trace!(
-        "kernel:pid[{}] sys_spawn NOT IMPLEMENTED",
-        current_task().unwrap().pid.0
-    );
-    -1
+/// Create a child process from an embedded executable.
+pub fn sys_spawn(path: *const u8) -> isize {
+    let Some(name) = read_user_cstr(current_user_token(), path, MAX_PATH_LEN) else {
+        return -1;
+    };
+    let Some(elf) = get_app_data_by_name(&name) else {
+        return -1;
+    };
+
+    let parent = current_task().unwrap();
+    let child = Arc::new(TaskControlBlock::new(elf));
+    let pid = child.getpid();
+    child.inner_exclusive_access().parent = Some(Arc::downgrade(&parent));
+    parent
+        .inner_exclusive_access()
+        .children
+        .push(Arc::clone(&child));
+    add_task(child);
+    pid as isize
 }
 
 pub(super) fn sys_set_priority(priority: isize) -> isize {

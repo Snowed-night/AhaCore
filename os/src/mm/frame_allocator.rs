@@ -37,16 +37,18 @@ impl Drop for FrameTracker {
     }
 }
 
+//帧分配器
 trait FrameAllocator {
     fn new() -> Self;
     fn alloc(&mut self) -> Option<PhysPageNum>;
+    //释放存储器
     fn dealloc(&mut self, ppn: PhysPageNum);
 }
 /// an implementation for frame allocator
 pub struct StackFrameAllocator {
-    current: usize,
-    end: usize,
-    recycled: Vec<usize>,
+    current: usize,                 //未分配的物理页号起点
+    end: usize,                     //可分配物理号上界
+    recycled: Vec<usize>,           //分配后释放的页号
 }
 
 impl StackFrameAllocator {
