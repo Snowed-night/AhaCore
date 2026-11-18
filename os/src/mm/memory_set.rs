@@ -1,4 +1,5 @@
 //! Implementation of [`MapArea`] and [`MemorySet`].
+//! 管理地址空间、匿名映射，以及进程退出时的页面回收。
 use super::frame_allocator::available_frames;
 use super::{frame_alloc, FrameTracker};
 use super::{PTEFlags, PageTable, PageTableEntry};
@@ -35,6 +36,7 @@ lazy_static! {
 pub struct MemorySet {
     page_table: PageTable,
     areas: Vec<MapArea>,
+    // 单独记录匿名页，支持局部解除映射和 fork 后独立回收。
     anonymous_pages: BTreeMap<VirtPageNum, FrameTracker>,
 }
 
@@ -77,6 +79,7 @@ impl MemorySet {
         let flags = PTEFlags::from_bits_truncate((prot as u8) << 1) | PTEFlags::U;
         for page in pages {
             if self.try_map_anonymous_page(page, flags).is_none() {
+                // 回收本次已分配的页面，保留原有映射。
                 self.unmap_anonymous_pages(VPNRange::new(pages.get_start(), page));
                 return false;
             }

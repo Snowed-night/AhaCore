@@ -1,4 +1,5 @@
 //! Implementation of [`PageTableEntry`] and [`PageTable`].
+//! 完成页表映射、用户地址访问和空页表回收。
 use super::{frame_alloc, FrameTracker, PhysAddr, PhysPageNum, StepByOne, VirtAddr, VirtPageNum};
 use alloc::string::String;
 use alloc::vec;
@@ -158,6 +159,7 @@ impl PageTable {
     }
 
     fn reclaim_empty_tables(&mut self, vpn: VirtPageNum) {
+        // 从叶级向根部回收空页表，保留仍含有效映射的节点。
         let [root_index, middle_index, _] = vpn.indexes();
         let root_entry = &mut self.root_ppn.get_pte_array()[root_index];
         if !root_entry.is_valid() {

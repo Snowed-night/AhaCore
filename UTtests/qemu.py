@@ -12,9 +12,9 @@ ROOT = Path(__file__).resolve().parents[1]
 PROMPT = b">> "
 
 
-def build_kernel():
+def build_kernel(base=1):
     """使用和手动启动相同的构建选项嵌入自有测例。"""
-    subprocess.run(["make", "build", "BASE=1", "UT_TESTS=1"], cwd=ROOT, check=True)
+    subprocess.run(["make", "build", f"BASE={base}", "UT_TESTS=1"], cwd=ROOT, check=True)
 
 
 def read_prompt(qemu):
@@ -34,8 +34,9 @@ def read_prompt(qemu):
     raise RuntimeError(f"等待 QEMU shell 提示符失败：\n{output.decode(errors='replace')}")
 
 
-def run_tests(cases, *, report_prefix=None):
-    build_kernel()
+def run_tests(cases, *, report_prefix=None, base=1):
+    build_kernel(base)
+    results = {}
     args = [
         "qemu-system-riscv64", "-machine", "virt", "-nographic",
         "-bios", "bootloader/rustsbi-qemu.bin", "-device",
@@ -50,6 +51,7 @@ def run_tests(cases, *, report_prefix=None):
             for app, marker in cases:
                 qemu.stdin.write(app.encode("ascii") + b"\r")
                 output = read_prompt(qemu)
+                results[app] = output
                 if marker not in output or not re.search(
                     r"(?m)^Shell: Process \d+ exited with code 0\r?$", output
                 ):
@@ -61,3 +63,4 @@ def run_tests(cases, *, report_prefix=None):
                 print(f"{app}: PASS")
         finally:
             qemu.kill()
+    return results

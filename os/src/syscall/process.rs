@@ -1,4 +1,5 @@
 //! Process management syscalls
+//! 提供进程、匿名内存映射和调度优先级的系统调用。
 use alloc::sync::Arc;
 
 use crate::{
@@ -121,7 +122,8 @@ pub fn sys_get_time(ts: *mut TimeVal, _tz: usize) -> isize {
     }
 }
 
-pub(super) fn sys_mmap(start: usize, len: usize, prot: usize) -> isize {
+/// Map anonymous user pages.
+pub fn sys_mmap(start: usize, len: usize, prot: usize) -> isize {
     let task = current_task().unwrap();
     let mut inner = task.inner_exclusive_access();
     if inner.memory_set.mmap(start, len, prot) {
@@ -131,7 +133,8 @@ pub(super) fn sys_mmap(start: usize, len: usize, prot: usize) -> isize {
     }
 }
 
-pub(super) fn sys_munmap(start: usize, len: usize) -> isize {
+/// Unmap anonymous user pages.
+pub fn sys_munmap(start: usize, len: usize) -> isize {
     let task = current_task().unwrap();
     let mut inner = task.inner_exclusive_access();
     if inner.memory_set.munmap(start, len) {
@@ -172,7 +175,8 @@ pub fn sys_spawn(path: *const u8) -> isize {
     pid as isize
 }
 
-pub(super) fn sys_set_priority(priority: isize) -> isize {
+/// Set the current process priority.
+pub fn sys_set_priority(priority: isize) -> isize {
     if priority < 2 {
         return -1;
     }

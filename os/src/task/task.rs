@@ -1,4 +1,5 @@
 //! Types related to task management & Functions for completely changing TCB
+//! 维护进程资源、生命周期和 Stride 调度字段。
 use super::TaskContext;
 use super::{kstack_alloc, pid_alloc, KernelStack, PidHandle};
 use crate::config::TRAP_CONTEXT_BASE;
@@ -52,8 +53,8 @@ pub struct TaskControlBlockInner {
     /// Maintain the execution status of the current process
     pub task_status: TaskStatus,
 
-    pub(crate) priority: u64,
-    pub(super) stride_total: u64,
+    pub(crate) priority: u64,      // 优先级权重，初始为 16，最小为 2。
+    pub(super) stride_total: u64,  // 累计调度步长。
 
     /// Application address space
     pub memory_set: MemorySet,

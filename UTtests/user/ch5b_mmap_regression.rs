@@ -1,6 +1,8 @@
+//! 验证匿名映射的范围、权限、fork 隔离和页帧回收。
 #![no_std]
 #![no_main]
 
+#[macro_use]
 extern crate user_lib;
 
 use core::ptr::{read_volatile, write_volatile};
@@ -138,5 +140,6 @@ pub fn main() -> i32 {
     check_unmap();
     check_permissions();
     check_frame_reuse();
+    println!("MMAP PASS");
     0
 }
