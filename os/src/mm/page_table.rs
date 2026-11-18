@@ -99,7 +99,7 @@ impl PageTable {
                 break;
             }
             if !pte.is_valid() {
-                let frame = frame_alloc().unwrap();
+                let frame = frame_alloc()?;
                 *pte = PageTableEntry::new(frame.ppn, PTEFlags::V);
                 self.frames.push(frame);
             }
@@ -128,9 +128,19 @@ impl PageTable {
     /// set the map between virtual page number and physical page number
     #[allow(unused)]
     pub fn map(&mut self, vpn: VirtPageNum, ppn: PhysPageNum, flags: PTEFlags) {
-        let pte = self.find_pte_create(vpn).unwrap();
-        assert!(!pte.is_valid(), "vpn {:?} is mapped before mapping", vpn);
+        assert!(self.try_map(vpn, ppn, flags), "could not map vpn {:?}", vpn);
+    }
+
+    pub(super) fn try_map(&mut self, vpn: VirtPageNum, ppn: PhysPageNum, flags: PTEFlags) -> bool {
+        let Some(pte) = self.find_pte_create(vpn) else {
+            self.reclaim_empty_tables(vpn);
+            return false;
+        };
+        if pte.is_valid() {
+            return false;
+        }
         *pte = PageTableEntry::new(ppn, flags | PTEFlags::V);
+        true
     }
     /// remove the map between virtual page number and physical page number
     #[allow(unused)]
@@ -138,6 +148,43 @@ impl PageTable {
         let pte = self.find_pte(vpn).unwrap();
         assert!(pte.is_valid(), "vpn {:?} is invalid before unmapping", vpn);
         *pte = PageTableEntry::empty();
+    }
+
+    pub(super) fn unmap_and_reclaim(&mut self, vpn: VirtPageNum) {
+        self.unmap(vpn);
+        self.reclaim_empty_tables(vpn);
+    }
+
+    fn reclaim_empty_tables(&mut self, vpn: VirtPageNum) {
+        let [root_index, middle_index, _] = vpn.indexes();
+        let root_entry = &mut self.root_ppn.get_pte_array()[root_index];
+        if !root_entry.is_valid() {
+            return;
+        }
+        let middle_table = root_entry.ppn().get_pte_array();
+        let middle_entry = &mut middle_table[middle_index];
+        if middle_entry.is_valid()
+            && middle_entry
+                .ppn()
+                .get_pte_array()
+                .iter()
+                .all(|pte| !pte.is_valid())
+        {
+            self.release_table(middle_entry);
+        }
+        if middle_table.iter().all(|pte| !pte.is_valid()) {
+            self.release_table(root_entry);
+        }
+    }
+
+    fn release_table(&mut self, entry: &mut PageTableEntry) {
+        let index = self
+            .frames
+            .iter()
+            .position(|frame| frame.ppn == entry.ppn())
+            .unwrap();
+        *entry = PageTableEntry::empty();
+        self.frames.swap_remove(index);
     }
     /// get the page table entry from the virtual page number
     pub fn translate(&self, vpn: VirtPageNum) -> Option<PageTableEntry> {

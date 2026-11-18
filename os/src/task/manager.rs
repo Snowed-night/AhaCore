@@ -4,26 +4,49 @@ use crate::sync::UPSafeCell;
 use alloc::collections::VecDeque;
 use alloc::sync::Arc;
 use lazy_static::*;
+
+const STRIDE_SCALE: u64 = 1 << 63;
+
 ///A array of `TaskControlBlock` that is thread-safe
 pub struct TaskManager {
     ready_queue: VecDeque<Arc<TaskControlBlock>>,
+    virtual_time: u64,
 }
 
-/// A simple FIFO scheduler.
 impl TaskManager {
     ///Creat an empty TaskManager
     pub fn new() -> Self {
         Self {
             ready_queue: VecDeque::new(),
+            virtual_time: 0,
         }
     }
-    /// Add process back to ready queue
-    pub fn add(&mut self, task: Arc<TaskControlBlock>) {
+    fn add(&mut self, task: Arc<TaskControlBlock>) {
+        task.inner_exclusive_access().stride_total = self.virtual_time;
+        self.requeue(task);
+    }
+
+    fn requeue(&mut self, task: Arc<TaskControlBlock>) {
         self.ready_queue.push_back(task);
     }
     /// Take a process out of the ready queue
     pub fn fetch(&mut self) -> Option<Arc<TaskControlBlock>> {
-        self.ready_queue.pop_front()
+        let (index, _) = self
+            .ready_queue
+            .iter()
+            .enumerate()
+            .min_by_key(|(_, task)| {
+                let stride_total = task.inner_exclusive_access().stride_total;
+                stride_total.wrapping_sub(self.virtual_time)
+            })?;
+        let task = self.ready_queue.remove(index)?;
+        {
+            let mut inner = task.inner_exclusive_access();
+            self.virtual_time = inner.stride_total;
+            let stride_increment = STRIDE_SCALE / inner.priority;
+            inner.stride_total = inner.stride_total.wrapping_add(stride_increment);
+        }
+        Some(task)
     }
 }
 
@@ -37,6 +60,10 @@ lazy_static! {
 pub fn add_task(task: Arc<TaskControlBlock>) {
     //trace!("kernel: TaskManager::add_task");
     TASK_MANAGER.exclusive_access().add(task);
+}
+
+pub(super) fn requeue_task(task: Arc<TaskControlBlock>) {
+    TASK_MANAGER.exclusive_access().requeue(task);
 }
 
 /// Take a process out of the ready queue
