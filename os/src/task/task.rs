@@ -56,7 +56,6 @@ pub struct TaskControlBlockInner {
 
     pub(crate) priority: u64, // 保留原系统调用写入的 Stride 权重。
     pub(super) level: usize, // 所在队列的下标，0 为最高优先级。
-    #[allow(dead_code)] // 第 2 关开始扣除配额。
     pub(super) remaining_us: usize, // 本层剩余的 CPU 配额。
 
     /// Application address space

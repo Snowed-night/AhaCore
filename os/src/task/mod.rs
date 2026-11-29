@@ -24,9 +24,12 @@ mod switch;
 mod task;
 
 use crate::loader::get_app_data_by_name;
+use crate::timer::get_time_us;
 use alloc::sync::Arc;
 use lazy_static::*;
 pub use manager::{fetch_task, TaskManager};
+use mlfq::TIME_SLICE_US;
+use processor::{charge_current, restart_accounting};
 use switch::__switch;
 pub use task::{TaskControlBlock, TaskStatus};
 
@@ -37,22 +40,45 @@ pub use processor::{
     current_task, current_trap_cx, current_user_token, run_tasks, schedule, take_current_task,
     Processor,
 };
-/// Suspend the current 'Running' task and run the next task in task list.
+/// 当前任务主动让出 CPU，让调度器重新选择就绪任务。
 pub fn suspend_current_and_run_next() {
-    // There must be an application running.
+    reschedule_current(RescheduleReason::Yield);
+}
+
+/// 触发调度检查的原因。
+pub(crate) enum RescheduleReason {
+    Timer,
+    Yield,
+}
+
+/// 先结算配额，再处理时间片到期或主动让出。
+pub(crate) fn reschedule_current(reason: RescheduleReason) {
+    let exhausted = charge_current(get_time_us());
+    if !exhausted && matches!(reason, RescheduleReason::Timer) {
+        restart_accounting();
+        return;
+    }
+
     let task = take_current_task().unwrap();
-
-    // ---- access current TCB exclusively
-    let mut task_inner = task.inner_exclusive_access();
-    let task_cx_ptr = &mut task_inner.task_cx as *mut TaskContext;
-    // Change status to Ready
-    task_inner.task_status = TaskStatus::Ready;
-    drop(task_inner);
-    // ---- release current PCB
-
-    // push back to ready queue.
+    let task_cx_ptr = {
+        let mut inner = task.inner_exclusive_access();
+        if exhausted {
+            let previous = inner.level;
+            inner.level = (previous + 1).min(TIME_SLICE_US.len() - 1);
+            inner.remaining_us = TIME_SLICE_US[inner.level];
+            if inner.level != previous {
+                debug!(
+                    "[mlfq] demote pid={} from={} to={}",
+                    task.getpid(), previous, inner.level
+                );
+            }
+        }
+        // 主动让出时保留余额，同层轮转从队尾重新排队。
+        inner.task_status = TaskStatus::Ready;
+        &mut inner.task_cx as *mut TaskContext
+    };
     manager::requeue_task(task);
-    // jump to scheduling cycle
+    // 先结束可变借用，切回调度循环后它会再次借用任务状态。
     schedule(task_cx_ptr);
 }
 
