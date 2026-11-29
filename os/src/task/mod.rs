@@ -17,6 +17,7 @@
 mod context;
 mod id;
 mod manager;
+mod mlfq;
 mod processor;
 mod switch;
 #[allow(clippy::module_inception)]

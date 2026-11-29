@@ -1,56 +1,34 @@
 //!Implementation of [`TaskManager`]
-//! 管理就绪队列，按累计步长选择进程。
+//! 提供任务入队和选取入口，由 MLFQ 管理就绪队列。
+use super::mlfq::{MlfqScheduler, QueuePosition};
 use super::TaskControlBlock;
 use crate::sync::UPSafeCell;
-use alloc::collections::VecDeque;
 use alloc::sync::Arc;
 use lazy_static::*;
 
-const STRIDE_SCALE: u64 = 1 << 63;
-
-/// Ready tasks and the current Stride scheduling position.
+/// 任务管理器。
 pub struct TaskManager {
-    ready_queue: VecDeque<Arc<TaskControlBlock>>,
-    virtual_time: u64,
+    mlfq: MlfqScheduler,
 }
 
 impl TaskManager {
     ///Creat an empty TaskManager
     pub fn new() -> Self {
         Self {
-            ready_queue: VecDeque::new(),
-            virtual_time: 0,
+            mlfq: MlfqScheduler::new(),
         }
     }
     fn add(&mut self, task: Arc<TaskControlBlock>) {
-        // 新进程从当前调度位置开始，避免从零追赶已运行的进程。
-        task.inner_exclusive_access().stride_total = self.virtual_time;
+        // 新进程在创建时已设置为 Q0。
         self.requeue(task);
     }
 
     fn requeue(&mut self, task: Arc<TaskControlBlock>) {
-        // 时间片结束或 yield 后保留累计步长。
-        self.ready_queue.push_back(task);
+        self.mlfq.enqueue(task, QueuePosition::Back);
     }
     /// Take a process out of the ready queue
     pub fn fetch(&mut self) -> Option<Arc<TaskControlBlock>> {
-        let (index, _) = self
-            .ready_queue
-            .iter()
-            .enumerate()
-            .min_by_key(|(_, task)| {
-                let stride_total = task.inner_exclusive_access().stride_total;
-                // 按相对位置比较，累计值回绕后仍可排序。
-                stride_total.wrapping_sub(self.virtual_time)
-            })?;
-        let task = self.ready_queue.remove(index)?;
-        {
-            let mut inner = task.inner_exclusive_access();
-            self.virtual_time = inner.stride_total;
-            let stride_increment = STRIDE_SCALE / inner.priority;
-            inner.stride_total = inner.stride_total.wrapping_add(stride_increment);
-        }
-        Some(task)
+        self.mlfq.fetch()
     }
 }
 
