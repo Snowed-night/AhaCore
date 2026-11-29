@@ -79,6 +79,12 @@ pub struct TaskControlBlockInner {
 }
 
 impl TaskControlBlockInner {
+    /// 切换队列层级并开始该层的新一轮配额。
+    pub(super) fn reset_mlfq_level(&mut self, level: usize) {
+        self.level = level;
+        self.remaining_us = TIME_SLICE_US[level];
+    }
+
     /// get the trap context
     pub fn get_trap_cx(&self) -> &'static mut TrapContext {
         self.trap_cx_ppn.get_mut()

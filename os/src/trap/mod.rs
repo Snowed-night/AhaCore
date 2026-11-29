@@ -97,7 +97,7 @@ pub fn trap_handler() -> ! {
         }
         Trap::Interrupt(Interrupt::SupervisorTimer) => {
             set_next_trigger();
-            // 定期检查配额。有余额的任务继续运行。
+            // 定期检查当前任务的配额和调度优先级。
             reschedule_current(RescheduleReason::Timer);
         }
         _ => {

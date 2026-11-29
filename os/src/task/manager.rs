@@ -20,11 +20,11 @@ impl TaskManager {
     }
     fn add(&mut self, task: Arc<TaskControlBlock>) {
         // 新进程在创建时已设置为 Q0。
-        self.requeue(task);
+        self.requeue(task, QueuePosition::Back);
     }
 
-    fn requeue(&mut self, task: Arc<TaskControlBlock>) {
-        self.mlfq.enqueue(task, QueuePosition::Back);
+    fn requeue(&mut self, task: Arc<TaskControlBlock>, position: QueuePosition) {
+        self.mlfq.enqueue(task, position);
     }
     /// Take a process out of the ready queue
     pub fn fetch(&mut self) -> Option<Arc<TaskControlBlock>> {
@@ -44,8 +44,16 @@ pub fn add_task(task: Arc<TaskControlBlock>) {
     TASK_MANAGER.exclusive_access().add(task);
 }
 
-pub(super) fn requeue_task(task: Arc<TaskControlBlock>) {
-    TASK_MANAGER.exclusive_access().requeue(task);
+pub(super) fn requeue_task(task: Arc<TaskControlBlock>, position: QueuePosition) {
+    TASK_MANAGER.exclusive_access().requeue(task, position);
+}
+
+pub(super) fn boost_ready_tasks(now: usize) -> bool {
+    TASK_MANAGER.exclusive_access().mlfq.boost(now)
+}
+
+pub(super) fn has_higher_ready(level: usize) -> bool {
+    TASK_MANAGER.exclusive_access().mlfq.has_higher_ready(level)
 }
 
 /// Take a process out of the ready queue

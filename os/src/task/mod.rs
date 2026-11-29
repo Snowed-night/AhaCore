@@ -28,7 +28,7 @@ use crate::timer::get_time_us;
 use alloc::sync::Arc;
 use lazy_static::*;
 pub use manager::{fetch_task, TaskManager};
-use mlfq::TIME_SLICE_US;
+use mlfq::{QueuePosition, TIME_SLICE_US};
 use processor::{charge_current, restart_accounting};
 use switch::__switch;
 pub use task::{TaskControlBlock, TaskStatus};
@@ -51,35 +51,74 @@ pub(crate) enum RescheduleReason {
     Yield,
 }
 
-/// 先结算配额，再处理时间片到期或主动让出。
+/// 先处理配额和主动让出，再检查提升与抢占，最后决定是否切换。
 pub(crate) fn reschedule_current(reason: RescheduleReason) {
-    let exhausted = charge_current(get_time_us());
-    if !exhausted && matches!(reason, RescheduleReason::Timer) {
-        restart_accounting();
-        return;
+    let now = get_time_us();
+    let exhausted = charge_current(now);
+    if exhausted {
+        let task = current_task().unwrap();
+        let mut inner = task.inner_exclusive_access();
+        let previous = inner.level;
+        let level = (previous + 1).min(TIME_SLICE_US.len() - 1);
+        inner.reset_mlfq_level(level);
+        if level != previous {
+            debug!(
+                "[mlfq] demote pid={} from={} to={}",
+                task.getpid(),
+                previous,
+                level
+            );
+        }
     }
 
+    // 主动让出保留余额，与配额耗尽的任务一样从队尾重新排队。
+    let mut task_cx_ptr = if exhausted || matches!(reason, RescheduleReason::Yield) {
+        Some(requeue_current(QueuePosition::Back))
+    } else {
+        None
+    };
+
+    let boosted = manager::boost_ready_tasks(now);
+    if task_cx_ptr.is_none() {
+        let task = current_task().unwrap();
+        let (level, remaining_us) = {
+            let inner = task.inner_exclusive_access();
+            (inner.level, inner.remaining_us)
+        };
+        if boosted && level > 0 {
+            // 已就绪的低层任务先提升，原本在运行的低层任务追加到 Q0 队尾。
+            task.inner_exclusive_access().reset_mlfq_level(0);
+            debug!("[mlfq] boost pid={} from={}", task.getpid(), level);
+            task_cx_ptr = Some(requeue_current(QueuePosition::Back));
+        } else if manager::has_higher_ready(level) {
+            // 被更高优先级抢占时保留本轮剩余配额，下次从原层队首恢复。
+            debug!(
+                "[mlfq] preempt pid={} level={} remaining_us={}",
+                task.getpid(),
+                level,
+                remaining_us
+            );
+            task_cx_ptr = Some(requeue_current(QueuePosition::Front));
+        }
+    }
+
+    if let Some(task_cx_ptr) = task_cx_ptr {
+        // 先结束可变借用，切回调度循环后它会再次借用任务状态。
+        schedule(task_cx_ptr);
+    } else {
+        restart_accounting();
+    }
+}
+
+fn requeue_current(position: QueuePosition) -> *mut TaskContext {
     let task = take_current_task().unwrap();
     let task_cx_ptr = {
         let mut inner = task.inner_exclusive_access();
-        if exhausted {
-            let previous = inner.level;
-            inner.level = (previous + 1).min(TIME_SLICE_US.len() - 1);
-            inner.remaining_us = TIME_SLICE_US[inner.level];
-            if inner.level != previous {
-                debug!(
-                    "[mlfq] demote pid={} from={} to={}",
-                    task.getpid(), previous, inner.level
-                );
-            }
-        }
-        // 主动让出时保留余额，同层轮转从队尾重新排队。
         inner.task_status = TaskStatus::Ready;
         &mut inner.task_cx as *mut TaskContext
     };
-    manager::requeue_task(task);
-    // 先结束可变借用，切回调度循环后它会再次借用任务状态。
-    schedule(task_cx_ptr);
+    manager::requeue_task(task, position);
+    task_cx_ptr
 }
 
 /// pid of usertests app in make run TEST=1
