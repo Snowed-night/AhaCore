@@ -1,5 +1,5 @@
 //! Task management implementation
-//! 处理进程创建、让出 CPU 和退出时的状态转换。
+//! 处理任务的状态转换与调度切换。
 //!
 //! Everything about task management, like starting and switching tasks is
 //! implemented here.
