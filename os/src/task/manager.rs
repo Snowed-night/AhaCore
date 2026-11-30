@@ -18,15 +18,15 @@ impl TaskManager {
             mlfq: MlfqScheduler::new(),
         }
     }
+    ///新任务加入队列，Q0队尾
     fn add(&mut self, task: Arc<TaskControlBlock>) {
-        // 新进程在创建时已设置为 Q0。
         self.requeue(task, QueuePosition::Back);
     }
-
+    /// 按任务层级和指定位置重新入队
     fn requeue(&mut self, task: Arc<TaskControlBlock>, position: QueuePosition) {
         self.mlfq.enqueue(task, position);
     }
-    /// Take a process out of the ready queue
+    /// 从最高优先级的非空队列取出队首任务
     pub fn fetch(&mut self) -> Option<Arc<TaskControlBlock>> {
         self.mlfq.fetch()
     }

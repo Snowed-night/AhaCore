@@ -29,6 +29,7 @@ impl MlfqScheduler {
         }
     }
 
+    //任务插入队列（选择队列和插入位置）
     pub(super) fn enqueue(&mut self, task: Arc<TaskControlBlock>, position: QueuePosition) {
         let level = task.inner_exclusive_access().level;
         let queue = &mut self.ready_queue[level];
@@ -38,11 +39,12 @@ impl MlfqScheduler {
         }
     }
 
+    //取最高优先级的非空队列队首任务
     pub(super) fn fetch(&mut self) -> Option<Arc<TaskControlBlock>> {
         self.ready_queue.iter_mut().find_map(VecDeque::pop_front)
     }
 
-    /// 只检查比当前层优先级更高的队列。
+    /// 检查比当前层优先级更高的队列。
     pub(super) fn has_higher_ready(&self, level: usize) -> bool {
         self.ready_queue[..level].iter().any(|queue| !queue.is_empty())
     }

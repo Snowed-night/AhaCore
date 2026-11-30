@@ -22,7 +22,7 @@ pub struct Processor {
     ///The basic control flow of each core, helping to select and switch process
     idle_task_cx: TaskContext,
 
-    // 当前任务尚未结算的运行区间起点。
+    // 记录当前任务计费起点，用于计算本轮消耗时间。
     run_started_us: Option<usize>,
 }
 

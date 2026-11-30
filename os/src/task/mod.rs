@@ -51,10 +51,16 @@ pub(crate) enum RescheduleReason {
     Yield,
 }
 
+/// MLFQ 核心调度规则
 /// 先处理配额和主动让出，再检查提升与抢占，最后决定是否切换。
 pub(crate) fn reschedule_current(reason: RescheduleReason) {
+
+    // 1. 用时结算，扣除当前任务本轮运行时间，判断配额是否耗尽
     let now = get_time_us();
     let exhausted = charge_current(now);
+
+    //2、时间配额耗尽：Q0 降到 Q1，Q1 降到 Q2，Q2 保持不变
+    // 重置为所在层的时间配额
     if exhausted {
         let task = current_task().unwrap();
         let mut inner = task.inner_exclusive_access();
@@ -71,27 +77,32 @@ pub(crate) fn reschedule_current(reason: RescheduleReason) {
         }
     }
 
-    // 主动让出保留余额，与配额耗尽的任务一样从队尾重新排队。
+    // 3、配额耗尽或主动让出重新入队
     let mut task_cx_ptr = if exhausted || matches!(reason, RescheduleReason::Yield) {
+        // 当前任务已重新入队，用它的上下文指针Some(str)切回调度循环
         Some(requeue_current(QueuePosition::Back))
     } else {
         None
     };
 
+    //4、周期性优先级提升
     let boosted = manager::boost_ready_tasks(now);
+
+    //当前有任务运行
     if task_cx_ptr.is_none() {
         let task = current_task().unwrap();
         let (level, remaining_us) = {
             let inner = task.inner_exclusive_access();
             (inner.level, inner.remaining_us)
         };
+        //周期性优先级提升。Q0：保留剩余配额，继续运行，Q1，Q2停止入Q0队尾
         if boosted && level > 0 {
-            // 已就绪的低层任务先提升，原本在运行的低层任务追加到 Q0 队尾。
             task.inner_exclusive_access().reset_mlfq_level(0);
             debug!("[mlfq] boost pid={} from={}", task.getpid(), level);
             task_cx_ptr = Some(requeue_current(QueuePosition::Back));
-        } else if manager::has_higher_ready(level) {
-            // 被更高优先级抢占时保留本轮剩余配额，下次从原层队首恢复。
+        }
+        // 5、高优先级抢占， 保留原层级和剩余配额，放回原队列队首
+        else if manager::has_higher_ready(level) {
             debug!(
                 "[mlfq] preempt pid={} level={} remaining_us={}",
                 task.getpid(),
@@ -102,10 +113,11 @@ pub(crate) fn reschedule_current(reason: RescheduleReason) {
         }
     }
 
+    //6、上下文切换。Some(ptr)当前任务已从进程取出重新入队，需要重新调度，即需要切换上下文
     if let Some(task_cx_ptr) = task_cx_ptr {
-        // 先结束可变借用，切回调度循环后它会再次借用任务状态。
         schedule(task_cx_ptr);
     } else {
+        //当前任务仍在运行，无需切换
         restart_accounting();
     }
 }
