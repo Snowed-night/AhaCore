@@ -1,5 +1,7 @@
 # 专业阶段 - rCore-Tutorial（上游课程说明）
 
+> 本文来自 LearningOS 训练营 `ch5` 的 [README.md](https://github.com/LearningOS/2026a-rcore-Alayfolk64/blob/1480adce36ca2c85e2d1b20d2d6f5c2458203c2c/README.md)。UTcore 于 2026-11-12 将其移至此处并修改标题，沿用上游 [GNU GPL v3](../LICENSE)。
+
 基于 [LearningOS 2026s rCore 课程模板](https://github.com/LearningOS/2026s-oscamp-professional-2026s-rcore-rCore-Tutorial-Code) 整理，由 [LearningOS](https://github.com/LearningOS) 统一分配学员仓库、自动评测并同步 OpenCamp。
 
 **五项实验：每项 100 分 · 总分：500 分**

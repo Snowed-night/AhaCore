@@ -94,3 +94,15 @@ python3 UTtests/test_baseline.py
 
 手动运行时，在 WSL 终端执行 `make run UT_TESTS=1`，启动后在 QEMU 的 `>>` 提示符输入 `ch5b_exec_heap_probe`。如果还要加载课程作业测例，启动时加上 `BASE=2`。问题原因和预期结果见 [exec 堆边界修复](docs/exec-heap-fix.md)。
 
+## 开源许可与来源
+
+- **源码**采用 [GNU GPL v3](LICENSE)，沿用上游内核许可。
+- **UTcore 原创文档**采用 [CC BY-SA 4.0](LICENSE-DOCS.md)。第三方内容按各自的许可发布。
+
+| 组件 | 来源与改动 |
+| --- | --- |
+| 内核与构建代码 | 源于 [LearningOS 训练营 ch5（`1480adc`）](https://github.com/LearningOS/2026a-rcore-Alayfolk64/tree/1480adce36ca2c85e2d1b20d2d6f5c2458203c2c)。UTcore 自 2026-11-12 起在此基础上开发，基线改动见上文「基线内核」和 Git 提交记录。 |
+| 用户程序与课程测例 | [LearningOS/rCore-Tutorial-Test](https://github.com/LearningOS/rCore-Tutorial-Test) 作为 `user/` 子模块引入，复用时遵循其上游条款。UTcore 自有测例位于 `UTtests/`。 |
+| RustSBI 0.4.1 | 固件随上游内核分发，采用 [MIT 许可](bootloader/LICENSE-RustSBI)。源码版本和构建参数见 [固件来源记录](bootloader/rustsbi-qemu.toml)。 |
+| 上游课程说明 | [课程说明副本](docs/learningos-course.md) 保留上游授权。 |
+
