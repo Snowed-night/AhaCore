@@ -32,26 +32,30 @@ impl Drop for Pipe {
 impl File for Pipe {
     fn read(&self, addr: usize, len: usize) -> isize {
         if !self.reader { return -1; }
-        if len == 0 { return 0; }
-        loop {
+        let mut done = 0;
+        while done < len {
             if current_is_exiting() { return -1; }
             let mut state = self.state.exclusive_access();
             if state.len == 0 {
-                if !state.write_open { return 0; }
+                if !state.write_open { break; }
                 drop(state);
                 suspend_current_and_run_next();
                 continue;
             }
-            let count = state.len.min(len);
+            let count = state.len.min(len - done);
             let mut data = [0; CAPACITY];
             for (i, byte) in data[..count].iter_mut().enumerate() {
                 *byte = state.data[(state.head + i) % CAPACITY];
             }
-            if !current_process().inner_exclusive_access().memory_set.copy_to_user(addr, &data[..count]) { return -1; }
+            let Some(start) = addr.checked_add(done) else { break; };
+            if !current_process().inner_exclusive_access().memory_set.copy_to_user(start, &data[..count]) {
+                return if done == 0 { -1 } else { done as isize };
+            }
             state.head = (state.head + count) % CAPACITY;
             state.len -= count;
-            return count as isize;
+            done += count;
         }
+        done as isize
     }
 
     fn write(&self, addr: usize, len: usize) -> isize {
