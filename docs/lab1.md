@@ -20,3 +20,5 @@ python3 UTtests/test_lab1.py --stage 3
 第 1 关脚本检查同层执行顺序。第 2、3 关脚本以 `LOG=DEBUG` 构建，通过调度日志检查降级、抢占和提升。各事件分别输出 `[mlfq] demote pid=... from=... to=...`、`[mlfq] preempt pid=... level=... remaining_us=...`、`[mlfq] boost pid=... from=...`。
 
 完成后可在 `lab1_answer` 逐关对照参考实现。交互任务的阻塞与唤醒作为后续任务。
+
+写时复制作为进程管理实验的第一关。先在 `mm/memory_set.rs` 处理共享页帧与父子页表权限，再在 `trap/mod.rs` 处理 COW 写缺页。最后将控制台读取、时间查询、退出码写回接入相同的可写页检查。运行 `python3 UTtests/test_cow.py`，验证父子进程隔离、再次 fork、跨页写回与解除匿名映射。上表三个调度任务对应完整实验的第 2 至 4 关。
