@@ -8,7 +8,7 @@ use bitflags::*;
 
 bitflags! {
     /// page table entry flags
-    pub struct PTEFlags: u8 {
+    pub struct PTEFlags: u16 {
         const V = 1 << 0;
         const R = 1 << 1;
         const W = 1 << 2;
@@ -17,6 +17,9 @@ bitflags! {
         const G = 1 << 5;
         const A = 1 << 6;
         const D = 1 << 7;
+        // Sv39 的 RSW 软件位，标记由 fork 共享的私有可写页。
+        const COW = 1 << 8;
+        const SHARED = 1 << 9;
     }
 }
 
@@ -46,7 +49,7 @@ impl PageTableEntry {
     }
     /// Get the flags from the page table entry
     pub fn flags(&self) -> PTEFlags {
-        PTEFlags::from_bits(self.bits as u8).unwrap()
+        PTEFlags::from_bits_truncate((self.bits & 0x3ff) as u16)
     }
     /// The page pointered by page table entry is valid?
     pub fn is_valid(&self) -> bool {
@@ -76,11 +79,15 @@ pub struct PageTable {
 impl PageTable {
     /// Create a new page table
     pub fn new() -> Self {
-        let frame = frame_alloc().unwrap();
-        PageTable {
+        Self::try_new().unwrap()
+    }
+
+    pub(super) fn try_new() -> Option<Self> {
+        let frame = frame_alloc()?;
+        Some(PageTable {
             root_ppn: frame.ppn,
             frames: vec![frame],
-        }
+        })
     }
     /// Temporarily used to get arguments from user space.
     pub fn from_token(satp: usize) -> Self {
@@ -144,6 +151,13 @@ impl PageTable {
         }
         *pte = PageTableEntry::new(ppn, flags | PTEFlags::V);
         true
+    }
+
+    /// 更新已有的叶页表项，保留页表层级。
+    pub(super) fn replace_leaf(&mut self, vpn: VirtPageNum, ppn: PhysPageNum, flags: PTEFlags) {
+        let entry = self.find_pte(vpn).unwrap();
+        assert!(entry.is_valid());
+        *entry = PageTableEntry::new(ppn, flags | PTEFlags::V);
     }
     /// remove the map between virtual page number and physical page number
     #[allow(unused)]
@@ -209,45 +223,6 @@ impl PageTable {
     pub fn token(&self) -> usize {
         8usize << 60 | self.root_ppn.0
     }
-}
-
-/// Validate all destination pages before copying bytes to user space.
-pub fn copy_to_user(token: usize, start: usize, bytes: &[u8]) -> bool {
-    if start == 0 {
-        return false;
-    }
-    let Some(end) = start.checked_add(bytes.len()) else {
-        return false;
-    };
-    let table = PageTable::from_token(token);
-    let mut chunks = Vec::new();
-    let mut addr = start;
-    while addr < end {
-        let va = VirtAddr::from(addr);
-        if usize::from(va) != addr {
-            return false;
-        }
-        let Some(pte) = table.translate(va.floor()) else {
-            return false;
-        };
-        if !pte
-            .flags()
-            .contains(PTEFlags::V | PTEFlags::U | PTEFlags::W)
-        {
-            return false;
-        }
-        let offset = va.page_offset();
-        let len = (end - addr).min(crate::config::PAGE_SIZE - offset);
-        chunks.push((pte.ppn(), offset, len));
-        addr += len;
-    }
-
-    let mut rest = bytes;
-    for (page, offset, len) in chunks {
-        page.get_bytes_array()[offset..offset + len].copy_from_slice(&rest[..len]);
-        rest = &rest[len..];
-    }
-    true
 }
 
 /// Translate&Copy a ptr[u8] array with LENGTH len to a mutable u8 Vec through page table

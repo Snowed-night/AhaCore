@@ -4,7 +4,7 @@ use alloc::sync::Arc;
 
 use crate::{
     loader::get_app_data_by_name,
-    mm::{read_user_cstr, translated_refmut},
+    mm::read_user_cstr,
     task::{
         add_task, current_task, current_user_token, exit_current_and_run_next,
         suspend_current_and_run_next, TaskControlBlock,
@@ -43,7 +43,7 @@ pub fn sys_getpid() -> isize {
 pub fn sys_fork() -> isize {
     trace!("kernel:pid[{}] sys_fork", current_task().unwrap().pid.0);
     let current_task = current_task().unwrap();
-    let new_task = current_task.fork();
+    let Some(new_task) = current_task.fork() else { return -1; };
     let new_pid = new_task.pid.0;
     // modify trap context of new_task, because it returns immediately after switching
     let trap_cx = new_task.inner_exclusive_access().get_trap_cx();
@@ -92,15 +92,14 @@ pub fn sys_waitpid(pid: isize, exit_code_ptr: *mut i32) -> isize {
         // ++++ release child PCB
     });
     if let Some((idx, _)) = pair {
+        let exit_code = inner.children[idx].inner_exclusive_access().exit_code;
+        if !inner.memory_set.copy_to_user(exit_code_ptr as usize, &exit_code.to_ne_bytes()) {
+            return -1;
+        }
         let child = inner.children.remove(idx);
         // confirm that child will be deallocated after being removed from children list
         assert_eq!(Arc::strong_count(&child), 1);
-        let found_pid = child.getpid();
-        // ++++ temporarily access child PCB exclusively
-        let exit_code = child.inner_exclusive_access().exit_code;
-        // ++++ release child PCB
-        *translated_refmut(inner.memory_set.token(), exit_code_ptr) = exit_code;
-        found_pid as isize
+        child.getpid() as isize
     } else {
         -2
     }
@@ -115,7 +114,8 @@ pub fn sys_get_time(ts: *mut TimeVal, _tz: usize) -> isize {
     bytes[..word].copy_from_slice(&(micros / 1_000_000).to_ne_bytes());
     bytes[word..].copy_from_slice(&(micros % 1_000_000).to_ne_bytes());
 
-    if crate::mm::copy_to_user(current_user_token(), ts as usize, &bytes) {
+    let task = current_task().unwrap();
+    if task.inner_exclusive_access().memory_set.copy_to_user(ts as usize, &bytes) {
         0
     } else {
         -1

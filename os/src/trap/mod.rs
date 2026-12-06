@@ -75,8 +75,14 @@ pub fn trap_handler() -> ! {
             cx = current_trap_cx();
             cx.x[10] = result as usize;
         }
+        Trap::Exception(Exception::StorePageFault) => {
+            let repaired = crate::task::current_task().unwrap()
+                .inner_exclusive_access().memory_set.resolve_cow_fault(stval);
+            if !repaired {
+                exit_current_and_run_next(-2);
+            }
+        }
         Trap::Exception(Exception::StoreFault)
-        | Trap::Exception(Exception::StorePageFault)
         | Trap::Exception(Exception::InstructionFault)
         | Trap::Exception(Exception::InstructionPageFault)
         | Trap::Exception(Exception::LoadFault)
