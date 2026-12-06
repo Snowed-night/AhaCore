@@ -109,6 +109,8 @@ pub fn rust_main() -> ! {
     task::add_initproc();
     println!("after initproc!");
     trap::init();
+    fs::durable::mount_at_boot();
+    disk::enable_interrupts();
     trap::enable_timer_interrupt();
     timer::set_next_trigger();
     loader::list_apps();

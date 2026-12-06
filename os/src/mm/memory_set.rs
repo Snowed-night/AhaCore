@@ -267,6 +267,10 @@ impl MemorySet {
             0x1000_1000usize.into(), 0x1000_9000usize.into(),
             MapType::Identical, MapPermission::R | MapPermission::W,
         ), None);
+        for base in [0x0c00_0000usize, 0x0c00_2000, 0x0c20_1000] {
+            memory_set.push(MapArea::new(base.into(), (base + PAGE_SIZE).into(),
+                MapType::Identical, MapPermission::R | MapPermission::W), None);
+        }
         memory_set
     }
     /// Include sections in elf and trampoline and TrapContext and user stack,

@@ -1,7 +1,7 @@
 //! 将普通文件和路径系统调用接入持久化 easy-fs。
 use super::File;
 use crate::{
-    disk::Disk,
+    disk::device,
     mm::{read_user_bytes, read_user_cstr},
     sync::SleepRwLock,
     task::{current_process, current_user_token},
@@ -16,10 +16,13 @@ const CREATE: usize = 1 << 9;
 
 lazy_static! {
     static ref FILESYSTEM: Option<SleepRwLock<DurableFs>> = {
-        let mounted = Disk::probe().and_then(|disk| DurableFs::mount(Arc::new(disk)));
+        let mounted = device().ok_or(IoError::Unsupported)
+            .and_then(|disk| DurableFs::mount(disk));
         mounted.ok().map(SleepRwLock::new)
     };
 }
+
+pub(crate) fn mount_at_boot() { let _ = FILESYSTEM.as_ref(); }
 
 struct OpenFile {
     inode: u32,
