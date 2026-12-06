@@ -1,13 +1,11 @@
 //! Process management syscalls
 //! 提供进程、匿名内存映射和调度优先级的系统调用。
-use alloc::sync::Arc;
-
 use crate::{
     loader::get_app_data_by_name,
     mm::read_user_cstr,
     task::{
-        add_task, current_task, current_user_token, exit_current_and_run_next,
-        suspend_current_and_run_next, TaskControlBlock,
+        current_process, current_task, current_user_token, exit_current_and_run_next,
+        suspend_current_and_run_next, ProcessControlBlock,
     },
 };
 
@@ -23,47 +21,35 @@ const MAX_PATH_LEN: usize = 256;
 
 /// task exits and submit an exit code
 pub fn sys_exit(exit_code: i32) -> ! {
-    trace!("kernel:pid[{}] sys_exit", current_task().unwrap().pid.0);
-    exit_current_and_run_next(exit_code);
-    panic!("Unreachable in sys_exit!");
+    trace!("kernel:pid[{}] sys_exit", current_task().unwrap().getpid());
+    exit_current_and_run_next(exit_code)
 }
 
 /// current task gives up resources for other tasks
 pub fn sys_yield() -> isize {
-    trace!("kernel:pid[{}] sys_yield", current_task().unwrap().pid.0);
+    trace!("kernel:pid[{}] sys_yield", current_task().unwrap().getpid());
     suspend_current_and_run_next();
     0
 }
 
 pub fn sys_getpid() -> isize {
-    trace!("kernel: sys_getpid pid:{}", current_task().unwrap().pid.0);
-    current_task().unwrap().pid.0 as isize
+    trace!("kernel: sys_getpid pid:{}", current_task().unwrap().getpid());
+    current_task().unwrap().getpid() as isize
 }
 
 pub fn sys_fork() -> isize {
-    trace!("kernel:pid[{}] sys_fork", current_task().unwrap().pid.0);
-    let current_task = current_task().unwrap();
-    let Some(new_task) = current_task.fork() else { return -1; };
-    let new_pid = new_task.pid.0;
-    // modify trap context of new_task, because it returns immediately after switching
-    let trap_cx = new_task.inner_exclusive_access().get_trap_cx();
-    // we do not have to move to next instruction since we have done it before
-    // for child process, fork returns 0
-    trap_cx.x[10] = 0;
-    // add new task to scheduler
-    add_task(new_task);
-    new_pid as isize
+    let Some(child) = current_process().fork() else { return -1; };
+    child.start();
+    child.getpid() as isize
 }
 
 pub fn sys_exec(path: *const u8) -> isize {
-    trace!("kernel:pid[{}] sys_exec", current_task().unwrap().pid.0);
+    trace!("kernel:pid[{}] sys_exec", current_task().unwrap().getpid());
     let Some(path) = read_user_cstr(current_user_token(), path, MAX_PATH_LEN) else {
         return -1;
     };
     if let Some(data) = get_app_data_by_name(path.as_str()) {
-        let task = current_task().unwrap();
-        task.exec(data);
-        0
+        if current_process().exec(data) { 0 } else { -1 }
     } else {
         -1
     }
@@ -72,38 +58,17 @@ pub fn sys_exec(path: *const u8) -> isize {
 /// If there is not a child process whose pid is same as given, return -1.
 /// Else if there is a child process but it is still running, return -2.
 pub fn sys_waitpid(pid: isize, exit_code_ptr: *mut i32) -> isize {
-    trace!("kernel::pid[{}] sys_waitpid [{}]", current_task().unwrap().pid.0, pid);
-    let task = current_task().unwrap();
-    // find a child process
-
-    // ---- access current PCB exclusively
-    let mut inner = task.inner_exclusive_access();
-    if !inner
-        .children
-        .iter()
-        .any(|p| pid == -1 || pid as usize == p.getpid())
-    {
-        return -1;
-        // ---- release current PCB
-    }
-    let pair = inner.children.iter().enumerate().find(|(_, p)| {
-        // ++++ temporarily access child PCB exclusively
-        p.inner_exclusive_access().is_zombie() && (pid == -1 || pid as usize == p.getpid())
-        // ++++ release child PCB
+    let process = current_process();
+    let mut inner = process.inner_exclusive_access();
+    if !inner.children.iter().any(|p| pid == -1 || p.getpid() == pid as usize) { return -1; }
+    let result = inner.children.iter().enumerate().find_map(|(idx, child)| {
+        if pid == -1 || child.getpid() == pid as usize {
+            child.inner_exclusive_access().exit_code.map(|code| (idx, code))
+        } else { None }
     });
-    if let Some((idx, _)) = pair {
-        let exit_code = inner.children[idx].inner_exclusive_access().exit_code;
-        if !inner.memory_set.copy_to_user(exit_code_ptr as usize, &exit_code.to_ne_bytes()) {
-            return -1;
-        }
-        let child = inner.children.remove(idx);
-        // confirm that child will be deallocated after being removed from children list
-        assert_eq!(Arc::strong_count(&child), 1);
-        child.getpid() as isize
-    } else {
-        -2
-    }
-    // ---- release current PCB automatically
+    let Some((idx, code)) = result else { return -2; };
+    if !inner.memory_set.copy_to_user(exit_code_ptr as usize, &code.to_ne_bytes()) { return -1; }
+    inner.children.remove(idx).getpid() as isize
 }
 
 /// Write seconds and microseconds to user memory.
@@ -114,7 +79,7 @@ pub fn sys_get_time(ts: *mut TimeVal, _tz: usize) -> isize {
     bytes[..word].copy_from_slice(&(micros / 1_000_000).to_ne_bytes());
     bytes[word..].copy_from_slice(&(micros % 1_000_000).to_ne_bytes());
 
-    let task = current_task().unwrap();
+    let task = current_process();
     if task.inner_exclusive_access().memory_set.copy_to_user(ts as usize, &bytes) {
         0
     } else {
@@ -125,7 +90,7 @@ pub fn sys_get_time(ts: *mut TimeVal, _tz: usize) -> isize {
 /// Map anonymous user pages.
 /// 在指定的空闲虚拟地址范围建立映射，并指定读、写、执行权限。
 pub fn sys_mmap(start: usize, len: usize, prot: usize) -> isize {
-    let task = current_task().unwrap();
+    let task = current_process();
     let mut inner = task.inner_exclusive_access();
     if inner.memory_set.mmap(start, len, prot) {
         0
@@ -136,7 +101,7 @@ pub fn sys_mmap(start: usize, len: usize, prot: usize) -> isize {
 
 /// Unmap anonymous user pages.
 pub fn sys_munmap(start: usize, len: usize) -> isize {
-    let task = current_task().unwrap();
+    let task = current_process();
     let mut inner = task.inner_exclusive_access();
     if inner.memory_set.munmap(start, len) {
         0
@@ -147,8 +112,8 @@ pub fn sys_munmap(start: usize, len: usize) -> isize {
 
 /// change data segment size
 pub fn sys_sbrk(size: i32) -> isize {
-    trace!("kernel:pid[{}] sys_sbrk", current_task().unwrap().pid.0);
-    if let Some(old_brk) = current_task().unwrap().change_program_brk(size) {
+    trace!("kernel:pid[{}] sys_sbrk", current_task().unwrap().getpid());
+    if let Some(old_brk) = current_process().change_program_brk(size) {
         old_brk as isize
     } else {
         -1
@@ -165,16 +130,11 @@ pub fn sys_spawn(path: *const u8) -> isize {
         return -1;
     };
 
-    let parent = current_task().unwrap();
-    let child = Arc::new(TaskControlBlock::new(elf));
-    let pid = child.getpid();
-    child.inner_exclusive_access().parent = Some(Arc::downgrade(&parent));
-    parent
-        .inner_exclusive_access()
-        .children
-        .push(Arc::clone(&child));
-    add_task(child);
-    pid as isize
+    let parent = current_process();
+    let child = ProcessControlBlock::new(elf);
+    parent.attach_child(&child);
+    child.start();
+    child.getpid() as isize
 }
 
 /// 写入当前进程的原 Stride 权重，保留系统调用接口。

@@ -1,52 +1,48 @@
-//! File and filesystem-related syscalls
-use crate::mm::translated_byte_buffer;
-use crate::sbi::console_getchar;
-use crate::task::{current_task, current_user_token, suspend_current_and_run_next};
+//! 文件描述符系统调用与管道端点安装。
+use crate::task::current_process;
+use alloc::sync::Arc;
 
-const FD_STDIN: usize = 0;
-const FD_STDOUT: usize = 1;
-
-/// write buf of length `len`  to a file with `fd`
-pub fn sys_write(fd: usize, buf: *const u8, len: usize) -> isize {
-    trace!("kernel:pid[{}] sys_write", current_task().unwrap().pid.0);
-    match fd {
-        FD_STDOUT => {
-            let buffers = translated_byte_buffer(current_user_token(), buf, len);
-            for buffer in buffers {
-                print!("{}", core::str::from_utf8(buffer).unwrap());
-            }
-            len as isize
-        }
-        _ => {
-            panic!("Unsupported fd in sys_write!");
-        }
-    }
+fn file(fd: usize) -> Option<Arc<dyn crate::fs::File>> {
+    current_process().inner_exclusive_access().fd_table.get(fd)?.clone()
 }
 
-pub fn sys_read(fd: usize, buf: *const u8, len: usize) -> isize {
-    trace!("kernel:pid[{}] sys_read", current_task().unwrap().pid.0);
-    match fd {
-        FD_STDIN => {
-            assert_eq!(len, 1, "Only support len = 1 in sys_read!");
-            let mut c: usize;
-            loop {
-                c = console_getchar();
-                if c == 0 {
-                    suspend_current_and_run_next();
-                    continue;
-                } else {
-                    break;
-                }
-            }
-            let ch = c as u8;
-            if current_task().unwrap().inner_exclusive_access().memory_set.copy_to_user(buf as usize, &[ch]) {
-                1
-            } else {
-                -1
-            }
-        }
-        _ => {
-            panic!("Unsupported fd in sys_read!");
-        }
-    }
+pub(crate) fn sys_read(fd: usize, buf: *const u8, len: usize) -> isize {
+    file(fd).map_or(-1, |file| file.read(buf as usize, len))
+}
+
+pub(crate) fn sys_write(fd: usize, buf: *const u8, len: usize) -> isize {
+    file(fd).map_or(-1, |file| file.write(buf as usize, len))
+}
+
+pub(crate) fn sys_close(fd: usize) -> isize {
+    let process = current_process();
+    let mut inner = process.inner_exclusive_access();
+    let Some(Some(_)) = inner.fd_table.get(fd) else { return -1; };
+    let file = inner.fd_table[fd].take();
+    drop(inner);
+    drop(file);
+    0
+}
+
+pub(crate) fn sys_dup(fd: usize) -> isize {
+    let Some(file) = file(fd) else { return -1; };
+    current_process().inner_exclusive_access().add_file(file) as isize
+}
+
+pub(crate) fn sys_pipe(out: usize) -> isize {
+    let (read, write) = crate::fs::make_pipe();
+    let process = current_process();
+    let mut inner = process.inner_exclusive_access();
+    let read_fd = inner.add_file(read);
+    let write_fd = inner.add_file(write);
+    let mut bytes = [0; 2 * core::mem::size_of::<usize>()];
+    let (a, b) = bytes.split_at_mut(core::mem::size_of::<usize>());
+    a.copy_from_slice(&read_fd.to_ne_bytes());
+    b.copy_from_slice(&write_fd.to_ne_bytes());
+    if inner.memory_set.copy_to_user(out, &bytes) { return 0; }
+    let read = inner.fd_table[read_fd].take();
+    let write = inner.fd_table[write_fd].take();
+    drop(inner);
+    drop((read, write));
+    -1
 }

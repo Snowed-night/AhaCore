@@ -22,6 +22,10 @@ pub(super) struct MlfqScheduler {
 }
 
 impl MlfqScheduler {
+    pub(super) fn last_boost_us(&self) -> usize {
+        self.last_boost_us
+    }
+
     pub(super) fn new() -> Self {
         Self {
             ready_queue: core::array::from_fn(|_| VecDeque::new()),

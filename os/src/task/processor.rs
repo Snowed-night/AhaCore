@@ -42,13 +42,13 @@ impl Processor {
     }
 
     ///Get current task in moving semanteme
-    pub fn take_current(&mut self) -> Option<Arc<TaskControlBlock>> {
+    fn take_current(&mut self) -> Option<Arc<TaskControlBlock>> {
         self.run_started_us = None;
         self.current.take()
     }
 
     ///Get current task in cloning semanteme
-    pub fn current(&self) -> Option<Arc<TaskControlBlock>> {
+    fn current(&self) -> Option<Arc<TaskControlBlock>> {
         self.current.as_ref().map(Arc::clone)
     }
 }
@@ -61,6 +61,7 @@ lazy_static! {
 ///Loop `fetch_task` to get the process that needs to run, and switch the process through `__switch`
 pub fn run_tasks() {
     loop {
+        crate::timer::wake_expired();
         let mut processor = PROCESSOR.exclusive_access();
         if let Some(task) = fetch_task() {
             let idle_task_cx_ptr = processor.get_idle_task_cx_ptr();
@@ -78,19 +79,17 @@ pub fn run_tasks() {
             unsafe {
                 __switch(idle_task_cx_ptr, next_task_cx_ptr);
             }
-        } else {
-            warn!("no tasks available in run_tasks");
         }
     }
 }
 
 /// Get current task through take, leaving a None in its place
-pub fn take_current_task() -> Option<Arc<TaskControlBlock>> {
+pub(crate) fn take_current_task() -> Option<Arc<TaskControlBlock>> {
     PROCESSOR.exclusive_access().take_current()
 }
 
 /// Get a copy of the current task
-pub fn current_task() -> Option<Arc<TaskControlBlock>> {
+pub(crate) fn current_task() -> Option<Arc<TaskControlBlock>> {
     PROCESSOR.exclusive_access().current()
 }
 
@@ -110,8 +109,7 @@ pub(super) fn restart_accounting() {
 
 /// Get the current user token(addr of page table)
 pub fn current_user_token() -> usize {
-    let task = current_task().unwrap();
-    task.get_user_token()
+    super::current_process().inner_exclusive_access().memory_set.token()
 }
 
 ///Get the mutable reference to trap context of current task

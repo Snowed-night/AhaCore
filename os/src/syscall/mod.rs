@@ -40,12 +40,30 @@ const SYSCALL_SPAWN: usize = 400;
 
 mod fs;
 mod process;
+mod thread;
 
 use fs::*;
 use process::*;
+use thread::*;
 /// handle syscall exception with `syscall_id` and other arguments
 pub fn syscall(syscall_id: usize, args: [usize; 3]) -> isize {
     match syscall_id {
+        24 => sys_dup(args[0]),
+        57 => sys_close(args[0]),
+        59 => sys_pipe(args[0]),
+        101 => { crate::timer::sleep(args[0]); 0 }
+        178 => crate::task::current_task().unwrap().tid as isize,
+        460 => sys_thread_create(args[0], args[1]),
+        462 => sys_waittid(args[0]),
+        463 => sys_mutex_create(args[0] != 0),
+        464 => sys_mutex_lock(args[0]),
+        466 => sys_mutex_unlock(args[0]),
+        467 => sys_semaphore_create(args[0]),
+        468 => sys_semaphore_up(args[0]),
+        470 => sys_semaphore_down(args[0]),
+        471 => sys_condvar_create(),
+        472 => sys_condvar_signal(args[0]),
+        473 => sys_condvar_wait(args[0], args[1]),
         SYSCALL_READ => sys_read(args[0], args[1] as *const u8, args[2]),
         SYSCALL_WRITE => sys_write(args[0], args[1] as *const u8, args[2]),
         SYSCALL_EXIT => sys_exit(args[0] as i32),
@@ -60,6 +78,6 @@ pub fn syscall(syscall_id: usize, args: [usize; 3]) -> isize {
         SYSCALL_SBRK => sys_sbrk(args[0] as i32),
         SYSCALL_SPAWN => sys_spawn(args[0] as *const u8),
         SYSCALL_SET_PRIORITY => sys_set_priority(args[0] as isize),
-        _ => panic!("Unsupported syscall_id: {}", syscall_id),
+        _ => -1,
     }
 }
