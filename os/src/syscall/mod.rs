@@ -49,6 +49,7 @@ use thread::*;
 pub fn syscall(syscall_id: usize, args: [usize; 3]) -> isize {
     match syscall_id {
         24 => sys_dup(args[0]),
+        56 => crate::fs::durable::open(args[1], args[2]),
         57 => sys_close(args[0]),
         59 => sys_pipe(args[0]),
         101 => { crate::timer::sleep(args[0]); 0 }

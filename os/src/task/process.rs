@@ -14,6 +14,7 @@ pub(crate) struct ProcessControlBlock {
 
 pub(crate) struct ProcessInner {
     pub(crate) memory_set: MemorySet,
+    pub(crate) cwd: u32,
     pub(crate) parent: Option<Weak<ProcessControlBlock>>,
     pub(crate) children: Vec<Arc<ProcessControlBlock>>,
     pub(crate) threads: BTreeMap<usize, Arc<TaskControlBlock>>,
@@ -35,7 +36,7 @@ impl ProcessControlBlock {
             pid: pid_alloc(),
             inner: unsafe {
                 UPSafeCell::new(ProcessInner {
-                    memory_set, parent: None, children: Vec::new(), threads: BTreeMap::new(),
+                    memory_set, cwd: 0, parent: None, children: Vec::new(), threads: BTreeMap::new(),
                     fd_table, mutex_list: Vec::new(), semaphore_list: Vec::new(),
                     condvar_list: Vec::new(), wait_children: WaitQueue::new(), wait_threads: WaitQueue::new(),
                     exiting: None, exit_code: None, heap_bottom, program_brk,
@@ -80,6 +81,7 @@ impl ProcessControlBlock {
         {
             let mut child_inner = child.inner_exclusive_access();
             child_inner.parent = Some(Arc::downgrade(self));
+            child_inner.cwd = inner.cwd;
             child_inner.threads.insert(0, thread);
         }
         inner.children.push(Arc::clone(&child));

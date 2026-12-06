@@ -1,5 +1,6 @@
 //! 文件描述符共享打开对象，读写接口接收用户地址和长度。
 mod pipe;
+pub(crate) mod durable;
 pub use pipe::make_pipe;
 use crate::{mm::read_user_bytes, sbi::console_getchar, task::{current_is_exiting, current_process, current_user_token, suspend_current_and_run_next}};
 

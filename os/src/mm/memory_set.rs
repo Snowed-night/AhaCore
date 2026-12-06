@@ -66,6 +66,10 @@ impl MemorySet {
         self.page_table.token()
     }
 
+    pub(crate) fn kernel_pa(&self, addr: usize) -> Option<usize> {
+        self.page_table.translate_va(addr.into()).map(|pa| pa.0)
+    }
+
     pub(crate) fn mmap(&mut self, start: usize, len: usize, prot: usize) -> bool {
         self.map_anonymous(start, len, prot, PTEFlags::empty())
     }
@@ -259,6 +263,10 @@ impl MemorySet {
             ),
             None,
         );
+        memory_set.push(MapArea::new(
+            0x1000_1000usize.into(), 0x1000_9000usize.into(),
+            MapType::Identical, MapPermission::R | MapPermission::W,
+        ), None);
         memory_set
     }
     /// Include sections in elf and trampoline and TrapContext and user stack,
