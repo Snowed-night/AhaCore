@@ -12,9 +12,9 @@ ROOT = Path(__file__).resolve().parents[1]
 PROMPT = b">> "
 
 
-def build_kernel(base=1):
+def build_kernel(base=1, chapter=5):
     """使用和手动启动相同的构建选项嵌入自有测例。"""
-    subprocess.run(["make", "build", f"BASE={base}", "UT_TESTS=1"], cwd=ROOT, check=True)
+    subprocess.run(["make", "build", f"BASE={base}", f"CHAPTER={chapter}", "UT_TESTS=1"], cwd=ROOT, check=True)
 
 
 def read_prompt(qemu):
@@ -34,8 +34,8 @@ def read_prompt(qemu):
     raise RuntimeError(f"等待 QEMU shell 提示符失败：\n{output.decode(errors='replace')}")
 
 
-def run_tests(cases, *, report_prefix=None, base=1):
-    build_kernel(base)
+def run_tests(cases, *, report_prefix=None, base=1, chapter=5):
+    build_kernel(base, chapter)
     results = {}
     args = [
         "qemu-system-riscv64", "-machine", "virt", "-nographic",

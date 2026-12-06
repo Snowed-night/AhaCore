@@ -56,19 +56,34 @@ pub fn sys_exec(path: *const u8) -> isize {
 }
 
 /// If there is not a child process whose pid is same as given, return -1.
-/// Else if there is a child process but it is still running, return -2.
+/// 目标仍在运行时阻塞，直到退出状态发生变化。
 pub fn sys_waitpid(pid: isize, exit_code_ptr: *mut i32) -> isize {
-    let process = current_process();
-    let mut inner = process.inner_exclusive_access();
-    if !inner.children.iter().any(|p| pid == -1 || p.getpid() == pid as usize) { return -1; }
-    let result = inner.children.iter().enumerate().find_map(|(idx, child)| {
-        if pid == -1 || child.getpid() == pid as usize {
-            child.inner_exclusive_access().exit_code.map(|code| (idx, code))
-        } else { None }
-    });
-    let Some((idx, code)) = result else { return -2; };
-    if !inner.memory_set.copy_to_user(exit_code_ptr as usize, &code.to_ne_bytes()) { return -1; }
-    inner.children.remove(idx).getpid() as isize
+    loop {
+        let process = current_process();
+        let mut inner = process.inner_exclusive_access();
+        let matches = |child: &ProcessControlBlock| pid == -1 || child.getpid() == pid as usize;
+        if inner.exiting.is_some() || !inner.children.iter().any(|p| matches(p)) {
+            return -1;
+        }
+        let result = inner.children.iter().enumerate().find_map(|(idx, child)| {
+            if matches(child) { child.inner_exclusive_access().exit_code.map(|code| (idx, code)) }
+            else { None }
+        });
+        if let Some((idx, code)) = result {
+            if !inner.memory_set.copy_to_user(exit_code_ptr as usize, &code.to_ne_bytes()) {
+                return -1;
+            }
+            return inner.children.remove(idx).getpid() as isize;
+        }
+        inner.wait_children.register(pid as usize);
+        drop(inner);
+        drop(process);
+        crate::task::block_current_and_run_next();
+    }
+}
+
+pub(crate) fn sys_shm_map(start: usize, len: usize) -> isize {
+    if current_process().inner_exclusive_access().memory_set.shm_map(start, len) { 0 } else { -1 }
 }
 
 /// Write seconds and microseconds to user memory.

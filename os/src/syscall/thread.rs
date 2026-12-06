@@ -9,16 +9,24 @@ pub(crate) fn sys_thread_create(entry: usize, arg: usize) -> isize {
 
 pub(crate) fn sys_waittid(tid: usize) -> isize {
     if tid == 0 || tid == current_task().unwrap().tid { return -1; }
-    let process = current_process();
-    let mut inner = process.inner_exclusive_access();
-    let Some(target) = inner.threads.get(&tid) else { return -1; };
-    let code = {
-        let state = target.inner_exclusive_access();
-        if state.task_status != TaskStatus::Zombie { return -2; }
-        state.exit_code
-    };
-    inner.threads.remove(&tid);
-    code as isize
+    loop {
+        let process = current_process();
+        let mut inner = process.inner_exclusive_access();
+        if inner.exiting.is_some() { return -1; }
+        let Some(target) = inner.threads.get(&tid) else { return -1; };
+        let code = {
+            let state = target.inner_exclusive_access();
+            (state.task_status == TaskStatus::Zombie).then_some(state.exit_code)
+        };
+        if let Some(code) = code {
+            inner.threads.remove(&tid);
+            return code as isize;
+        }
+        inner.wait_threads.register(tid);
+        drop(inner);
+        drop(process);
+        crate::task::block_current_and_run_next();
+    }
 }
 
 pub(crate) fn sys_mutex_create(blocking: bool) -> isize {
