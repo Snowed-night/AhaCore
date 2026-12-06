@@ -1,25 +1,38 @@
 //! 按截止时间唤醒睡眠线程。堆只保留弱引用。
 use crate::sync::UPSafeCell;
 use crate::task::{current_task, wakeup_task, TaskControlBlock};
-use alloc::{collections::BinaryHeap, sync::{Arc, Weak}};
+use alloc::{
+    collections::BinaryHeap,
+    sync::{Arc, Weak},
+};
 use core::cmp::Ordering;
 use lazy_static::lazy_static;
 
-struct Sleep { deadline: usize, task: Weak<TaskControlBlock> }
+struct Sleep {
+    deadline: usize,
+    task: Weak<TaskControlBlock>,
+}
 
 impl PartialEq for Sleep {
-    fn eq(&self, other: &Self) -> bool { self.deadline == other.deadline }
+    fn eq(&self, other: &Self) -> bool {
+        self.deadline == other.deadline
+    }
 }
 impl Eq for Sleep {}
 impl PartialOrd for Sleep {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> { Some(self.cmp(other)) }
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
 }
 impl Ord for Sleep {
-    fn cmp(&self, other: &Self) -> Ordering { other.deadline.cmp(&self.deadline) }
+    fn cmp(&self, other: &Self) -> Ordering {
+        other.deadline.cmp(&self.deadline)
+    }
 }
 
 lazy_static! {
-    static ref SLEEPERS: UPSafeCell<BinaryHeap<Sleep>> = unsafe { UPSafeCell::new(BinaryHeap::new()) };
+    static ref SLEEPERS: UPSafeCell<BinaryHeap<Sleep>> =
+        unsafe { UPSafeCell::new(BinaryHeap::new()) };
 }
 
 pub(crate) fn sleep(ms: usize) {

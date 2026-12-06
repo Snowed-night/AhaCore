@@ -1,6 +1,13 @@
 //! 阻塞管道。等待读写条件时释放缓冲区借用，端点关闭时唤醒对端。
 use super::File;
-use crate::{mm::read_user_bytes, sync::UPSafeCell, task::{block_current_and_run_next, current_is_exiting, current_process, current_user_token, WaitQueue}};
+use crate::{
+    mm::read_user_bytes,
+    sync::UPSafeCell,
+    task::{
+        block_current_and_run_next, current_is_exiting, current_process, current_user_token,
+        WaitQueue,
+    },
+};
 use alloc::sync::Arc;
 
 const CAPACITY: usize = 512;
@@ -16,14 +23,33 @@ struct PipeState {
     writers: WaitQueue,
 }
 
-pub struct Pipe { reader: bool, state: Arc<UPSafeCell<PipeState>> }
+pub struct Pipe {
+    reader: bool,
+    state: Arc<UPSafeCell<PipeState>>,
+}
 
 pub fn make_pipe() -> (Arc<Pipe>, Arc<Pipe>) {
-    let state = Arc::new(unsafe { UPSafeCell::new(PipeState {
-        data: [0; CAPACITY], head: 0, len: 0, read_open: true, write_open: true,
-        readers: WaitQueue::new(), writers: WaitQueue::new(),
-    }) });
-    (Arc::new(Pipe { reader: true, state: Arc::clone(&state) }), Arc::new(Pipe { reader: false, state }))
+    let state = Arc::new(unsafe {
+        UPSafeCell::new(PipeState {
+            data: [0; CAPACITY],
+            head: 0,
+            len: 0,
+            read_open: true,
+            write_open: true,
+            readers: WaitQueue::new(),
+            writers: WaitQueue::new(),
+        })
+    });
+    (
+        Arc::new(Pipe {
+            reader: true,
+            state: Arc::clone(&state),
+        }),
+        Arc::new(Pipe {
+            reader: false,
+            state,
+        }),
+    )
 }
 
 impl Drop for Pipe {
@@ -41,13 +67,19 @@ impl Drop for Pipe {
 
 impl File for Pipe {
     fn read(&self, addr: usize, len: usize) -> isize {
-        if !self.reader { return -1; }
+        if !self.reader {
+            return -1;
+        }
         let mut done = 0;
         while done < len {
-            if current_is_exiting() { return -1; }
+            if current_is_exiting() {
+                return -1;
+            }
             let mut state = self.state.exclusive_access();
             if state.len == 0 {
-                if !state.write_open { break; }
+                if !state.write_open {
+                    break;
+                }
                 state.readers.register(0);
                 drop(state);
                 block_current_and_run_next();
@@ -58,8 +90,14 @@ impl File for Pipe {
             let first = count.min(CAPACITY - state.head);
             data[..first].copy_from_slice(&state.data[state.head..state.head + first]);
             data[first..count].copy_from_slice(&state.data[..count - first]);
-            let Some(start) = addr.checked_add(done) else { break; };
-            if !current_process().inner_exclusive_access().memory_set.copy_to_user(start, &data[..count]) {
+            let Some(start) = addr.checked_add(done) else {
+                break;
+            };
+            if !current_process()
+                .inner_exclusive_access()
+                .memory_set
+                .copy_to_user(start, &data[..count])
+            {
                 state.readers.wake_one();
                 return if done == 0 { -1 } else { done as isize };
             }
@@ -67,20 +105,28 @@ impl File for Pipe {
             state.len -= count;
             let free = CAPACITY - state.len;
             state.writers.wake_fitting(free);
-            if state.len != 0 { state.readers.wake_one(); }
+            if state.len != 0 {
+                state.readers.wake_one();
+            }
             done += count;
         }
         done as isize
     }
 
     fn write(&self, addr: usize, len: usize) -> isize {
-        if self.reader { return -1; }
+        if self.reader {
+            return -1;
+        }
         let needed = if len <= ATOMIC_WRITE { len } else { 1 };
         let mut done = 0;
         while done < len {
-            if current_is_exiting() { return -1; }
+            if current_is_exiting() {
+                return -1;
+            }
             let mut state = self.state.exclusive_access();
-            if !state.read_open { break; }
+            if !state.read_open {
+                break;
+            }
             let free = CAPACITY - state.len;
             if free < needed {
                 state.writers.register(needed);
@@ -90,7 +136,9 @@ impl File for Pipe {
             }
             let count = (len - done).min(free);
             let mut data = [0; CAPACITY];
-            let Some(start) = addr.checked_add(done) else { break; };
+            let Some(start) = addr.checked_add(done) else {
+                break;
+            };
             if !read_user_bytes(current_user_token(), start, &mut data[..count]) {
                 state.writers.wake_fitting(free);
                 break;
@@ -102,8 +150,14 @@ impl File for Pipe {
             state.len += count;
             done += count;
             state.readers.wake_one();
-            if done == len { state.writers.wake_fitting(free - count); }
+            if done == len {
+                state.writers.wake_fitting(free - count);
+            }
         }
-        if len != 0 && done == 0 { -1 } else { done as isize }
+        if len != 0 && done == 0 {
+            -1
+        } else {
+            done as isize
+        }
     }
 }

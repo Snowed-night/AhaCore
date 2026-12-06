@@ -1,11 +1,19 @@
 //! QEMU virt 的 legacy VirtIO 块设备。同步接口等待块传输或刷盘完成。
-use crate::{mm::KERNEL_SPACE, sync::UPSafeCell, task::{block_current_and_run_next, WaitQueue}};
-use alloc::{boxed::Box, collections::{BTreeMap, VecDeque}, sync::Arc};
-use lazy_static::lazy_static;
+use crate::{
+    mm::KERNEL_SPACE,
+    sync::UPSafeCell,
+    task::{block_current_and_run_next, WaitQueue},
+};
+use alloc::{
+    boxed::Box,
+    collections::{BTreeMap, VecDeque},
+    sync::Arc,
+};
 use core::ptr::write_volatile;
-use riscv::register::sie;
 use core::ptr::{addr_of_mut, read_volatile};
 use easy_fs::{Block, BlockIo, IoError};
+use lazy_static::lazy_static;
+use riscv::register::sie;
 use virtio_drivers::{BlockRequest, Hal, VirtIOBlk, VirtIOHeader};
 
 const PAGE: usize = 4096;
@@ -22,8 +30,12 @@ impl Hal for KernelHal {
         assert!(pages <= 2);
         unsafe { addr_of_mut!(QUEUE.0) as usize }
     }
-    fn dma_dealloc(_pa: usize, _pages: usize) -> i32 { 0 }
-    fn phys_to_virt(addr: usize) -> usize { addr }
+    fn dma_dealloc(_pa: usize, _pages: usize) -> i32 {
+        0
+    }
+    fn phys_to_virt(addr: usize) -> usize {
+        addr
+    }
     fn virt_to_phys(addr: usize) -> usize {
         KERNEL_SPACE.exclusive_access().kernel_pa(addr).unwrap()
     }
@@ -59,7 +71,9 @@ lazy_static! {
     static ref DISK: Option<Arc<Disk>> = Disk::probe().ok().map(Arc::new);
 }
 
-pub(crate) fn device() -> Option<Arc<Disk>> { DISK.clone() }
+pub(crate) fn device() -> Option<Arc<Disk>> {
+    DISK.clone()
+}
 
 impl Disk {
     fn probe() -> Result<Self, IoError> {
@@ -69,7 +83,13 @@ impl Disk {
             if id == 2 && version == 1 {
                 let header = unsafe { &mut *(addr as *mut VirtIOHeader) };
                 let block = VirtIOBlk::new(header).map_err(|_| IoError::Device)?;
-                let driver = Driver { block, in_flight: BTreeMap::new(), pending: VecDeque::new(), reads: BTreeMap::new(), use_interrupts: false };
+                let driver = Driver {
+                    block,
+                    in_flight: BTreeMap::new(),
+                    pending: VecDeque::new(),
+                    reads: BTreeMap::new(),
+                    use_interrupts: false,
+                };
                 return Ok(Self {
                     irq: ((addr - 0x1000_0000) / PAGE) as u32,
                     driver: unsafe { UPSafeCell::new(driver) },
@@ -83,7 +103,8 @@ impl Disk {
         let mut request = Box::new(request);
         let mut driver = self.driver.exclusive_access();
         if !driver.use_interrupts {
-            let token = unsafe { driver.block.publish(&mut request) }.map_err(|_| IoError::Device)?;
+            let token =
+                unsafe { driver.block.publish(&mut request) }.map_err(|_| IoError::Device)?;
             driver.block.notify();
             loop {
                 if let Ok(done) = driver.block.pop_used() {
@@ -98,25 +119,39 @@ impl Disk {
         self.submit(core::iter::once(request), 1, None)
     }
 
-    fn submit(&self, requests: impl Iterator<Item = Box<BlockRequest>>, count: usize, read_id: Option<u32>) -> Result<Block, IoError> {
+    fn submit(
+        &self,
+        requests: impl Iterator<Item = Box<BlockRequest>>,
+        count: usize,
+        read_id: Option<u32>,
+    ) -> Result<Block, IoError> {
         let mut driver = self.driver.exclusive_access();
         let completion = if let Some(existing) = read_id.and_then(|id| driver.reads.get(&id)) {
             debug!("[virtio] coalesced block={}", read_id.unwrap());
             Arc::clone(existing)
         } else {
-            let state = Completion { remaining: count, error: None, data: [0; 512], waiter: WaitQueue::new() };
+            let state = Completion {
+                remaining: count,
+                error: None,
+                data: [0; 512],
+                waiter: WaitQueue::new(),
+            };
             let completion = Arc::new(unsafe { UPSafeCell::new(state) });
             if let Some(id) = read_id {
                 driver.reads.insert(id, Arc::clone(&completion));
-                if option_env!("UTCORE_IO_TEST") == Some("1") {
+                if matches!(option_env!("UTCORE_IO_TEST"), Some("1" | "fail")) {
                     // 测试时允许另一读者在首个请求发布前进入等待路径。
                     drop(driver);
                     crate::task::suspend_current_and_run_next();
                     driver = self.driver.exclusive_access();
                 }
             }
-            if let Some(id) = read_id { debug!("[virtio] read submit block={}", id); }
-            driver.pending.extend(requests.map(|request| (request, Arc::clone(&completion))));
+            if let Some(id) = read_id {
+                debug!("[virtio] read submit block={}", id);
+            }
+            driver
+                .pending
+                .extend(requests.map(|request| (request, Arc::clone(&completion))));
             driver.pump();
             completion
         };
@@ -124,11 +159,19 @@ impl Disk {
         loop {
             let mut state = completion.exclusive_access();
             if state.remaining == 0 {
-                let result = if let Some(err) = state.error { Err(err) } else { Ok(state.data) };
+                let result = if let Some(err) = state.error {
+                    Err(err)
+                } else {
+                    Ok(state.data)
+                };
                 drop(state);
                 if let Some(id) = read_id {
                     let mut driver = self.driver.exclusive_access();
-                    if driver.reads.get(&id).is_some_and(|entry| Arc::ptr_eq(entry, &completion)) {
+                    if driver
+                        .reads
+                        .get(&id)
+                        .is_some_and(|entry| Arc::ptr_eq(entry, &completion))
+                    {
                         driver.reads.remove(&id);
                     }
                 }
@@ -144,8 +187,21 @@ impl Disk {
         let mut driver = self.driver.exclusive_access();
         driver.block.ack_interrupt();
         while let Ok(token) = driver.block.pop_used() {
-            let (request, completion) = driver.in_flight.remove(&token).expect("unknown descriptor token");
-            driver.finish(&completion, request.result().map_err(|_| IoError::Device));
+            let (request, completion) = driver
+                .in_flight
+                .remove(&token)
+                .expect("unknown descriptor token");
+            let fail_read = option_env!("UTCORE_IO_TEST") == Some("fail")
+                && driver
+                    .reads
+                    .values()
+                    .any(|state| Arc::ptr_eq(state, &completion));
+            let result = if fail_read {
+                Err(IoError::Device)
+            } else {
+                request.result().map_err(|_| IoError::Device)
+            };
+            driver.finish(&completion, result);
         }
         driver.pump();
     }
@@ -160,12 +216,15 @@ impl Driver {
             Err(err) if state.error.is_none() => {
                 state.error = Some(err);
                 let before = self.pending.len();
-                self.pending.retain(|(_, item)| !Arc::ptr_eq(item, completion));
+                self.pending
+                    .retain(|(_, item)| !Arc::ptr_eq(item, completion));
                 state.remaining -= before - self.pending.len();
             }
             Err(_) => {}
         }
-        if state.remaining == 0 { state.waiter.wake_all(); }
+        if state.remaining == 0 {
+            state.waiter.wake_all();
+        }
     }
 
     fn pump(&mut self) {
@@ -174,7 +233,11 @@ impl Driver {
         while let Some((request, _)) = self.pending.front() {
             let free = self.block.available_descriptors();
             if free < request.descriptors() {
-                debug!("[virtio] descriptor wait free={} pending={}", free, self.pending.len());
+                debug!(
+                    "[virtio] descriptor wait free={} pending={}",
+                    free,
+                    self.pending.len()
+                );
                 break;
             }
             let (mut request, completion) = self.pending.pop_front().unwrap();
@@ -199,7 +262,9 @@ impl Driver {
 }
 
 pub(crate) fn enable_interrupts() {
-    let Some(disk) = DISK.as_ref() else { return; };
+    let Some(disk) = DISK.as_ref() else {
+        return;
+    };
     disk.driver.exclusive_access().use_interrupts = true;
     unsafe {
         write_volatile((0x0c00_0000 + disk.irq as usize * 4) as *mut u32, 1);
@@ -211,18 +276,26 @@ pub(crate) fn enable_interrupts() {
 
 pub(crate) fn service_interrupt() {
     let id = unsafe { read_volatile(PLIC_CLAIM) };
-    if id == 0 { return; }
+    if id == 0 {
+        return;
+    }
     if let Some(disk) = DISK.as_ref().filter(|disk| disk.irq == id) {
         disk.complete();
     }
-    unsafe { write_volatile(PLIC_CLAIM, id); }
+    unsafe {
+        write_volatile(PLIC_CLAIM, id);
+    }
 }
 
 impl BlockIo for Disk {
     fn read_block(&self, id: u32, dst: &mut Block) -> Result<(), IoError> {
         let interrupts = self.driver.exclusive_access().use_interrupts;
         *dst = if interrupts {
-            self.submit(core::iter::once(Box::new(BlockRequest::read(id))), 1, Some(id))?
+            self.submit(
+                core::iter::once(Box::new(BlockRequest::read(id))),
+                1,
+                Some(id),
+            )?
         } else {
             self.transfer(BlockRequest::read(id))?
         };
@@ -233,13 +306,19 @@ impl BlockIo for Disk {
         self.transfer(BlockRequest::write(id, *src)).map(|_| ())
     }
     fn write_blocks(&self, blocks: &[(u32, Block)]) -> Result<(), IoError> {
-        if blocks.is_empty() { return Ok(()); }
-        let interrupts = self.driver.exclusive_access().use_interrupts;
-        if !interrupts || option_env!("UTCORE_IO_MODE") == Some("A") {
-            for (id, block) in blocks { self.write_block(*id, block)?; }
+        if blocks.is_empty() {
             return Ok(());
         }
-        let requests = blocks.iter().map(|(id, block)| Box::new(BlockRequest::write(*id, *block)));
+        let interrupts = self.driver.exclusive_access().use_interrupts;
+        if !interrupts || option_env!("UTCORE_IO_MODE") == Some("A") {
+            for (id, block) in blocks {
+                self.write_block(*id, block)?;
+            }
+            return Ok(());
+        }
+        let requests = blocks
+            .iter()
+            .map(|(id, block)| Box::new(BlockRequest::write(*id, *block)));
         self.submit(requests, blocks.len(), None).map(|_| ())
     }
     fn flush(&self) -> Result<(), IoError> {

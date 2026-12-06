@@ -1,6 +1,9 @@
 //! 等待队列持有弱引用。条件检查、登记和挂起均在单核关中断期间执行。
 use super::{current_task, wakeup_task, TaskControlBlock, TaskStatus};
-use alloc::{collections::VecDeque, sync::{Arc, Weak}};
+use alloc::{
+    collections::VecDeque,
+    sync::{Arc, Weak},
+};
 
 #[derive(Default)]
 pub(crate) struct WaitQueue {
@@ -8,16 +11,21 @@ pub(crate) struct WaitQueue {
 }
 
 impl WaitQueue {
-    pub(crate) fn new() -> Self { Self::default() }
+    pub(crate) fn new() -> Self {
+        Self::default()
+    }
 
     pub(crate) fn register(&mut self, key: usize) {
-        self.tasks.push_back((key, Arc::downgrade(&current_task().unwrap())));
+        self.tasks
+            .push_back((key, Arc::downgrade(&current_task().unwrap())));
     }
 
     pub(crate) fn wake_one(&mut self) -> bool {
         while let Some((_, task)) = self.tasks.pop_front() {
             if let Some(task) = task.upgrade() {
-                if wakeup_task(task) { return true; }
+                if wakeup_task(task) {
+                    return true;
+                }
             }
         }
         false
@@ -28,7 +36,9 @@ impl WaitQueue {
         let mut i = 0;
         while i < self.tasks.len() {
             let (needed, task) = &self.tasks[i];
-            let task = task.upgrade().filter(|t| t.inner_exclusive_access().task_status == TaskStatus::Blocked);
+            let task = task
+                .upgrade()
+                .filter(|t| t.inner_exclusive_access().task_status == TaskStatus::Blocked);
             if let Some(task) = task {
                 if *needed > available {
                     i += 1;
@@ -44,8 +54,12 @@ impl WaitQueue {
 
     pub(crate) fn wake_matching(&mut self, key: usize) {
         self.tasks.retain(|(waiting, task)| {
-            let Some(task) = task.upgrade() else { return false; };
-            if task.inner_exclusive_access().task_status != TaskStatus::Blocked { return false; }
+            let Some(task) = task.upgrade() else {
+                return false;
+            };
+            if task.inner_exclusive_access().task_status != TaskStatus::Blocked {
+                return false;
+            }
             if *waiting == key || *waiting == usize::MAX {
                 wakeup_task(task);
                 false

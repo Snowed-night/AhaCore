@@ -40,6 +40,9 @@ if __name__ == "__main__":
                 coalesced = re.findall(r"coalesced block=(\d+)", result)
                 assert coalesced, result
                 assert any(len(re.findall(r"read submit block=" + n + r"\b", result)) == 1 for n in coalesced), result
+                os.environ["UTCORE_IO_TEST"] = "fail"
+                failed = run_tests((("ch5b_fs_fault", "FS_FAULT PASS"),), disk=disk)["ch5b_fs_fault"]
+                assert "coalesced block=" in failed, failed
                 del os.environ["UTCORE_IO_TEST"]
     assert counts["A"][1] == counts["B"][1] == counts["C"][1], counts
     assert counts["C"][0] < counts["B"][0] == counts["A"][0], counts

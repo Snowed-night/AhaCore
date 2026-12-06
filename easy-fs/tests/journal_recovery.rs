@@ -18,8 +18,12 @@ struct Disk(Mutex<State>);
 impl BlockIo for Disk {
     fn read_block(&self, id: u32, dst: &mut Block) -> Result<(), IoError> {
         let state = self.0.lock().unwrap();
-        *dst = state.volatile.get(&id).or_else(|| state.durable.get(&id))
-            .copied().unwrap_or([0; BLOCK_SZ]);
+        *dst = state
+            .volatile
+            .get(&id)
+            .or_else(|| state.durable.get(&id))
+            .copied()
+            .unwrap_or([0; BLOCK_SZ]);
         Ok(())
     }
 
@@ -36,7 +40,11 @@ impl BlockIo for Disk {
             let volatile = std::mem::take(&mut state.volatile);
             state.durable.extend(volatile);
         }
-        if failure.is_some() { Err(IoError::Device) } else { Ok(()) }
+        if failure.is_some() {
+            Err(IoError::Device)
+        } else {
+            Ok(())
+        }
     }
 }
 
@@ -52,7 +60,9 @@ fn restart_at_each_flush_preserves_one_complete_version() {
                 s.durable.insert(2, [12; BLOCK_SZ]);
                 s.fail_flush = Some((boundary, persisted));
             }
-            assert!(journal.commit(&disk, &[(1, [21; BLOCK_SZ]), (2, [22; BLOCK_SZ])]).is_err());
+            assert!(journal
+                .commit(&disk, &[(1, [21; BLOCK_SZ]), (2, [22; BLOCK_SZ])])
+                .is_err());
             {
                 let mut s = disk.0.lock().unwrap();
                 s.volatile.clear();
