@@ -35,6 +35,7 @@ extern crate alloc;
 mod console;
 pub mod config;
 mod fs;
+mod disk;
 pub mod lang_items;
 mod loader;
 pub mod logging;
