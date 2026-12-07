@@ -34,14 +34,21 @@ def read_prompt(qemu):
     raise RuntimeError(f"等待 QEMU shell 提示符失败：\n{output.decode(errors='replace')}")
 
 
-def run_tests(cases, *, report_prefix=None, base=1, chapter=5):
-    build_kernel(base, chapter)
+def run_tests(cases, *, report_prefix=None, base=1, chapter=5, disk=None, rebuild=True):
+    if rebuild:
+        build_kernel(base, chapter)
     results = {}
     args = [
         "qemu-system-riscv64", "-machine", "virt", "-nographic",
         "-bios", "bootloader/rustsbi-qemu.bin", "-device",
         "loader,file=os/target/riscv64gc-unknown-none-elf/release/os.bin,addr=0x80200000",
     ]
+    if disk is not None:
+        args += [
+            "-global", "virtio-mmio.force-legacy=true",
+            "-drive", f"file={disk},format=raw,if=none,id=utdisk",
+            "-device", "virtio-blk-device,drive=utdisk",
+        ]
     with subprocess.Popen(
         args, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT, bufsize=0,
