@@ -1,4 +1,4 @@
-//! 单事务物理重做日志。上层在写锁下维护尚未提交的缓存副本。
+//! 物理重做日志。一次提交记录一组操作合并后的块映像，共用同一个提交头。
 use crate::{Block, BlockIo, IoError, BLOCK_SZ};
 use alloc::vec::Vec;
 use core::convert::TryInto;

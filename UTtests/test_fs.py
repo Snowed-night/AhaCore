@@ -17,5 +17,8 @@ if __name__ == "__main__":
             check=True,
         )
         disk = image_root / "fs.img"
-        run_tests((("ch5b_fs_write", "FS_WRITE PASS"),), disk=disk)
+        run_tests((
+            ("ch5b_fs_write", "FS_WRITE PASS"),
+            ("ch5b_fs_extensions", "FS_EXTENSIONS PASS"),
+        ), disk=disk)
         run_tests((("ch5b_fs_read", "FS_READ PASS"),), disk=disk, rebuild=False)

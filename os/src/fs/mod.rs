@@ -5,6 +5,7 @@ pub use pipe::make_pipe;
 use crate::{mm::read_user_bytes, sbi::console_getchar, task::{current_is_exiting, current_process, current_user_token, suspend_current_and_run_next}};
 
 pub trait File: Send + Sync {
+    fn is_disk_file(&self) -> bool { false }
     fn read(&self, _addr: usize, _len: usize) -> isize { -1 }
     fn write(&self, _addr: usize, _len: usize) -> isize { -1 }
 }
