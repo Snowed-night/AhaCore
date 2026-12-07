@@ -61,6 +61,10 @@ lazy_static! {
 ///Loop `fetch_task` to get the process that needs to run, and switch the process through `__switch`
 pub fn run_tasks() {
     loop {
+        // 就绪任务可能在内核中反复让出 CPU，此时也要让已完成的设备请求唤醒等待者。
+        if riscv::register::sip::read().sext() {
+            crate::disk::service_interrupt();
+        }
         crate::timer::wake_expired();
         let mut processor = PROCESSOR.exclusive_access();
         if let Some(task) = fetch_task() {

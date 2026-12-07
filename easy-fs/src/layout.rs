@@ -69,9 +69,12 @@ impl SuperBlock {
 }
 /// Type of a disk inode
 #[derive(PartialEq)]
+#[repr(u8)]
 pub enum DiskInodeType {
     File,
     Directory,
+    /// A durable symbolic link, with the target path stored as file contents.
+    Symlink,
 }
 
 /// A indirect block
@@ -85,7 +88,8 @@ pub struct DiskInode {
     pub direct: [u32; INODE_DIRECT_COUNT],
     pub indirect1: u32,
     pub indirect2: u32,
-    type_: DiskInodeType,
+    kind: u8,
+    links_minus_one: [u8; 3],
 }
 
 impl DiskInode {
@@ -96,16 +100,17 @@ impl DiskInode {
         self.direct.iter_mut().for_each(|v| *v = 0);
         self.indirect1 = 0;
         self.indirect2 = 0;
-        self.type_ = type_;
+        self.kind = type_ as u8;
+        self.links_minus_one = [0; 3];
     }
     /// Whether this inode is a directory
     pub fn is_dir(&self) -> bool {
-        self.type_ == DiskInodeType::Directory
+        self.kind == DiskInodeType::Directory as u8
     }
     /// Whether this inode is a file
     #[allow(unused)]
     pub fn is_file(&self) -> bool {
-        self.type_ == DiskInodeType::File
+        self.kind == DiskInodeType::File as u8
     }
     /// Return block number correspond to size.
     pub fn data_blocks(&self) -> u32 {

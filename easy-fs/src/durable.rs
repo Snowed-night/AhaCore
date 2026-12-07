@@ -1,8 +1,14 @@
 //! 复用 easy-fs 的磁盘布局，在块级事务中实现目录、索引及缓存。
 use crate::journal::{get, put};
-use crate::{Block, BlockIo, CommitError, IoError, Journal, BLOCK_SZ, LOG_CAPACITY};
-use alloc::{collections::{BTreeMap, VecDeque}, sync::Arc, vec::Vec};
+use crate::{Block, BlockIo, IoError, Journal, BLOCK_SZ};
+use alloc::{collections::VecDeque, sync::Arc};
 use spin::Mutex;
+
+mod transactions;
+use transactions::{Changes, WriteGroup};
+
+mod links;
+use links::{LinkState, REGULAR, DIRECTORY, SYMLINK};
 
 const MAGIC: u32 = 0x3b80_0001;
 const INODE_SIZE: usize = 128;
@@ -47,29 +53,42 @@ impl Layout {
 struct Inode {
     size: usize,
     blocks: [u32; DIRECT + 2],
-    dir: bool,
+    kind: u8,
+    links: u32,
 }
 
-type Changes = BTreeMap<u32, Block>;
-
-/// easy-fs 磁盘格式上的目录、LRU 和单事务日志。
+/// easy-fs 磁盘格式上的目录、LRU 和支持合并提交的日志。
 pub struct DurableFs {
     dev: Arc<dyn BlockIo>,
     layout: Layout,
     journal: Journal,
+    open_inodes: Mutex<LinkState>,
     cache: Mutex<VecDeque<(u32, Block)>>,
-    recovery_required: bool,
+    writers: Mutex<WriteGroup>,
+    yield_task: fn(),
 }
 
 impl DurableFs {
     /// 打开 easy-fs 镜像并重放日志。镜像在文件系统尾部预留日志区。
     pub fn mount(dev: Arc<dyn BlockIo>) -> Result<Self, IoError> {
+        Self::mount_with_yield(dev, core::hint::spin_loop)
+    }
+
+    /// 挂载后用 yield_task 提供一次调度机会，使并发的写操作可以共享一个日志提交。
+    pub fn mount_with_yield(dev: Arc<dyn BlockIo>, yield_task: fn()) -> Result<Self, IoError> {
         let mut superblock = [0; BLOCK_SZ];
         dev.read_block(0, &mut superblock)?;
         let layout = Layout::parse(&superblock)?;
         let journal = Journal::new(layout.end);
         journal.recover(&*dev)?;
-        Ok(Self { dev, layout, journal, cache: Mutex::new(VecDeque::new()), recovery_required: false })
+        let mut fs = Self {
+            dev, layout, journal, cache: Mutex::new(VecDeque::new()),
+            writers: Mutex::new(WriteGroup::default()), yield_task: core::hint::spin_loop,
+            open_inodes: Mutex::new(LinkState::default()),
+        };
+        fs.recover_unlinked()?;
+        fs.yield_task = yield_task;
+        Ok(fs)
     }
 
     fn remember(&self, id: u32, block: Block) {
@@ -81,57 +100,17 @@ impl DurableFs {
         cache.push_back((id, block));
     }
 
-    fn read_block(&self, changes: &Changes, id: u32) -> Result<Block, IoError> {
-        if self.recovery_required { return Err(IoError::RecoveryRequired); }
-        if id == 0 || id >= self.layout.end { return Err(IoError::Invalid); }
-        if let Some(block) = changes.get(&id) { return Ok(*block); }
-        {
-            let mut cache = self.cache.lock();
-            if let Some(i) = cache.iter().position(|entry| entry.0 == id) {
-                let entry = cache.remove(i).unwrap();
-                cache.push_back(entry);
-                return Ok(entry.1);
-            }
-        }
-        let mut block = [0; BLOCK_SZ];
-        self.dev.read_block(id, &mut block)?;
-        self.remember(id, block);
-        Ok(block)
-    }
-
-    fn stage(&self, changes: &mut Changes, id: u32, block: Block) -> Result<(), IoError> {
-        if !changes.contains_key(&id) && changes.len() >= LOG_CAPACITY {
-            return Err(IoError::NoSpace);
-        }
-        changes.insert(id, block);
-        Ok(())
-    }
-
-    fn commit(&mut self, changes: Changes) -> Result<(), IoError> {
-        let batch: Vec<_> = changes.into_iter().collect();
-        match self.journal.commit(&*self.dev, &batch) {
-            Ok(()) => {
-                for (id, block) in batch { self.remember(id, block); }
-                Ok(())
-            }
-            Err(CommitError::BeforeCommit(err)) => Err(err),
-            Err(CommitError::NeedsRecovery(_)) => {
-                self.recovery_required = true;
-                self.cache.lock().clear();
-                Err(IoError::RecoveryRequired)
-            }
-        }
-    }
-
     fn inode(&self, changes: &Changes, id: u32) -> Result<Inode, IoError> {
         let (block_id, pos) = self.layout.inode_position(id)?;
         let block = self.read_block(changes, block_id)?;
         let size = get(&block, pos) as usize;
         let blocks = core::array::from_fn(|i| get(&block, pos + 4 + i * 4));
-        let dir = match get(&block, pos + 124) {
-            0 => false, 1 => true, _ => return Err(IoError::Invalid),
-        };
-        Ok(Inode { size, blocks, dir })
+        let meta = get(&block, pos + 124);
+        let kind = meta as u8;
+        if !matches!(kind, REGULAR | DIRECTORY | SYMLINK) { return Err(IoError::Invalid); }
+        // 旧镜像的类型字只有 0 和 1，高 24 位为零，对应一个名字。
+        let links = ((meta >> 8) + 1) & 0x00ff_ffff;
+        Ok(Inode { size, blocks, kind, links })
     }
 
     fn put_inode(&self, changes: &mut Changes, id: u32, inode: &Inode) -> Result<(), IoError> {
@@ -141,7 +120,7 @@ impl DurableFs {
         for (i, ptr) in inode.blocks.iter().enumerate() {
             put(&mut block, pos + 4 + i * 4, *ptr);
         }
-        put(&mut block, pos + 124, u32::from(inode.dir));
+        put(&mut block, pos + 124, (inode.links.wrapping_sub(1) << 8) | u32::from(inode.kind));
         self.stage(changes, block_id, block)
     }
 
@@ -255,80 +234,25 @@ impl DurableFs {
         Ok(())
     }
 
-    fn find(&self, changes: &Changes, id: u32, name: &str) -> Result<Option<u32>, IoError> {
-        let inode = self.inode(changes, id)?;
-        if !inode.dir || inode.size % DIRENT_SIZE != 0 { return Err(IoError::Invalid); }
-        let mut entry = [0; DIRENT_SIZE];
-        for pos in (0..inode.size).step_by(DIRENT_SIZE) {
-            self.read_inode(changes, &inode, pos, &mut entry)?;
-            let end = entry[..28].iter().position(|&byte| byte == 0).ok_or(IoError::Invalid)?;
-            if name.as_bytes() == &entry[..end] {
-                return Ok(Some(u32::from_le_bytes([entry[28], entry[29], entry[30], entry[31]])));
-            }
-        }
-        Ok(None)
-    }
-
-    /// 解析绝对或相对路径，目录项 .. 由文件系统持久化。
-    pub fn lookup(&self, cwd: u32, path: &str) -> Result<u32, IoError> {
-        if path.is_empty() { return Err(IoError::Invalid); }
-        let mut id = if path.starts_with('/') { 0 } else { cwd };
-        let changes = Changes::new();
-        for component in path.split('/').filter(|part| !part.is_empty()) {
-            if !self.inode(&changes, id)?.dir { return Err(IoError::Invalid); }
-            match component {
-                "." => {}
-                ".." if id == 0 => {}
-                name => id = self.find(&changes, id, name)?.ok_or(IoError::Invalid)?,
-            }
-        }
-        if path.ends_with('/') && !self.inode(&changes, id)?.dir { return Err(IoError::Invalid); }
-        Ok(id)
-    }
-
-    /// 判断 inode 是否为目录。
-    pub fn is_dir(&self, id: u32) -> Result<bool, IoError> {
-        Ok(self.inode(&Changes::new(), id)?.dir)
-    }
-
-    /// 在指定目录新增文件或目录。
-    pub fn create(&mut self, parent: u32, name: &str, dir: bool) -> Result<u32, IoError> {
-        if name.is_empty() || name.len() > 27 || name.contains('/') || name.as_bytes().contains(&0)
-            || name == "." || name == ".." { return Err(IoError::Invalid); }
-        let mut changes = Changes::new();
-        if self.find(&changes, parent, name)?.is_some() { return Err(IoError::Invalid); }
-        let id = self.alloc_bit(&mut changes, 1, self.layout.inode_map_blocks * BITMAP_BITS)?;
-        let mut node = Inode { size: 0, blocks: [0; DIRECT + 2], dir };
-        if dir {
-            self.write_inode(&mut changes, &mut node, 0, &entry(".", id))?;
-            self.write_inode(&mut changes, &mut node, DIRENT_SIZE, &entry("..", parent))?;
-        }
-        self.put_inode(&mut changes, id, &node)?;
-        let mut directory = self.inode(&changes, parent)?;
-        let offset = directory.size;
-        self.write_inode(&mut changes, &mut directory, offset, &entry(name, id))?;
-        self.put_inode(&mut changes, parent, &directory)?;
-        self.commit(changes)?;
-        Ok(id)
-    }
-
     /// 读取普通文件中的数据。
     pub fn read_at(&self, id: u32, offset: usize, dst: &mut [u8]) -> Result<usize, IoError> {
-        let changes = Changes::new();
-        let inode = self.inode(&changes, id)?;
-        if inode.dir { return Err(IoError::Invalid); }
-        self.read_inode(&changes, &inode, offset, dst)
+        self.read_view(|changes| {
+            let inode = self.inode(changes, id)?;
+            if inode.kind != REGULAR { return Err(IoError::Invalid); }
+            self.read_inode(changes, &inode, offset, dst)
+        })
     }
 
     /// 在一个有界事务中写入普通文件的数据。
-    pub fn write_at(&mut self, id: u32, offset: usize, src: &[u8]) -> Result<usize, IoError> {
-        let mut changes = Changes::new();
-        let mut inode = self.inode(&changes, id)?;
-        if inode.dir { return Err(IoError::Invalid); }
-        self.write_inode(&mut changes, &mut inode, offset, src)?;
-        self.put_inode(&mut changes, id, &inode)?;
-        self.commit(changes)?;
-        Ok(src.len())
+    pub fn write_at(&self, id: u32, offset: usize, src: &[u8]) -> Result<usize, IoError> {
+        self.reap_closed()?;
+        self.transaction(|changes| {
+            let mut inode = self.inode(changes, id)?;
+            if inode.kind != REGULAR { return Err(IoError::Invalid); }
+            self.write_inode(changes, &mut inode, offset, src)?;
+            self.put_inode(changes, id, &inode)?;
+            Ok(src.len())
+        })
     }
 }
 

@@ -4,8 +4,8 @@
 
 /// user app's stack size
 pub const USER_STACK_SIZE: usize = 4096 * 2;
-/// kernel stack size
-pub const KERNEL_STACK_SIZE: usize = 4096 * 8;
+/// 文件系统事务和块设备 I/O 使用的每任务内核栈。
+pub const KERNEL_STACK_SIZE: usize = PAGE_SIZE * 8;
 /// kernel heap size
 pub const KERNEL_HEAP_SIZE: usize = 0x200_0000;
 
