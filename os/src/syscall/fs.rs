@@ -20,8 +20,9 @@ pub(crate) fn sys_close(fd: usize) -> isize {
     let Some(Some(_)) = inner.fd_table.get(fd) else { return -1; };
     let file = inner.fd_table[fd].take();
     drop(inner);
+    let disk_file = file.as_ref().is_some_and(|file| file.is_disk_file());
     drop(file);
-    0
+    if disk_file { crate::fs::durable::reap_closed() } else { 0 }
 }
 
 pub(crate) fn sys_dup(fd: usize) -> isize {

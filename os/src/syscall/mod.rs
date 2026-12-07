@@ -46,10 +46,15 @@ use fs::*;
 use process::*;
 use thread::*;
 /// handle syscall exception with `syscall_id` and other arguments
-pub fn syscall(syscall_id: usize, args: [usize; 3]) -> isize {
+pub fn syscall(syscall_id: usize, args: [usize; 5]) -> isize {
+    const AT_FDCWD: usize = -100isize as usize;
     match syscall_id {
         24 => sys_dup(args[0]),
         34 => crate::fs::durable::mkdir(args[1]),
+        35 if args[0] == AT_FDCWD && args[2] == 0 => crate::fs::durable::unlink(args[1]),
+        36 if args[1] == AT_FDCWD => crate::fs::durable::add_link(args[0], args[2], true),
+        37 if args[0] == AT_FDCWD && args[2] == AT_FDCWD && args[4] == 0 =>
+            crate::fs::durable::add_link(args[1], args[3], false),
         49 => crate::fs::durable::chdir(args[0]),
         56 => crate::fs::durable::open(args[1], args[2]),
         57 => sys_close(args[0]),

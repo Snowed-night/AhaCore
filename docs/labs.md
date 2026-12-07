@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | 进程管理 | `lab1` | `lab1_answer` | `python3 UTtests/test_cow.py` 和 `python3 UTtests/test_lab1.py` |
 | 进程通信 | `lab2` | `lab2_answer` | `python3 UTtests/test_ipc.py` |
-| 文件系统 | `lab3` | `lab3_answer` | `python3 UTtests/test_flat_fs.py`、`python3 UTtests/test_fs.py` 和 `cargo test --manifest-path easy-fs/Cargo.toml` |
+| [文件系统](lab3.md) | `lab3` | `lab3_answer` | 题目基线用 `test_flat_fs.py`，答案用 `python3 UTtests/test_fs.py`，加 `--extensions` 可验收第六关。主机测试用 `cargo test --manifest-path easy-fs/Cargo.toml`。 |
 | 块设备 I/O | `lab4` | `lab4_answer` | `python3 UTtests/test_io.py` |
 
 在仓库根目录运行测试，环境使用单核 QEMU virt、Rust nightly-2024-05-02 及 cargo-binutils。文件系统测试使用临时镜像。WAL 的故障恢复用例使用带易失缓存的内存块设备，对每个刷盘边界分别注入已持久化和未持久化的错误。QEMU 用例验证真实 VirtIO 模拟设备的刷盘和重启读回。
