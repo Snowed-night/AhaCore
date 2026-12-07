@@ -39,11 +39,11 @@ pub fn sys_read(fd: usize, buf: *const u8, len: usize) -> isize {
                 }
             }
             let ch = c as u8;
-            let mut buffers = translated_byte_buffer(current_user_token(), buf, len);
-            unsafe {
-                buffers[0].as_mut_ptr().write_volatile(ch);
+            if current_task().unwrap().inner_exclusive_access().memory_set.copy_to_user(buf as usize, &[ch]) {
+                1
+            } else {
+                -1
             }
-            1
         }
         _ => {
             panic!("Unsupported fd in sys_read!");

@@ -1,5 +1,6 @@
 //! Types related to task management & Functions for completely changing TCB
-//! 维护进程资源、生命周期和 Stride 调度字段。
+//! 维护进程资源、生命周期和 MLFQ 调度字段。
+use super::mlfq::TIME_SLICE_US;
 use super::TaskContext;
 use super::{kstack_alloc, pid_alloc, KernelStack, PidHandle};
 use crate::config::TRAP_CONTEXT_BASE;
@@ -53,8 +54,9 @@ pub struct TaskControlBlockInner {
     /// Maintain the execution status of the current process
     pub task_status: TaskStatus,
 
-    pub(crate) priority: u64,      // 优先级权重，初始为 16，最小为 2。
-    pub(super) stride_total: u64,  // 累计调度步长。
+    pub(crate) priority: u64, // 保留原系统调用写入的 Stride 权重。
+    pub(super) level: usize, // 队列层级，0 为最高优先级。
+    pub(super) remaining_us: usize, // 本层剩余的 CPU 配额。
 
     /// Application address space
     pub memory_set: MemorySet,
@@ -77,6 +79,12 @@ pub struct TaskControlBlockInner {
 }
 
 impl TaskControlBlockInner {
+    /// 切换队列层级并开始该层的新一轮配额。
+    pub(super) fn reset_mlfq_level(&mut self, level: usize) {
+        self.level = level;
+        self.remaining_us = TIME_SLICE_US[level];
+    }
+
     /// get the trap context
     pub fn get_trap_cx(&self) -> &'static mut TrapContext {
         self.trap_cx_ppn.get_mut()
@@ -117,7 +125,8 @@ impl TaskControlBlock {
                     task_cx: TaskContext::goto_trap_return(kernel_stack_top),
                     task_status: TaskStatus::Ready,
                     priority: DEFAULT_PRIORITY,
-                    stride_total: 0,
+                    level: 0,
+                    remaining_us: TIME_SLICE_US[0],
                     memory_set,
                     parent: None,
                     children: Vec::new(),
@@ -172,11 +181,11 @@ impl TaskControlBlock {
     }
 
     /// parent process fork the child process
-    pub fn fork(self: &Arc<Self>) -> Arc<Self> {
+    pub fn fork(self: &Arc<Self>) -> Option<Arc<Self>> {
         // ---- access parent PCB exclusively
         let mut parent_inner = self.inner_exclusive_access();
         // copy user space(include trap context)
-        let memory_set = MemorySet::from_existed_user(&parent_inner.memory_set);
+        let memory_set = parent_inner.memory_set.fork_cow()?;
         let trap_cx_ppn = memory_set
             .translate(VirtAddr::from(TRAP_CONTEXT_BASE).into())
             .unwrap()
@@ -195,7 +204,8 @@ impl TaskControlBlock {
                     task_cx: TaskContext::goto_trap_return(kernel_stack_top),
                     task_status: TaskStatus::Ready,
                     priority: DEFAULT_PRIORITY,
-                    stride_total: 0,
+                    level: 0,
+                    remaining_us: TIME_SLICE_US[0],
                     memory_set,
                     parent: Some(Arc::downgrade(self)),
                     children: Vec::new(),
@@ -212,7 +222,7 @@ impl TaskControlBlock {
         let trap_cx = task_control_block.inner_exclusive_access().get_trap_cx();
         trap_cx.kernel_sp = kernel_stack_top;
         // return
-        task_control_block
+        Some(task_control_block)
         // **** release child PCB
         // ---- release parent PCB
     }

@@ -17,7 +17,8 @@ mod context;
 use crate::config::{TRAMPOLINE, TRAP_CONTEXT_BASE};
 use crate::syscall::syscall;
 use crate::task::{
-    current_trap_cx, current_user_token, exit_current_and_run_next, suspend_current_and_run_next,
+    current_trap_cx, current_user_token, exit_current_and_run_next, reschedule_current,
+    RescheduleReason,
 };
 use crate::timer::set_next_trigger;
 use core::arch::{asm, global_asm};
@@ -74,8 +75,14 @@ pub fn trap_handler() -> ! {
             cx = current_trap_cx();
             cx.x[10] = result as usize;
         }
+        Trap::Exception(Exception::StorePageFault) => {
+            let repaired = crate::task::current_task().unwrap()
+                .inner_exclusive_access().memory_set.resolve_cow_fault(stval);
+            if !repaired {
+                exit_current_and_run_next(-2);
+            }
+        }
         Trap::Exception(Exception::StoreFault)
-        | Trap::Exception(Exception::StorePageFault)
         | Trap::Exception(Exception::InstructionFault)
         | Trap::Exception(Exception::InstructionPageFault)
         | Trap::Exception(Exception::LoadFault)
@@ -96,7 +103,8 @@ pub fn trap_handler() -> ! {
         }
         Trap::Interrupt(Interrupt::SupervisorTimer) => {
             set_next_trigger();
-            suspend_current_and_run_next();
+            // 定期检查当前任务的配额和调度优先级。
+            reschedule_current(RescheduleReason::Timer);
         }
         _ => {
             panic!(
