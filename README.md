@@ -10,6 +10,8 @@
 
 UTcore 是一套以 [LearningOS rCore](https://learningos.cn/rCore-Tutorial-Guide/index.html) 的 `ch5` 为上游的操作系统内核实验。
 
+本分支的[实验三文件系统指导](docs/lab3.md)包含基础任务、第六关选做内容和验收命令。
+
 实验指导：[第五章练习](https://learningos.cn/rCore-Tutorial-Guide/chapter5/4exercise.html)  
 用户程序和基础测例：[LearningOS/rCore-Tutorial-Test](https://github.com/LearningOS/rCore-Tutorial-Test)
 

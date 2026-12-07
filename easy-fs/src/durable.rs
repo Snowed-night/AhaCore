@@ -4,7 +4,6 @@ use crate::{Block, BlockIo, IoError, Journal, BLOCK_SZ};
 use alloc::{collections::VecDeque, sync::Arc};
 use spin::Mutex;
 
-#[path = "transactions.rs"]
 mod transactions;
 use transactions::{Changes, WriteGroup};
 
