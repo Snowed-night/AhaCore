@@ -111,3 +111,31 @@ pub(crate) fn open(addr: usize, flags: usize) -> isize {
     });
     current_process().inner_exclusive_access().add_file(file) as isize
 }
+
+pub(crate) fn mkdir(addr: usize) -> isize {
+    let Some(fs) = FILESYSTEM.as_ref() else { return -1; };
+    let Some(name) = read_user_cstr(current_user_token(), addr as *const u8, 256) else { return -1; };
+    let cwd = current_process().inner_exclusive_access().cwd;
+    let (parent, leaf) = parent_name(&name);
+    let result = fs.write(|fs| {
+        let id = fs.lookup(cwd, parent)?;
+        fs.create(id, leaf, true)
+    });
+    if result.is_ok() { 0 } else { -1 }
+}
+
+pub(crate) fn chdir(addr: usize) -> isize {
+    let Some(fs) = FILESYSTEM.as_ref() else { return -1; };
+    let Some(name) = read_user_cstr(current_user_token(), addr as *const u8, 256) else { return -1; };
+    let cwd = current_process().inner_exclusive_access().cwd;
+    let result = fs.read(|fs| {
+        let id = fs.lookup(cwd, &name)?;
+        if fs.is_dir(id)? { Ok(id) } else { Err(IoError::Invalid) }
+    });
+    if let Ok(id) = result {
+        current_process().inner_exclusive_access().cwd = id;
+        0
+    } else {
+        -1
+    }
+}

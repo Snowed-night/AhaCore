@@ -1,6 +1,6 @@
-//! 扁平目录、FIFO 缓存和同步写入的实验起点。
-use core::convert::TryInto;
-use crate::{Block, BlockIo, IoError, BLOCK_SZ, LOG_CAPACITY};
+//! 复用 easy-fs 的磁盘布局，在块级事务中实现目录、索引及缓存。
+use crate::journal::{get, put};
+use crate::{Block, BlockIo, CommitError, IoError, Journal, BLOCK_SZ, LOG_CAPACITY};
 use alloc::{collections::{BTreeMap, VecDeque}, sync::Arc, vec::Vec};
 use spin::Mutex;
 
@@ -52,20 +52,24 @@ struct Inode {
 
 type Changes = BTreeMap<u32, Block>;
 
-/// 使用 easy-fs 磁盘布局的实验起始实现。
+/// easy-fs 磁盘格式上的目录、LRU 和单事务日志。
 pub struct DurableFs {
     dev: Arc<dyn BlockIo>,
     layout: Layout,
+    journal: Journal,
     cache: Mutex<VecDeque<(u32, Block)>>,
+    recovery_required: bool,
 }
 
 impl DurableFs {
-    /// 打开 easy-fs 镜像。
+    /// 打开 easy-fs 镜像并重放日志。镜像在文件系统尾部预留日志区。
     pub fn mount(dev: Arc<dyn BlockIo>) -> Result<Self, IoError> {
         let mut superblock = [0; BLOCK_SZ];
         dev.read_block(0, &mut superblock)?;
         let layout = Layout::parse(&superblock)?;
-        Ok(Self { dev, layout, cache: Mutex::new(VecDeque::new()) })
+        let journal = Journal::new(layout.end);
+        journal.recover(&*dev)?;
+        Ok(Self { dev, layout, journal, cache: Mutex::new(VecDeque::new()), recovery_required: false })
     }
 
     fn remember(&self, id: u32, block: Block) {
@@ -78,11 +82,16 @@ impl DurableFs {
     }
 
     fn read_block(&self, changes: &Changes, id: u32) -> Result<Block, IoError> {
+        if self.recovery_required { return Err(IoError::RecoveryRequired); }
         if id == 0 || id >= self.layout.end { return Err(IoError::Invalid); }
         if let Some(block) = changes.get(&id) { return Ok(*block); }
         {
-            let cache = self.cache.lock();
-            if let Some(entry) = cache.iter().find(|entry| entry.0 == id) { return Ok(entry.1); }
+            let mut cache = self.cache.lock();
+            if let Some(i) = cache.iter().position(|entry| entry.0 == id) {
+                let entry = cache.remove(i).unwrap();
+                cache.push_back(entry);
+                return Ok(entry.1);
+            }
         }
         let mut block = [0; BLOCK_SZ];
         self.dev.read_block(id, &mut block)?;
@@ -100,10 +109,18 @@ impl DurableFs {
 
     fn commit(&mut self, changes: Changes) -> Result<(), IoError> {
         let batch: Vec<_> = changes.into_iter().collect();
-        self.dev.write_blocks(&batch)?;
-        self.dev.flush()?;
-        for (id, block) in batch { self.remember(id, block); }
-        Ok(())
+        match self.journal.commit(&*self.dev, &batch) {
+            Ok(()) => {
+                for (id, block) in batch { self.remember(id, block); }
+                Ok(())
+            }
+            Err(CommitError::BeforeCommit(err)) => Err(err),
+            Err(CommitError::NeedsRecovery(_)) => {
+                self.recovery_required = true;
+                self.cache.lock().clear();
+                Err(IoError::RecoveryRequired)
+            }
+        }
     }
 
     fn inode(&self, changes: &Changes, id: u32) -> Result<Inode, IoError> {
@@ -252,12 +269,21 @@ impl DurableFs {
         Ok(None)
     }
 
-    /// 查找根目录下的单一名称。
+    /// 解析绝对或相对路径，目录项 .. 由文件系统持久化。
     pub fn lookup(&self, cwd: u32, path: &str) -> Result<u32, IoError> {
-        let name = path.strip_prefix('/').unwrap_or(path);
-        if cwd != 0 || name.contains('/') { return Err(IoError::Invalid); }
-        if name.is_empty() || name == "." || name == ".." { return Ok(0); }
-        self.find(&Changes::new(), 0, name)?.ok_or(IoError::Invalid)
+        if path.is_empty() { return Err(IoError::Invalid); }
+        let mut id = if path.starts_with('/') { 0 } else { cwd };
+        let changes = Changes::new();
+        for component in path.split('/').filter(|part| !part.is_empty()) {
+            if !self.inode(&changes, id)?.dir { return Err(IoError::Invalid); }
+            match component {
+                "." => {}
+                ".." if id == 0 => {}
+                name => id = self.find(&changes, id, name)?.ok_or(IoError::Invalid)?,
+            }
+        }
+        if path.ends_with('/') && !self.inode(&changes, id)?.dir { return Err(IoError::Invalid); }
+        Ok(id)
     }
 
     /// 判断 inode 是否为目录。
@@ -265,14 +291,18 @@ impl DurableFs {
         Ok(self.inode(&Changes::new(), id)?.dir)
     }
 
-    /// 在根目录新增文件。
+    /// 在指定目录新增文件或目录。
     pub fn create(&mut self, parent: u32, name: &str, dir: bool) -> Result<u32, IoError> {
-        if dir || parent != 0 || name.is_empty() || name.len() > 27 || name.contains('/') || name.as_bytes().contains(&0)
+        if name.is_empty() || name.len() > 27 || name.contains('/') || name.as_bytes().contains(&0)
             || name == "." || name == ".." { return Err(IoError::Invalid); }
         let mut changes = Changes::new();
         if self.find(&changes, parent, name)?.is_some() { return Err(IoError::Invalid); }
         let id = self.alloc_bit(&mut changes, 1, self.layout.inode_map_blocks * BITMAP_BITS)?;
-        let node = Inode { size: 0, blocks: [0; DIRECT + 2], dir: false };
+        let mut node = Inode { size: 0, blocks: [0; DIRECT + 2], dir };
+        if dir {
+            self.write_inode(&mut changes, &mut node, 0, &entry(".", id))?;
+            self.write_inode(&mut changes, &mut node, DIRENT_SIZE, &entry("..", parent))?;
+        }
         self.put_inode(&mut changes, id, &node)?;
         let mut directory = self.inode(&changes, parent)?;
         let offset = directory.size;
@@ -290,7 +320,7 @@ impl DurableFs {
         self.read_inode(&changes, &inode, offset, dst)
     }
 
-    /// 逐块同步写入普通文件。
+    /// 在一个有界事务中写入普通文件的数据。
     pub fn write_at(&mut self, id: u32, offset: usize, src: &[u8]) -> Result<usize, IoError> {
         let mut changes = Changes::new();
         let mut inode = self.inode(&changes, id)?;
@@ -307,12 +337,4 @@ fn entry(name: &str, id: u32) -> [u8; DIRENT_SIZE] {
     entry[..name.len()].copy_from_slice(name.as_bytes());
     entry[28..].copy_from_slice(&id.to_le_bytes());
     entry
-}
-
-fn get(block: &Block, offset: usize) -> u32 {
-    u32::from_le_bytes(block[offset..offset + 4].try_into().unwrap())
-}
-
-fn put(block: &mut Block, offset: usize, value: u32) {
-    block[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
 }

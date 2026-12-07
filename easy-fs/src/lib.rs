@@ -6,6 +6,7 @@ mod bitmap;
 mod block_cache;
 mod block_dev;
 mod block_io;
+mod journal;
 mod durable;
 mod efs;
 mod layout;
@@ -16,8 +17,7 @@ use bitmap::Bitmap;
 use block_cache::{block_cache_sync_all, get_block_cache};
 pub use block_dev::BlockDevice;
 pub use block_io::{Block, BlockIo, IoError};
-/// 镜像尾部为实验保留的日志数据块数。
-pub const LOG_CAPACITY: usize = 24;
+pub use journal::{CommitError, Journal, LOG_CAPACITY};
 pub use durable::DurableFs;
 pub use efs::EasyFileSystem;
 use layout::*;
