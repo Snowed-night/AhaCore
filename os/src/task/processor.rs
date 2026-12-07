@@ -79,6 +79,10 @@ pub fn run_tasks() {
             unsafe {
                 __switch(idle_task_cx_ptr, next_task_cx_ptr);
             }
+        } else {
+            drop(processor);
+            // 仅在调度栈空闲时开启 S 态中断，处理中断后重新检查就绪队列。
+            unsafe { core::arch::asm!("csrsi sstatus, 2", "wfi", "csrci sstatus, 2"); }
         }
     }
 }

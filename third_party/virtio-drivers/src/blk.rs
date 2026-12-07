@@ -203,6 +203,77 @@ impl<H: Hal> VirtIOBlk<'_, H> {
     pub fn virt_queue_size(&self) -> u16 {
         self.queue.size()
     }
+
+    /// Number of currently free descriptors.
+    pub fn available_descriptors(&self) -> usize {
+        self.queue.available_desc()
+    }
+
+    /// Publish a request without ringing the MMIO notification register.
+    ///
+    /// The request must stay at the same address and must not be accessed
+    /// until pop_used returns this token.
+    pub unsafe fn publish(&mut self, request: &mut BlockRequest) -> Result<u16> {
+        let head = request.head.as_buf();
+        let status = request.response.as_buf_mut();
+        match request.head.type_ {
+            ReqType::In => self.queue.add(&[head], &[&mut request.data, status]),
+            ReqType::Out => self.queue.add(&[head, &request.data], &[status]),
+            ReqType::Flush if self.flush_supported => self.queue.add(&[head], &[status]),
+            _ => Err(Error::IoError),
+        }
+    }
+
+    /// Notify the device of one or more published requests.
+    pub fn notify(&mut self) {
+        self.header.notify(0);
+    }
+}
+
+/// Storage for one DMA operation. Alignment keeps each block within one page.
+#[repr(C, align(512))]
+pub struct BlockRequest {
+    data: [u8; BLK_SIZE],
+    head: BlkReq,
+    response: BlkResp,
+}
+
+impl BlockRequest {
+    /// Construct a read request.
+    pub fn read(sector: u32) -> Self {
+        Self::new(ReqType::In, sector, [0; BLK_SIZE])
+    }
+
+    /// Construct a write request.
+    pub fn write(sector: u32, data: [u8; BLK_SIZE]) -> Self {
+        Self::new(ReqType::Out, sector, data)
+    }
+
+    /// Construct a flush request.
+    pub fn flush() -> Self {
+        Self::new(ReqType::Flush, 0, [0; BLK_SIZE])
+    }
+
+    fn new(type_: ReqType, sector: u32, data: [u8; BLK_SIZE]) -> Self {
+        Self {
+            data,
+            head: BlkReq { type_, reserved: 0, sector: u64::from(sector) },
+            response: BlkResp::default(),
+        }
+    }
+
+    /// Number of descriptors needed by this request.
+    pub fn descriptors(&self) -> usize {
+        match self.head.type_ { ReqType::Flush => 2, _ => 3 }
+    }
+
+    /// Read a completed request's result and data.
+    pub fn result(&self) -> Result<[u8; BLK_SIZE]> {
+        match self.response.status() {
+            RespStatus::Ok => Ok(self.data),
+            _ => Err(Error::IoError),
+        }
+    }
 }
 
 #[repr(C)]

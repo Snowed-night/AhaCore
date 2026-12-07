@@ -107,6 +107,7 @@ pub fn trap_handler() -> ! {
             // 定期检查当前任务的配额和调度优先级。
             reschedule_current(RescheduleReason::Timer);
         }
+        Trap::Interrupt(Interrupt::SupervisorExternal) => crate::disk::service_interrupt(),
         _ => {
             panic!(
                 "Unsupported trap {:?}, stval = {:#x}!",
@@ -153,7 +154,19 @@ pub fn trap_return() -> ! {
 /// handle trap from kernel
 /// Unimplement: traps/interrupts/exceptions from kernel mode
 /// Todo: Chapter 9: I/O device
-pub fn trap_from_kernel() -> ! {
+pub extern "C" fn trap_from_kernel() {
+    match scause::read().cause() {
+        Trap::Interrupt(Interrupt::SupervisorExternal) => {
+            crate::disk::service_interrupt();
+            return;
+        }
+        Trap::Interrupt(Interrupt::SupervisorTimer) => {
+            set_next_trigger();
+            crate::timer::wake_expired();
+            return;
+        }
+        _ => {}
+    }
     use riscv::register::sepc;
     trace!("stval = {:#x}, sepc = {:#x}", stval::read(), sepc::read());
     panic!("a trap {:?} from kernel!", scause::read().cause());

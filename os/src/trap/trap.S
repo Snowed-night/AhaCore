@@ -82,5 +82,27 @@ __emergency_end:
     # 2^2=4 bytes aligned for stvec
     .align 2
 __trap_from_kernel:
-    la sp, __emergency_end
-    j trap_from_kernel    
+    addi sp, sp, -272
+    sd x1, 8(sp)
+    .set n, 3
+    .rept 29
+        SAVE_GP %n
+        .set n, n+1
+    .endr
+    csrr t0, sstatus
+    csrr t1, sepc
+    sd t0, 256(sp)
+    sd t1, 264(sp)
+    call trap_from_kernel
+    ld t0, 256(sp)
+    ld t1, 264(sp)
+    csrw sstatus, t0
+    csrw sepc, t1
+    ld x1, 8(sp)
+    .set n, 3
+    .rept 29
+        LOAD_GP %n
+        .set n, n+1
+    .endr
+    addi sp, sp, 272
+    sret
