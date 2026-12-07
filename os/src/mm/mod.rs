@@ -21,6 +21,7 @@ pub use page_table::{
     PageTableEntry,
 };
 use page_table::{PTEFlags, PageTable};
+pub(crate) use page_table::read_user_bytes;
 /// initiate heap allocator, frame allocator and kernel space
 pub fn init() {
     heap_allocator::init_heap();

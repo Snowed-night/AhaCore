@@ -129,6 +129,23 @@ impl MemorySet {
             self.anonymous_pages.remove(&page);
         }
     }
+    /// 分配可独立释放的线程栈或 TrapContext，失败时撤销已安装的页。
+    pub(crate) fn try_insert_framed_area(&mut self, start: VirtAddr, end: VirtAddr, perm: MapPermission) -> bool {
+        let mut area = MapArea::new(start, end, MapType::Framed, perm);
+        if self.overlaps_mapping(area.vpn_range) { return false; }
+        let flags = PTEFlags::from_bits_truncate(perm.bits.into());
+        for vpn in area.vpn_range {
+            let mapped = frame_alloc().filter(|frame| self.page_table.try_map(vpn, frame.ppn, flags));
+            let Some(frame) = mapped else {
+                for old in area.data_frames.keys().copied() { self.page_table.unmap_and_reclaim(old); }
+                return false;
+            };
+            area.data_frames.insert(vpn, Arc::new(frame));
+        }
+        self.areas.push(area);
+        true
+    }
+
     /// Assume that no conflicts.
     pub fn insert_framed_area(
         &mut self,
@@ -475,7 +492,9 @@ impl MemorySet {
         {
             let new_end = new_end.ceil();
             let old_end = area.vpn_range.get_end();
-            if self.anonymous_pages.range(old_end..new_end).next().is_some() {
+            if VPNRange::new(old_end, new_end).into_iter().any(|vpn| {
+                self.page_table.translate(vpn).is_some_and(|pte| pte.is_valid())
+            }) {
                 return false;
             }
             area.append_to(&mut self.page_table, new_end);

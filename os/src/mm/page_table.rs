@@ -248,6 +248,27 @@ pub fn translated_byte_buffer(token: usize, ptr: *const u8, len: usize) -> Vec<&
     v
 }
 
+/// 将用户页数据复制到内核缓冲区，并检查每页的读权限。
+pub(crate) fn read_user_bytes(token: usize, start: usize, mut data: &mut [u8]) -> bool {
+    let Some(end) = start.checked_add(data.len()) else { return false; };
+    if end > 1 << 38 { return false; }
+    let table = PageTable::from_token(token);
+    let mut addr = start;
+    while !data.is_empty() {
+        let va = VirtAddr::from(addr);
+        let Some(pte) = table.translate(va.floor()) else { return false; };
+        if !pte.flags().contains(PTEFlags::V | PTEFlags::U | PTEFlags::R) { return false; }
+        let page = pte.ppn().get_bytes_array();
+        let offset = va.page_offset();
+        let count = data.len().min(page.len() - offset);
+        let (dest, rest) = data.split_at_mut(count);
+        dest.copy_from_slice(&page[offset..offset + count]);
+        data = rest;
+        addr += count;
+    }
+    true
+}
+
 /// Read a NUL-terminated string from user space.
 pub fn read_user_cstr(token: usize, ptr: *const u8, max_len: usize) -> Option<String> {
     if ptr.is_null() {

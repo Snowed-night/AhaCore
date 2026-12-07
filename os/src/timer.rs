@@ -3,6 +3,8 @@
 use crate::config::CLOCK_FREQ;
 use crate::sbi::set_timer;
 use riscv::register::time;
+mod sleep;
+pub(crate) use sleep::{sleep, wake_expired};
 /// The number of ticks per second
 const TICKS_PER_SEC: usize = 100;
 /// The number of milliseconds per second

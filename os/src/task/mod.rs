@@ -19,6 +19,10 @@ mod id;
 mod manager;
 mod mlfq;
 mod processor;
+mod process;
+mod wait;
+pub(crate) use process::ProcessControlBlock;
+pub(crate) use wait::WaitQueue;
 mod switch;
 #[allow(clippy::module_inception)]
 mod task;
@@ -27,18 +31,19 @@ use crate::loader::get_app_data_by_name;
 use crate::timer::get_time_us;
 use alloc::sync::Arc;
 use lazy_static::*;
-pub use manager::{fetch_task, TaskManager};
+use manager::fetch_task;
+pub use manager::TaskManager;
 use mlfq::{QueuePosition, TIME_SLICE_US};
 use processor::{charge_current, restart_accounting};
 use switch::__switch;
-pub use task::{TaskControlBlock, TaskStatus};
+pub(crate) use task::{TaskControlBlock, TaskStatus};
 
 pub use context::TaskContext;
 pub use id::{kstack_alloc, pid_alloc, KernelStack, PidHandle};
-pub use manager::add_task;
+pub(crate) use manager::add_task;
+pub(crate) use processor::{current_task, take_current_task};
 pub use processor::{
-    current_task, current_trap_cx, current_user_token, run_tasks, schedule, take_current_task,
-    Processor,
+    current_trap_cx, current_user_token, run_tasks, schedule, Processor,
 };
 /// 当前任务主动让出 CPU，让调度器重新选择就绪任务。
 pub fn suspend_current_and_run_next() {
@@ -133,64 +138,112 @@ fn requeue_current(position: QueuePosition) -> *mut TaskContext {
     task_cx_ptr
 }
 
-/// pid of usertests app in make run TEST=1
+/// 初始进程负责接管孤儿进程。
 pub const IDLE_PID: usize = 0;
 
-/// Exit the current 'Running' task and run the next task in task list.
-pub fn exit_current_and_run_next(exit_code: i32) {
-    // take from Processor
+pub(crate) fn current_process() -> Arc<ProcessControlBlock> {
+    current_task().unwrap().process.upgrade().unwrap()
+}
+
+pub(crate) fn current_is_exiting() -> bool {
+    current_process().inner_exclusive_access().exiting.is_some()
+}
+
+/// 调用方已检查条件并登记等待者，且尚未重新开启 S 态中断。
+pub(crate) fn block_current_and_run_next() {
+    let now = get_time_us();
+    let exhausted = charge_current(now);
     let task = take_current_task().unwrap();
-
-    let pid = task.getpid();
-    if pid == IDLE_PID {
-        println!(
-            "[kernel] Idle process exit with exit_code {} ...",
-            exit_code
-        );
-        panic!("All applications completed!");
-    }
-
-    // **** access current TCB exclusively
-    let mut inner = task.inner_exclusive_access();
-    // Change status to Zombie
-    inner.task_status = TaskStatus::Zombie;
-    // Record exit code
-    inner.exit_code = exit_code;
-    // do not move to its parent but under initproc
-
-    // ++++++ access initproc TCB exclusively
-    {
-        let mut initproc_inner = INITPROC.inner_exclusive_access();
-        for child in inner.children.iter() {
-            child.inner_exclusive_access().parent = Some(Arc::downgrade(&INITPROC));
-            initproc_inner.children.push(child.clone());
+    let cx = {
+        let mut inner = task.inner_exclusive_access();
+        if exhausted {
+            let level = (inner.level + 1).min(TIME_SLICE_US.len() - 1);
+            inner.reset_mlfq_level(level);
         }
-    }
-    // ++++++ release parent PCB
-
-    inner.children.clear();
-    // deallocate user space
-    inner.memory_set.recycle_data_pages();
-    drop(inner);
-    // **** release current PCB
-    // drop task manually to maintain rc correctly
+        inner.task_status = TaskStatus::Blocked;
+        inner.blocked_at = now;
+        &mut inner.task_cx as *mut TaskContext
+    };
+    // PCB 持有任务。睡眠栈无需保留一个任务强引用。
     drop(task);
-    // we do not have to save task context
-    let mut _unused = TaskContext::zero_init();
-    schedule(&mut _unused as *mut _);
+    schedule(cx);
+}
+
+pub(crate) fn wakeup_task(task: Arc<TaskControlBlock>) -> bool {
+    {
+        let mut inner = task.inner_exclusive_access();
+        if inner.task_status != TaskStatus::Blocked {
+            return false;
+        }
+        if inner.level > 0 && inner.blocked_at <= manager::last_boost_us() {
+            inner.reset_mlfq_level(0);
+        }
+        inner.task_status = TaskStatus::Ready;
+    }
+    add_task(task);
+    true
+}
+
+pub(crate) fn exit_current_and_run_next(exit_code: i32) -> ! {
+    let task = take_current_task().unwrap();
+    let process = task.process.upgrade().unwrap();
+    let pid = process.getpid();
+    if pid == IDLE_PID && task.tid == 0 {
+        panic!("All applications completed: {}", exit_code);
+    }
+    {
+        let mut inner = task.inner_exclusive_access();
+        inner.exit_code = exit_code;
+        inner.task_status = TaskStatus::Zombie;
+    }
+    let mut inner = process.inner_exclusive_access();
+    if task.tid == 0 {
+        inner.exiting = Some(exit_code);
+        inner.wait_children.wake_all();
+        inner.wait_threads.wake_all();
+        for sibling in inner.threads.values() {
+            if sibling.tid != 0 {
+                wakeup_task(Arc::clone(sibling));
+            }
+        }
+    } else {
+        inner.reclaim_thread_pages(task.tid);
+        inner.wait_threads.wake_matching(task.tid);
+    }
+    let finished = inner.exiting.filter(|_| inner.running_threads() == 0);
+    if let Some(code) = finished {
+        inner.exit_code = Some(code);
+        let parent = inner.parent.as_ref().and_then(|p| p.upgrade());
+        let children = core::mem::take(&mut inner.children);
+        let descriptors = core::mem::take(&mut inner.fd_table);
+        inner.memory_set.recycle_data_pages();
+        drop(inner);
+        drop(descriptors);
+        for child in children {
+            INITPROC.attach_child(&child);
+            if child.inner_exclusive_access().exit_code.is_some() {
+                INITPROC.inner_exclusive_access().wait_children.wake_matching(child.getpid());
+            }
+        }
+        if let Some(parent) = parent {
+            parent.inner_exclusive_access().wait_children.wake_matching(pid);
+        }
+    } else {
+        drop(inner);
+    }
+    drop(process);
+    // 线程结束后切回调度栈，父进程随后才能回收其栈。
+    drop(task);
+    let mut unused = TaskContext::zero_init();
+    schedule(&mut unused);
+    unreachable!()
 }
 
 lazy_static! {
-    /// Creation of initial process
-    ///
-    /// the name "initproc" may be changed to any other app name like "usertests",
-    /// but we have user_shell, so we don't need to change it.
-    pub static ref INITPROC: Arc<TaskControlBlock> = Arc::new(TaskControlBlock::new(
-        get_app_data_by_name("ch5b_initproc").unwrap()
-    ));
+    static ref INITPROC: Arc<ProcessControlBlock> =
+        ProcessControlBlock::new(get_app_data_by_name("ch5b_initproc").unwrap());
 }
 
-///Add init process to the manager
-pub fn add_initproc() {
-    add_task(INITPROC.clone());
+pub(crate) fn add_initproc() {
+    INITPROC.start();
 }

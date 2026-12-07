@@ -14,7 +14,7 @@
 
 mod context;
 
-use crate::config::{TRAMPOLINE, TRAP_CONTEXT_BASE};
+use crate::config::TRAMPOLINE;
 use crate::syscall::syscall;
 use crate::task::{
     current_trap_cx, current_user_token, exit_current_and_run_next, reschedule_current,
@@ -76,7 +76,7 @@ pub fn trap_handler() -> ! {
             cx.x[10] = result as usize;
         }
         Trap::Exception(Exception::StorePageFault) => {
-            let repaired = crate::task::current_task().unwrap()
+            let repaired = crate::task::current_process()
                 .inner_exclusive_access().memory_set.resolve_cow_fault(stval);
             if !repaired {
                 exit_current_and_run_next(-2);
@@ -103,6 +103,7 @@ pub fn trap_handler() -> ! {
         }
         Trap::Interrupt(Interrupt::SupervisorTimer) => {
             set_next_trigger();
+            crate::timer::wake_expired();
             // 定期检查当前任务的配额和调度优先级。
             reschedule_current(RescheduleReason::Timer);
         }
@@ -124,8 +125,11 @@ pub fn trap_handler() -> ! {
 /// set the reg a0 = trap_cx_ptr, reg a1 = phy addr of usr page table,
 /// finally, jump to new addr of __restore asm function
 pub fn trap_return() -> ! {
+    if crate::task::current_is_exiting() {
+        exit_current_and_run_next(-1);
+    }
     set_user_trap_entry();
-    let trap_cx_ptr = TRAP_CONTEXT_BASE;   //保存上下文的ptr
+    let trap_cx_ptr = crate::task::current_task().unwrap().trap_va;
     let user_satp = current_user_token();
     extern "C" {
         fn __alltraps();

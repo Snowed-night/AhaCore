@@ -27,7 +27,7 @@ impl TaskManager {
         self.mlfq.enqueue(task, position);
     }
     /// 从最高优先级的非空队列取出队首任务
-    pub fn fetch(&mut self) -> Option<Arc<TaskControlBlock>> {
+    pub(super) fn fetch(&mut self) -> Option<Arc<TaskControlBlock>> {
         self.mlfq.fetch()
     }
 }
@@ -39,7 +39,7 @@ lazy_static! {
 }
 
 /// Add process to ready queue
-pub fn add_task(task: Arc<TaskControlBlock>) {
+pub(crate) fn add_task(task: Arc<TaskControlBlock>) {
     //trace!("kernel: TaskManager::add_task");
     TASK_MANAGER.exclusive_access().add(task);
 }
@@ -52,12 +52,16 @@ pub(super) fn boost_ready_tasks(now: usize) -> bool {
     TASK_MANAGER.exclusive_access().mlfq.boost(now)
 }
 
+pub(super) fn last_boost_us() -> usize {
+    TASK_MANAGER.exclusive_access().mlfq.last_boost_us()
+}
+
 pub(super) fn has_higher_ready(level: usize) -> bool {
     TASK_MANAGER.exclusive_access().mlfq.has_higher_ready(level)
 }
 
 /// Take a process out of the ready queue
-pub fn fetch_task() -> Option<Arc<TaskControlBlock>> {
+pub(crate) fn fetch_task() -> Option<Arc<TaskControlBlock>> {
     //trace!("kernel: TaskManager::fetch_task");
     TASK_MANAGER.exclusive_access().fetch()
 }
