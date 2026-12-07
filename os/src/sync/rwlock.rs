@@ -17,14 +17,21 @@ pub(crate) struct SleepRwLock<T> {
 }
 
 // 状态按单核关中断规则更新，只有取得读写资格的线程能访问 value。
-unsafe impl<T: Send> Sync for SleepRwLock<T> {}
+unsafe impl<T: Send + Sync> Sync for SleepRwLock<T> {}
 
-struct Release<'a, T> { lock: &'a SleepRwLock<T>, write: bool }
+struct Release<'a, T> {
+    lock: &'a SleepRwLock<T>,
+    write: bool,
+}
 
 impl<T> Drop for Release<'_, T> {
     fn drop(&mut self) {
         let mut state = self.lock.state.exclusive_access();
-        if self.write { state.writer = false; } else { state.readers -= 1; }
+        if self.write {
+            state.writer = false;
+        } else {
+            state.readers -= 1;
+        }
         if !state.writer && state.readers == 0 {
             if state.waiting_writers > 0 {
                 state.wait_write.wake_one();
@@ -38,10 +45,15 @@ impl<T> Drop for Release<'_, T> {
 impl<T> SleepRwLock<T> {
     pub(crate) fn new(value: T) -> Self {
         Self {
-            state: unsafe { UPSafeCell::new(State {
-                readers: 0, writer: false, waiting_writers: 0,
-                wait_read: WaitQueue::new(), wait_write: WaitQueue::new(),
-            }) },
+            state: unsafe {
+                UPSafeCell::new(State {
+                    readers: 0,
+                    writer: false,
+                    waiting_writers: 0,
+                    wait_read: WaitQueue::new(),
+                    wait_write: WaitQueue::new(),
+                })
+            },
             value: UnsafeCell::new(value),
         }
     }
@@ -57,7 +69,10 @@ impl<T> SleepRwLock<T> {
             drop(state);
             block_current_and_run_next();
         }
-        let _release = Release { lock: self, write: false };
+        let _release = Release {
+            lock: self,
+            write: false,
+        };
         f(unsafe { &*self.value.get() })
     }
 
@@ -74,7 +89,10 @@ impl<T> SleepRwLock<T> {
             drop(state);
             block_current_and_run_next();
         }
-        let _release = Release { lock: self, write: true };
+        let _release = Release {
+            lock: self,
+            write: true,
+        };
         f(unsafe { &mut *self.value.get() })
     }
 }

@@ -1,6 +1,6 @@
 //! 线程持有执行上下文与 MLFQ 配额，进程资源由 PCB 持有。
-use super::{kstack_alloc, KernelStack, ProcessControlBlock, TaskContext};
 use super::mlfq::TIME_SLICE_US;
+use super::{kstack_alloc, KernelStack, ProcessControlBlock, TaskContext};
 use crate::mm::{PhysPageNum, KERNEL_SPACE};
 use crate::sync::UPSafeCell;
 use crate::trap::{trap_handler, TrapContext};
@@ -27,7 +27,12 @@ pub(crate) struct TaskControlBlockInner {
 }
 
 impl TaskControlBlock {
-    pub(super) fn new(process: &Arc<ProcessControlBlock>, tid: usize, trap_va: usize, ppn: PhysPageNum) -> Arc<Self> {
+    pub(super) fn new(
+        process: &Arc<ProcessControlBlock>,
+        tid: usize,
+        trap_va: usize,
+        ppn: PhysPageNum,
+    ) -> Arc<Self> {
         let kernel_stack = kstack_alloc();
         let task_cx = TaskContext::goto_trap_return(kernel_stack.get_top());
         Arc::new(Self {
@@ -61,8 +66,11 @@ impl TaskControlBlock {
     pub(super) fn init_user(&self, entry: usize, sp: usize, arg: usize) {
         let cx = self.inner_exclusive_access().get_trap_cx();
         *cx = TrapContext::app_init_context(
-            entry, sp, KERNEL_SPACE.exclusive_access().token(),
-            self.kernel_stack.get_top(), trap_handler as usize,
+            entry,
+            sp,
+            KERNEL_SPACE.exclusive_access().token(),
+            self.kernel_stack.get_top(),
+            trap_handler as usize,
         );
         cx.x[10] = arg;
     }
