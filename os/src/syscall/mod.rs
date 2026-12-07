@@ -53,6 +53,7 @@ pub fn syscall(syscall_id: usize, args: [usize; 3]) -> isize {
         59 => sys_pipe(args[0]),
         101 => { crate::timer::sleep(args[0]); 0 }
         178 => crate::task::current_task().unwrap().tid as isize,
+        480 => sys_shm_map(args[0], args[1]),
         460 => sys_thread_create(args[0], args[1]),
         462 => sys_waittid(args[0]),
         463 => sys_mutex_create(args[0] != 0),

@@ -23,6 +23,25 @@ impl WaitQueue {
         false
     }
 
+    /// 只唤醒可完成写入的队首候选，短写等待长度由写者登记。
+    pub(crate) fn wake_fitting(&mut self, available: usize) {
+        let mut i = 0;
+        while i < self.tasks.len() {
+            let (needed, task) = &self.tasks[i];
+            let task = task.upgrade().filter(|t| t.inner_exclusive_access().task_status == TaskStatus::Blocked);
+            if let Some(task) = task {
+                if *needed > available {
+                    i += 1;
+                    continue;
+                }
+                self.tasks.remove(i);
+                wakeup_task(task);
+                break;
+            }
+            self.tasks.remove(i);
+        }
+    }
+
     pub(crate) fn wake_matching(&mut self, key: usize) {
         self.tasks.retain(|(waiting, task)| {
             let Some(task) = task.upgrade() else { return false; };

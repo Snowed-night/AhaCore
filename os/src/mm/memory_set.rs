@@ -67,6 +67,14 @@ impl MemorySet {
     }
 
     pub(crate) fn mmap(&mut self, start: usize, len: usize, prot: usize) -> bool {
+        self.map_anonymous(start, len, prot, PTEFlags::empty())
+    }
+
+    pub(crate) fn shm_map(&mut self, start: usize, len: usize) -> bool {
+        len != 0 && self.map_anonymous(start, len, 3, PTEFlags::SHARED)
+    }
+
+    fn map_anonymous(&mut self, start: usize, len: usize, prot: usize, kind: PTEFlags) -> bool {
         if prot == 0 || prot & !0b111 != 0 {
             return false;
         }
@@ -76,7 +84,7 @@ impl MemorySet {
         if len.div_ceil(PAGE_SIZE) > available_frames() || self.overlaps_mapping(pages) {
             return false;
         }
-        let flags = PTEFlags::from_bits_truncate((prot as u16) << 1) | PTEFlags::U;
+        let flags = PTEFlags::from_bits_truncate((prot as u16) << 1) | PTEFlags::U | kind;
         for page in pages {
             if self.try_map_anonymous_page(page, flags).is_none() {
                 // 回收本次已分配的页面，保留原有映射。
