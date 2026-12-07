@@ -4,6 +4,11 @@ use std::fs::{read_dir, File};
 use std::io::{Result, Write};
 
 fn main() {
+    println!("cargo:rerun-if-env-changed=UTCORE_IO_TEST");
+    println!("cargo:rustc-check-cfg=cfg(io_order_test)");
+    if std::env::var("UTCORE_IO_TEST").as_deref() == Ok("order") {
+        println!("cargo:rustc-cfg=io_order_test");
+    }
     println!("cargo:rerun-if-changed=../user/src/");
     println!("cargo:rerun-if-changed={}", TARGET_PATH);
     insert_app_data().unwrap();

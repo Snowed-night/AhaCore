@@ -1,4 +1,4 @@
-"""检查三种 I/O 模式、描述符耗尽与同块读取合并。"""
+"""检查三种 I/O 模式、描述符耗尽、同块读取合并及写后读。"""
 import os
 import re
 import subprocess
@@ -43,6 +43,8 @@ if __name__ == "__main__":
                 os.environ["UTCORE_IO_TEST"] = "fail"
                 failed = run_tests((("ch5b_fs_fault", "FS_FAULT PASS"),), disk=disk)["ch5b_fs_fault"]
                 assert "coalesced block=" in failed, failed
+                os.environ["UTCORE_IO_TEST"] = "order"
+                run_tests((("ch5b_fs_read_after_write", "FS_READ_AFTER_WRITE PASS"),), disk=disk)
                 del os.environ["UTCORE_IO_TEST"]
     assert counts["A"][1] == counts["B"][1] == counts["C"][1], counts
     assert counts["C"][0] < counts["B"][0] == counts["A"][0], counts

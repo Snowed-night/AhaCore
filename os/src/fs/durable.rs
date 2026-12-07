@@ -9,6 +9,10 @@ use crate::{
 use alloc::sync::Arc;
 use easy_fs::{DurableFs, IoError, ReadAhead};
 use lazy_static::lazy_static;
+#[cfg(io_order_test)]
+use crate::io_order_hooks::transaction_yield;
+#[cfg(not(io_order_test))]
+use crate::task::suspend_current_and_run_next as transaction_yield;
 
 const READ_WRITE: usize = 2;
 const WRITE_ONLY: usize = 1;
@@ -17,7 +21,7 @@ const CREATE: usize = 1 << 9;
 lazy_static! {
     static ref FILESYSTEM: Option<SleepRwLock<DurableFs>> = {
         let mounted = device().ok_or(IoError::Unsupported)
-            .and_then(|disk| DurableFs::mount_with_yield(disk, crate::task::suspend_current_and_run_next));
+            .and_then(|disk| DurableFs::mount_with_yield(disk, transaction_yield));
         mounted.ok().map(SleepRwLock::new)
     };
 }

@@ -262,6 +262,14 @@ impl BlockRequest {
         }
     }
 
+    /// Sector overwritten by this request, if it is a write.
+    pub fn write_sector(&self) -> Option<u32> {
+        match self.head.type_ {
+            ReqType::Out => Some(self.head.sector as u32),
+            _ => None,
+        }
+    }
+
     /// Number of descriptors needed by this request.
     pub fn descriptors(&self) -> usize {
         match self.head.type_ { ReqType::Flush => 2, _ => 3 }

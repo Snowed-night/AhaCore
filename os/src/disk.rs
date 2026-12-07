@@ -46,6 +46,7 @@ const PLIC_THRESHOLD: *mut u32 = 0x0c20_1000 as *mut u32;
 const PLIC_CLAIM: *mut u32 = 0x0c20_1004 as *mut u32;
 
 struct Completion {
+    read_id: Option<u32>,
     remaining: usize,
     error: Option<IoError>,
     data: Block,
@@ -131,6 +132,7 @@ impl Disk {
             Arc::clone(existing)
         } else {
             let state = Completion {
+                read_id,
                 remaining: count,
                 error: None,
                 data: [0; 512],
@@ -139,19 +141,23 @@ impl Disk {
             let completion = Arc::new(unsafe { UPSafeCell::new(state) });
             if let Some(id) = read_id {
                 driver.reads.insert(id, Arc::clone(&completion));
+            }
+            for request in requests {
+                // 同块写入排队后，新的读者应发起新的读请求。
+                if let Some(id) = request.write_sector() {
+                    driver.reads.remove(&id);
+                }
+                driver.pending.push_back((request, Arc::clone(&completion)));
+            }
+            if let Some(id) = read_id {
                 if matches!(option_env!("UTCORE_IO_TEST"), Some("1" | "fail")) {
                     // 测试时允许另一读者在首个请求发布前进入等待路径。
                     drop(driver);
                     crate::task::suspend_current_and_run_next();
                     driver = self.driver.exclusive_access();
                 }
-            }
-            if let Some(id) = read_id {
                 debug!("[virtio] read submit block={}", id);
             }
-            driver
-                .pending
-                .extend(requests.map(|request| (request, Arc::clone(&completion))));
             driver.pump();
             completion
         };
@@ -159,27 +165,24 @@ impl Disk {
         loop {
             let mut state = completion.exclusive_access();
             if state.remaining == 0 {
-                let result = if let Some(err) = state.error {
+                return if let Some(err) = state.error {
                     Err(err)
                 } else {
                     Ok(state.data)
                 };
-                drop(state);
-                if let Some(id) = read_id {
-                    let mut driver = self.driver.exclusive_access();
-                    if driver
-                        .reads
-                        .get(&id)
-                        .is_some_and(|entry| Arc::ptr_eq(entry, &completion))
-                    {
-                        driver.reads.remove(&id);
-                    }
-                }
-                return result;
             }
             state.waiter.register(0);
             drop(state);
             block_current_and_run_next();
+            #[cfg(io_order_test)]
+            if read_id.is_some() {
+                let state = completion.exclusive_access();
+                let old_data = state.remaining == 0 && state.error.is_none() && state.data == [17; 512];
+                drop(state);
+                if old_data {
+                    crate::io_order_hooks::old_read_completed();
+                }
+            }
         }
     }
 
@@ -191,11 +194,12 @@ impl Disk {
                 .in_flight
                 .remove(&token)
                 .expect("unknown descriptor token");
+            // 与写入重叠的读也可能取得旧值，写完成后的读者须重新读取。
+            if let Some(id) = request.write_sector() {
+                driver.reads.remove(&id);
+            }
             let fail_read = option_env!("UTCORE_IO_TEST") == Some("fail")
-                && driver
-                    .reads
-                    .values()
-                    .any(|state| Arc::ptr_eq(state, &completion));
+                && completion.exclusive_access().read_id.is_some();
             let result = if fail_read {
                 Err(IoError::Device)
             } else {
@@ -223,6 +227,12 @@ impl Driver {
             Err(_) => {}
         }
         if state.remaining == 0 {
+            // 较早的读完成时，同一块可能已经有新的读请求。
+            if let Some(id) = state.read_id {
+                if self.reads.get(&id).is_some_and(|entry| Arc::ptr_eq(entry, completion)) {
+                    self.reads.remove(&id);
+                }
+            }
             state.waiter.wake_all();
         }
     }

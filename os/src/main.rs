@@ -36,6 +36,9 @@ mod console;
 pub mod config;
 mod fs;
 mod disk;
+#[cfg(io_order_test)]
+#[path = "../../UTtests/io_order_hooks.rs"]
+mod io_order_hooks;
 pub mod lang_items;
 mod loader;
 pub mod logging;
