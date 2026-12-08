@@ -77,7 +77,7 @@ fn kernel_log_info() {
         fn boot_stack_top(); // stack top
     }
     logging::init();
-    println!("[kernel] Hello, world!");
+    println!("[kernel] AhaCore\n{}", include_str!("banner.txt").trim_end());
     trace!(
         "[kernel] .text [{:#x}, {:#x})",
         stext as usize,
