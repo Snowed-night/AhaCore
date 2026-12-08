@@ -23,7 +23,7 @@ KERNEL_ENTRY_PA := 0x80200000
 OBJDUMP := rust-objdump --arch-name=riscv64
 OBJCOPY := rust-objcopy --binary-architecture=riscv64
 
-# UTcore 从训练营 ch5 派生，使用 main 和功能分支时仍构建第五章应用。
+# AhaCore 从训练营 ch5 派生，使用 main 和功能分支时仍构建第五章应用。
 CHAPTER ?= 5
 TEST ?= $(CHAPTER)
 BASE ?= 1
