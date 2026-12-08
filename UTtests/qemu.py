@@ -1,4 +1,4 @@
-"""构建 UTcore 并通过 QEMU shell 运行用户态回归测试。"""
+"""构建 AhaCore 并通过 QEMU shell 运行用户态回归测试。"""
 
 import os
 import re

@@ -20,7 +20,7 @@ pub fn main() -> i32 {
         "unterminated path"
     );
     assert_eq!(syscall(SYSCALL_EXEC, [0, 0, 0]), -1, "exec with null path");
-    assert_eq!(spawn("missing-utcore-app\0"), -1, "unknown program");
+    assert_eq!(spawn("missing-ahacore-app\0"), -1, "unknown program");
 
     let pid = spawn("ch5b_exit\0");
     assert!(pid > 0);

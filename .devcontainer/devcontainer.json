@@ -1,5 +1,5 @@
 {
-  "name": "rCore Tutorial",
+  "name": "AhaCore",
   "image": "docker.cnb.cool/learningos/rcore-single",
   "remoteUser": "root",
   "customizations": {
