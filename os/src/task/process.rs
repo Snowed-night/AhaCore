@@ -66,6 +66,7 @@ impl ProcessControlBlock {
         })
     }
 
+    /// Create a new process from an ELF file.
     pub(crate) fn new(elf: &[u8]) -> Arc<Self> {
         let (memory_set, sp, entry) = MemorySet::from_elf(elf);
         let ppn = memory_set
@@ -88,6 +89,7 @@ impl ProcessControlBlock {
         process
     }
 
+    /// Get the process ID.
     pub(crate) fn getpid(&self) -> usize {
         self.pid.0
     }
@@ -101,6 +103,7 @@ impl ProcessControlBlock {
         add_task(thread);
     }
 
+    /// Create a child process from a single-threaded parent.
     pub(crate) fn fork(self: &Arc<Self>) -> Option<Arc<Self>> {
         let mut inner = self.inner_exclusive_access();
         if inner.threads.len() != 1 {
@@ -130,6 +133,7 @@ impl ProcessControlBlock {
         Some(child)
     }
 
+    /// Replace the address space of a single-threaded process.
     pub(crate) fn exec(&self, elf: &[u8]) -> bool {
         let mut inner = self.inner_exclusive_access();
         if inner.threads.len() != 1 {
@@ -157,6 +161,7 @@ impl ProcessControlBlock {
             .push(Arc::clone(child));
     }
 
+    /// Create a new thread in the current address space.
     pub(crate) fn create_thread(self: &Arc<Self>, entry: usize, arg: usize) -> Option<usize> {
         let mut inner = self.inner_exclusive_access();
         if inner.exiting.is_some() {
@@ -233,6 +238,7 @@ impl ProcessInner {
             .count()
     }
 
+    /// Allocate a new file descriptor.
     pub(crate) fn add_file(&mut self, file: Arc<dyn File>) -> usize {
         if let Some(fd) = self.fd_table.iter().position(Option::is_none) {
             self.fd_table[fd] = Some(file);
