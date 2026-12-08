@@ -37,6 +37,52 @@ const SYSCALL_MMAP: usize = 222;
 const SYSCALL_WAITPID: usize = 260;
 /// spawn syscall
 const SYSCALL_SPAWN: usize = 400;
+/// dup syscall
+const SYSCALL_DUP: usize = 24;
+/// mkdirat syscall
+const SYSCALL_MKDIRAT: usize = 34;
+/// unlinkat syscall
+const SYSCALL_UNLINKAT: usize = 35;
+/// symlinkat syscall
+const SYSCALL_SYMLINKAT: usize = 36;
+/// linkat syscall
+const SYSCALL_LINKAT: usize = 37;
+/// chdir syscall
+const SYSCALL_CHDIR: usize = 49;
+/// openat syscall
+const SYSCALL_OPENAT: usize = 56;
+/// close syscall
+const SYSCALL_CLOSE: usize = 57;
+/// pipe syscall
+const SYSCALL_PIPE: usize = 59;
+/// sleep syscall
+const SYSCALL_SLEEP: usize = 101;
+/// gettid syscall
+const SYSCALL_GETTID: usize = 178;
+/// thread_create syscall
+const SYSCALL_THREAD_CREATE: usize = 460;
+/// waittid syscall
+const SYSCALL_WAITTID: usize = 462;
+/// mutex create syscall
+const SYSCALL_MUTEX_CREATE: usize = 463;
+/// mutex lock syscall
+const SYSCALL_MUTEX_LOCK: usize = 464;
+/// mutex unlock syscall
+const SYSCALL_MUTEX_UNLOCK: usize = 466;
+/// semaphore create syscall
+const SYSCALL_SEMAPHORE_CREATE: usize = 467;
+/// semaphore up syscall
+const SYSCALL_SEMAPHORE_UP: usize = 468;
+/// semaphore down syscall
+const SYSCALL_SEMAPHORE_DOWN: usize = 470;
+/// condvar create syscall
+const SYSCALL_CONDVAR_CREATE: usize = 471;
+/// condvar signal syscall
+const SYSCALL_CONDVAR_SIGNAL: usize = 472;
+/// condvar wait syscall
+const SYSCALL_CONDVAR_WAIT: usize = 473;
+/// anonymous shared-memory mapping syscall
+const SYSCALL_SHM_MAP: usize = 480;
 
 mod fs;
 mod process;
@@ -49,30 +95,38 @@ use thread::*;
 pub fn syscall(syscall_id: usize, args: [usize; 5]) -> isize {
     const AT_FDCWD: usize = -100isize as usize;
     match syscall_id {
-        24 => sys_dup(args[0]),
-        34 => crate::fs::durable::mkdir(args[1]),
-        35 if args[0] == AT_FDCWD && args[2] == 0 => crate::fs::durable::unlink(args[1]),
-        36 if args[1] == AT_FDCWD => crate::fs::durable::add_link(args[0], args[2], true),
-        37 if args[0] == AT_FDCWD && args[2] == AT_FDCWD && args[4] == 0 =>
-            crate::fs::durable::add_link(args[1], args[3], false),
-        49 => crate::fs::durable::chdir(args[0]),
-        56 => crate::fs::durable::open(args[1], args[2]),
-        57 => sys_close(args[0]),
-        59 => sys_pipe(args[0]),
-        101 => { crate::timer::sleep(args[0]); 0 }
-        178 => crate::task::current_task().unwrap().tid as isize,
-        480 => sys_shm_map(args[0], args[1]),
-        460 => sys_thread_create(args[0], args[1]),
-        462 => sys_waittid(args[0]),
-        463 => sys_mutex_create(args[0] != 0),
-        464 => sys_mutex_lock(args[0]),
-        466 => sys_mutex_unlock(args[0]),
-        467 => sys_semaphore_create(args[0]),
-        468 => sys_semaphore_up(args[0]),
-        470 => sys_semaphore_down(args[0]),
-        471 => sys_condvar_create(),
-        472 => sys_condvar_signal(args[0]),
-        473 => sys_condvar_wait(args[0], args[1]),
+        SYSCALL_DUP => sys_dup(args[0]),
+        SYSCALL_MKDIRAT => crate::fs::durable::mkdir(args[1]),
+        SYSCALL_UNLINKAT if args[0] == AT_FDCWD && args[2] == 0 => {
+            crate::fs::durable::unlink(args[1])
+        }
+        SYSCALL_SYMLINKAT if args[1] == AT_FDCWD => {
+            crate::fs::durable::add_link(args[0], args[2], true)
+        }
+        SYSCALL_LINKAT if args[0] == AT_FDCWD && args[2] == AT_FDCWD && args[4] == 0 => {
+            crate::fs::durable::add_link(args[1], args[3], false)
+        }
+        SYSCALL_CHDIR => crate::fs::durable::chdir(args[0]),
+        SYSCALL_OPENAT => crate::fs::durable::open(args[1], args[2]),
+        SYSCALL_CLOSE => sys_close(args[0]),
+        SYSCALL_PIPE => sys_pipe(args[0]),
+        SYSCALL_SLEEP => {
+            crate::timer::sleep(args[0]);
+            0
+        }
+        SYSCALL_GETTID => crate::task::current_task().unwrap().tid as isize,
+        SYSCALL_SHM_MAP => sys_shm_map(args[0], args[1]),
+        SYSCALL_THREAD_CREATE => sys_thread_create(args[0], args[1]),
+        SYSCALL_WAITTID => sys_waittid(args[0]),
+        SYSCALL_MUTEX_CREATE => sys_mutex_create(args[0] != 0),
+        SYSCALL_MUTEX_LOCK => sys_mutex_lock(args[0]),
+        SYSCALL_MUTEX_UNLOCK => sys_mutex_unlock(args[0]),
+        SYSCALL_SEMAPHORE_CREATE => sys_semaphore_create(args[0]),
+        SYSCALL_SEMAPHORE_UP => sys_semaphore_up(args[0]),
+        SYSCALL_SEMAPHORE_DOWN => sys_semaphore_down(args[0]),
+        SYSCALL_CONDVAR_CREATE => sys_condvar_create(),
+        SYSCALL_CONDVAR_SIGNAL => sys_condvar_signal(args[0]),
+        SYSCALL_CONDVAR_WAIT => sys_condvar_wait(args[0], args[1]),
         SYSCALL_READ => sys_read(args[0], args[1] as *const u8, args[2]),
         SYSCALL_WRITE => sys_write(args[0], args[1] as *const u8, args[2]),
         SYSCALL_EXIT => sys_exit(args[0] as i32),
