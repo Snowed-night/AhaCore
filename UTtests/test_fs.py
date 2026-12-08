@@ -7,7 +7,7 @@ from qemu import ROOT, run_tests
 
 
 if __name__ == "__main__":
-    with TemporaryDirectory(prefix="utcore-fs-") as temp:
+    with TemporaryDirectory(prefix="ahacore-fs-") as temp:
         image_root = Path(temp)
         empty = image_root / "empty"
         empty.mkdir()

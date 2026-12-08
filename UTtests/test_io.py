@@ -24,7 +24,7 @@ if __name__ == "__main__":
     counts = {}
     for mode in ("A", "B", "C"):
         os.environ["UTCORE_IO_MODE"] = mode
-        with TemporaryDirectory(prefix=f"utcore-io-{mode}-") as temp:
+        with TemporaryDirectory(prefix=f"ahacore-io-{mode}-") as temp:
             disk = make_image(Path(temp))
             output = run_tests((("ch5b_fs_write", "FS_WRITE PASS"),), disk=disk)["ch5b_fs_write"]
             groups = [int(n) for n in re.findall(r"notify requests=(\d+)", output)]
