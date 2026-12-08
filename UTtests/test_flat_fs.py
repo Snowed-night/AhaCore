@@ -7,7 +7,7 @@ from qemu import ROOT, run_tests
 
 
 if __name__ == "__main__":
-    with TemporaryDirectory(prefix="utcore-flat-") as temp:
+    with TemporaryDirectory(prefix="ahacore-flat-") as temp:
         root = Path(temp)
         source = root / "empty"
         source.mkdir()
