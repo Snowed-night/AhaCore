@@ -1,12 +1,13 @@
 //! 线程持有执行上下文与 MLFQ 配额，进程资源由 PCB 持有。
-use super::{kstack_alloc, KernelStack, ProcessControlBlock, TaskContext};
 use super::mlfq::TIME_SLICE_US;
+use super::{kstack_alloc, KernelStack, ProcessControlBlock, TaskContext};
 use crate::mm::{PhysPageNum, KERNEL_SPACE};
 use crate::sync::UPSafeCell;
 use crate::trap::{trap_handler, TrapContext};
 use alloc::sync::{Arc, Weak};
 use core::cell::RefMut;
 
+/// Task control block for one thread.
 pub(crate) struct TaskControlBlock {
     pub(crate) process: Weak<ProcessControlBlock>,
     pub(crate) tid: usize,
@@ -16,8 +17,11 @@ pub(crate) struct TaskControlBlock {
 }
 
 pub(crate) struct TaskControlBlockInner {
+    /// The physical page number of the frame that holds the trap context.
     pub(super) trap_cx_ppn: PhysPageNum,
+    /// Saved task context.
     pub(crate) task_cx: TaskContext,
+    /// Execution state of the current thread.
     pub(crate) task_status: TaskStatus,
     pub(crate) exit_code: i32,
     pub(crate) priority: u64,
@@ -27,7 +31,12 @@ pub(crate) struct TaskControlBlockInner {
 }
 
 impl TaskControlBlock {
-    pub(super) fn new(process: &Arc<ProcessControlBlock>, tid: usize, trap_va: usize, ppn: PhysPageNum) -> Arc<Self> {
+    pub(super) fn new(
+        process: &Arc<ProcessControlBlock>,
+        tid: usize,
+        trap_va: usize,
+        ppn: PhysPageNum,
+    ) -> Arc<Self> {
         let kernel_stack = kstack_alloc();
         let task_cx = TaskContext::goto_trap_return(kernel_stack.get_top());
         Arc::new(Self {
@@ -50,6 +59,7 @@ impl TaskControlBlock {
         })
     }
 
+    /// Get the mutable reference of the inner TCB.
     pub(crate) fn inner_exclusive_access(&self) -> RefMut<'_, TaskControlBlockInner> {
         self.inner.exclusive_access()
     }
@@ -61,8 +71,11 @@ impl TaskControlBlock {
     pub(super) fn init_user(&self, entry: usize, sp: usize, arg: usize) {
         let cx = self.inner_exclusive_access().get_trap_cx();
         *cx = TrapContext::app_init_context(
-            entry, sp, KERNEL_SPACE.exclusive_access().token(),
-            self.kernel_stack.get_top(), trap_handler as usize,
+            entry,
+            sp,
+            KERNEL_SPACE.exclusive_access().token(),
+            self.kernel_stack.get_top(),
+            trap_handler as usize,
         );
         cx.x[10] = arg;
     }
@@ -74,6 +87,7 @@ impl TaskControlBlockInner {
         self.remaining_us = TIME_SLICE_US[level];
     }
 
+    /// Get the trap context saved for this thread.
     pub(crate) fn get_trap_cx(&self) -> &'static mut TrapContext {
         self.trap_cx_ppn.get_mut()
     }
