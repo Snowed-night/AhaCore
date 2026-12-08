@@ -17,7 +17,7 @@ if __name__ == "__main__":
         write_cases.append(("ch5b_fs_extensions", "FS_EXTENSIONS PASS"))
         read_cases.append(("ch5b_fs_extensions_read", "FS_EXTENSIONS_READ PASS"))
 
-    with TemporaryDirectory(prefix="utcore-fs-") as temp:
+    with TemporaryDirectory(prefix="ahacore-fs-") as temp:
         image_root = Path(temp)
         empty = image_root / "empty"
         empty.mkdir()
