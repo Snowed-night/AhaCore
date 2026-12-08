@@ -1,98 +1,115 @@
-## 
+# AhaCore
+
 ```text
- _   _ _____
-| | | |_   _|___ ___  _ __ ___
-| | | | | |/ __/ _ \| '__/ _ \
-| |_| | | | (_| (_) | | |  __/
- \___/  |_|\___\___/|_|  \___|
-
+    _    _            ____
+   / \  | |__   __ _ / ___|___  _ __ ___
+  / _ \ | '_ \ / _` | |   / _ \| '__/ _ \
+ / ___ \| | | | (_| | |__| (_) | | |  __/
+/_/   \_\_| |_|\__,_|\____\___/|_|  \___|
 ```
 
-UTcore 是一套以 [LearningOS rCore](https://learningos.cn/rCore-Tutorial-Guide/index.html) 的 `ch5` 为上游的操作系统内核实验。
+**AhaCore** 是一个基于 Rust 和 64 位 RISC-V 的教学型操作系统内核，也是一套以操作系统性能优化为主线的递进实验。名字取自 **Aha!**，希望学生在读懂上下文切换、写缺页处理或日志恢复时，获得恍然大悟的瞬间。
 
-本分支的[实验三文件系统指导](docs/lab3.md)包含基础任务、第六关选做内容和验收命令。
+项目从 LearningOS 的 `ch5` 内核起步。学生依次实现进程管理、进程通信、文件系统与设备 I/O，再用对照测试观察每项机制改变了哪些行为。[rCore-Tutorial-Guide](https://learningos.cn/rCore-Tutorial-Guide/)
 
-实验指导：[第五章练习](https://learningos.cn/rCore-Tutorial-Guide/chapter5/4exercise.html)  
-用户程序和基础测例：[LearningOS/rCore-Tutorial-Test](https://github.com/LearningOS/rCore-Tutorial-Test)
+## 实验内容
 
-## 上游内核已有内容
+| 实验 | 核心内容 | 实验指导 | 实验代码 | 参考实现 |
+| --- | --- | --- | --- | --- |
+| Lab 1 进程管理 | 写时复制（COW）、抢占式多级反馈队列（MLFQ） | [指导书](https://github.com/Snowed-night/AhaCore/blob/lab1_answer/docs/lab1.md) | [题目](https://github.com/Snowed-night/AhaCore/tree/lab1) | [答案](https://github.com/Snowed-night/AhaCore/tree/lab1_answer) |
+| Lab 2 进程通信 | 事件驱动等待、阻塞式管道、批量传输、匿名共享内存 | [指导书](https://github.com/Snowed-night/AhaCore/blob/lab2_answer/docs/lab2.md) | [题目](https://github.com/Snowed-night/AhaCore/tree/lab2) | [答案](https://github.com/Snowed-night/AhaCore/tree/lab2_answer) |
+| Lab 3 文件系统 | 多级目录、LRU 块缓存、重做日志与崩溃恢复 | [指导书](https://github.com/Snowed-night/AhaCore/blob/lab3_answer/docs/lab3.md) | [题目](https://github.com/Snowed-night/AhaCore/tree/lab3) | [答案](https://github.com/Snowed-night/AhaCore/tree/lab3_answer) |
+| Lab 4 设备 I/O | 请求排队、同块读取合并、批量提交与通知合并 | [指导书](https://github.com/Snowed-night/AhaCore/blob/lab4_answer/docs/lab4.md) | [题目](https://github.com/Snowed-night/AhaCore/tree/lab4) | [答案](https://github.com/Snowed-night/AhaCore/tree/lab4_answer) |
 
-| 模块 | 已实现内容 | 主要代码位置 |
-| --- | --- | --- |
-| 启动与初始化 | RustSBI 引导，进入内核，初始化内存、异常处理和首个进程 | `entry.asm`、`main.rs` |
-| 异常与系统调用 | 保存和恢复用户现场，分发系统调用，处理时钟中断及用户程序异常 | `trap/`、`syscall/` |
-| 虚拟内存 | Sv39 三级页表，独立用户地址空间，读、写、执行和用户访问权限 | `mm/page_table.rs`、`mm/memory_set.rs` |
-| 物理内存 | 物理页帧分配、清零和回收，通过 `FrameTracker` 管理页面生命周期 | `mm/frame_allocator.rs` |
-| 内核堆 | 为内核中的动态容器和对象提供内存分配 | `mm/heap_allocator.rs` |
-| 用户堆 | `sbrk` 调整堆边界，增长时分配页面，收缩时解除映射并回收页面 | `task/task.rs`、`mm/memory_set.rs` |
-| 进程管理 | PID 分配、独立内核栈、父子关系；`fork` 立即复制用户页面，`exec` 替换程序，`exit/waitpid` 完成退出和回收 | `task/`、`syscall/process.rs` |
-| 进程调度 | FIFO 就绪队列与时钟抢占组成时间片轮转；支持 `yield` 主动让出 CPU | `task/manager.rs`、`task/processor.rs`、`trap/mod.rs` |
-| 程序加载 | 用户程序在构建时嵌入内核，运行时按名称查找 ELF 并建立地址空间 | `loader.rs`、`mm/memory_set.rs` |
-| 控制台 I/O | 通过 SBI 读写控制台，提供标准输入 `read` 和标准输出 `write` | `sbi.rs`、`syscall/fs.rs` |
+每个实验的题目分支以前一实验的参考实现为基础。最终参考内核位于 `lab4_answer`，支持单核上的抢占式多线程调度、进程通信、同步互斥、事务文件系统及中断驱动 I/O。
 
-代码路径均相对于 `os/src/`。
+## 代码树
 
-## 基线内核
+以下为 `lab4_answer` 的主要目录。各题目分支随实验进度逐步引入相应模块。
 
-在训练营 `ch5` 上补齐匿名映射、Stride 调度、进程创建和时间查询，作为后续扩展实验的对照。内存映射和调度实现沿用 [PR #4](https://github.com/Snowed-night/UTcore/pull/4) 的 `ec61284`，本分支集成 `spawn`、补充注释和统一验收入口。
-
-| 模块 | 已完成内容 | 验证方法 |
-| --- | --- | --- |
-| 进程调度 | `set_priority` 和 Stride 调度；默认权重 16，最小为 2；累计步长回绕后仍可排序 | `ch5_stride` 六个进程运行量与权重大致成正比 |
-| 进程管理 | `spawn` 直接加载内置程序；`spawn/exec` 校验路径指针和长度 | 创建、退出、回收和无效路径测试 |
-| 内存管理 | 匿名 `mmap/munmap`，校验地址、长度、权限和重叠；支持局部解除映射、fork 复制和页帧回收 | 课程内存测例和 `ch5b_mmap_regression` |
-| 时间查询 | 按 QEMU virt 的 10 MHz 计数换算，支持 `TimeVal` 跨页写回 | `ch5b_gettime_crosspage` |
-
-### 基线验证
-
-在 WSL 终端执行一次完整验收，脚本会构建内核并检查各子程序退出码及 Stride 份额。
-
-```sh
-cd ~/code/oscomp/UTcore
-python3 UTtests/test_baseline.py
+```text
+AhaCore/
+├── os/
+│   └── src/
+│       ├── main.rs          # 内核入口
+│       ├── banner.txt       # 启动横幅
+│       ├── mm/              # 页表、页帧与地址空间
+│       ├── task/            # 进程、线程、调度与等待队列
+│       ├── trap/            # 异常、中断与上下文切换
+│       ├── syscall/         # 系统调用分发
+│       ├── sync/            # 锁、信号量与条件变量
+│       ├── fs/              # 文件描述符、管道与文件系统接口
+│       └── disk.rs          # VirtIO 块设备驱动
+├── easy-fs/                 # 文件系统与主机端机制测试
+├── easy-fs-fuse/            # 文件系统镜像构建工具
+├── third_party/             # 随仓库提供的 VirtIO 驱动源码
+├── bootloader/              # RustSBI 固件及来源记录
+├── user/                    # 上游用户程序子模块
+├── UTtests/                 # AhaCore 的 QEMU 测试与用户态测例
+└── docs/                    # 实验指导与上游课程说明
 ```
 
-QEMU 8.2.2 下，课程基础套件、第五章实验套件和自有回归均通过。六个调度进程的归一化运行量最大／最小为 `1.043`，满足 `< 1.5`。以下记录各项的验证入口。
+## 实验环境
 
-| 验收内容 | 使用测例 | 预期结果 |
-| --- | --- | --- |
-| 启动与交互 | QEMU RISC-V、`ch5b_user_shell` | 内核正常启动，用户 shell 能接收命令、运行程序并返回提示符。 |
-| 已有功能回归 | `ch5b_usertest`、训练营基础检查器 | 控制台输出、主动让出 CPU、`fork/exec`、进程退出与回收、`sbrk` 堆增长和收缩符合预期。访问已释放页面时触发预期缺页。 |
-| 新增功能 | `ch5_usertest`、训练营实验检查器 | `spawn` 创建的子进程可运行并回收；匿名映射按权限访问，重复映射被拒绝，解除映射后访问触发缺页；时间查询返回有效的秒和微秒，读数随时间推进。 |
-| Stride 调度 | `ch5_stride` | 六个进程均能完成。各进程的运行次数除以优先级后，最大值与最小值之比小于 `1.5`。 |
+| 项目 | 配置 |
+| --- | --- |
+| 架构与语言 | RISC-V 64、Rust |
+| 平台与固件 | 单核 QEMU virt、RustSBI |
+| 工具链 | `nightly-2024-05-02`、`cargo-binutils 0.4.0` |
 
-手动验证方式，在 WSL 终端执行 `make run BASE=2 UT_TESTS=1`。在 QEMU 的 `>>` 提示符中输入 `ch5_usertest` 运行第五章套件，或输入 `ch5b_mmap_regression` 查看匿名映射回归。
+在 Linux 或 WSL Ubuntu 中安装 Git、Make、Python 3、Rustup 和 QEMU RISC-V。Rust 组件和编译目标由 [rust-toolchain.toml](rust-toolchain.toml) 指定。
 
 ## 构建与运行
 
-在 Linux 或 WSL Ubuntu 中打开项目。需要 Git、Make、Python 3、QEMU RISC-V 和 Rustup。已验证的环境使用 QEMU 8.2.2、`nightly-2024-05-02`、`cargo-binutils 0.4.0`。Rust 组件和目标由 [rust-toolchain.toml](rust-toolchain.toml) 指定。
-
-```sh
-git submodule update --init
+```bash
+git clone https://github.com/Snowed-night/AhaCore.git
+cd AhaCore
+git switch lab1
+git submodule update --init --recursive
+cargo +nightly-2024-05-02 install cargo-binutils --version 0.4.0 --locked
 make build
 make run
 ```
 
-首次配置 Rust 环境时，先安装缺少的构建工具。在仓库根目录执行以下命令安装 cargo-binutils。首次构建需要下载缺失的依赖。
+进入 QEMU 后可在 `>>` 提示符中运行 `ch5b_usertest`。按 `Ctrl+A`，再按 `X` 退出。Lab3、Lab4 的磁盘测试由脚本构建并挂载临时镜像。
 
-```sh
-cargo +nightly-2024-05-02 install cargo-binutils --version 0.4.0 --locked
-```
+## 实验评测
 
-进入用户 shell 后输入 `ch5b_usertest`，通过时串口输出 `Basic usertests passed!`。退出 QEMU 时按 `Ctrl+A`，再按 `X`。
+在对应分支的仓库根目录执行。`UTtests/` 是评测入口，`UTtests/user/` 存放自有用户态测例。
 
-内核 ELF 位于 `os/target/riscv64gc-unknown-none-elf/release/os`。根目录构建入口默认选择第五章基础测例（`BASE=1`）。
+| 实验 | 分支 | 命令 |
+| --- | --- | --- |
+| 基线回归 | `main` | `python3 UTtests/test_baseline.py` |
+| Lab 1 写时复制 | `lab1_answer` | `python3 UTtests/test_cow.py` |
+| Lab 1 MLFQ | `lab1_answer` | `python3 UTtests/test_lab1.py` |
+| Lab 2 进程通信 | `lab2_answer` | `python3 UTtests/test_ipc.py` |
+| Lab 3 题目基线 | `lab3` | `python3 UTtests/test_flat_fs.py` |
+| Lab 3 文件系统 | `lab3_answer` | `python3 UTtests/test_fs.py` |
+| Lab 4 设备 I/O | `lab4_answer` | `python3 UTtests/test_io.py` |
 
-## UTcore 自有回归测试
+Lab3 的主机端测试通过 `cargo test --manifest-path easy-fs/Cargo.toml` 运行。各关的验收条件和选做测试见上表对应的实验指导书。
 
-测试脚本放在 [UTtests/](UTtests/)，用户态 Rust 测例放在 `UTtests/user/`。现有第五章基础测例沿用 `ch5b_*.rs` 命名，由构建流程一并嵌入内核。
+## 分支说明
 
-```sh
-python3 UTtests/test_exec_heap.py
-python3 UTtests/test_get_time.py
-python3 UTtests/test_spawn_ptr.py
-python3 UTtests/test_baseline.py
-```
+| 分支 | 用途 |
+| --- | --- |
+| `main` | 基线内核，提供 Stride 调度、`spawn`、匿名映射和时间查询 |
+| `develop` | 集成分支 |
+| `lab1` 至 `lab4` | 各实验的起始代码 |
+| `lab1_answer` 至 `lab4_answer` | 各实验的参考实现 |
 
-手动运行时，在 WSL 终端执行 `make run UT_TESTS=1`，启动后在 QEMU 的 `>>` 提示符输入 `ch5b_exec_heap_probe`。如果还要加载课程作业测例，启动时加上 `BASE=2`。问题原因和预期结果见 [exec 堆边界修复](docs/exec-heap-fix.md)。
+## 相关资源
 
+- [rCore-Tutorial-Guide](https://learningos.cn/rCore-Tutorial-Guide/)
+- [rCore-Tutorial-Book-v3](https://rcore-os.github.io/rCore-Tutorial-Book-v3/)
+- [Operating Systems: Three Easy Pieces（OSTEP）](https://pages.cs.wisc.edu/~remzi/OSTEP/)
+- [MIT 6.1810: Operating System Engineering](https://pdos.csail.mit.edu/6.1810/)
+- [VirtIO Drivers](https://github.com/rcore-os/virtio-drivers)
+
+## 致谢与许可
+
+感谢 rCore、LearningOS 和相关开源项目的开发者。内核和构建代码基于 LearningOS 的训练营 `ch5`，用户程序作为子模块引入。[基线提交](https://github.com/LearningOS/2026a-rcore-Alayfolk64/tree/1480adce36ca2c85e2d1b20d2d6f5c2458203c2c) · [上游用户程序与测例](https://github.com/LearningOS/rCore-Tutorial-Test)
+
+- 内核源码采用 [GNU GPL v3](LICENSE)。
+- AhaCore 原创实验文档采用 [CC BY-SA 4.0](https://github.com/Snowed-night/AhaCore/blob/main/LICENSE-DOCS.md)。
+- 第三方组件及引用材料遵循各自的许可。RustSBI 的版本和构建参数见 [固件来源记录](bootloader/rustsbi-qemu.toml)。

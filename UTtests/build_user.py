@@ -1,4 +1,4 @@
-"""将 UTcore 的用户态测例临时交给上游的用户程序构建流程。"""
+"""将 AhaCore 的用户态测例临时交给上游的用户程序构建流程。"""
 
 import subprocess
 import sys
