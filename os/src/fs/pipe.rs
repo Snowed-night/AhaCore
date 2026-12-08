@@ -23,11 +23,13 @@ struct PipeState {
     writers: WaitQueue,
 }
 
+/// IPC pipe
 pub struct Pipe {
     reader: bool,
     state: Arc<UPSafeCell<PipeState>>,
 }
 
+/// Return (read_end, write_end).
 pub fn make_pipe() -> (Arc<Pipe>, Arc<Pipe>) {
     let state = Arc::new(unsafe {
         UPSafeCell::new(PipeState {

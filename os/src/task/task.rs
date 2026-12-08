@@ -7,6 +7,7 @@ use crate::trap::{trap_handler, TrapContext};
 use alloc::sync::{Arc, Weak};
 use core::cell::RefMut;
 
+/// Task control block for one thread.
 pub(crate) struct TaskControlBlock {
     pub(crate) process: Weak<ProcessControlBlock>,
     pub(crate) tid: usize,
@@ -16,8 +17,11 @@ pub(crate) struct TaskControlBlock {
 }
 
 pub(crate) struct TaskControlBlockInner {
+    /// The physical page number of the frame that holds the trap context.
     pub(super) trap_cx_ppn: PhysPageNum,
+    /// Saved task context.
     pub(crate) task_cx: TaskContext,
+    /// Execution state of the current thread.
     pub(crate) task_status: TaskStatus,
     pub(crate) exit_code: i32,
     pub(crate) priority: u64,
@@ -55,6 +59,7 @@ impl TaskControlBlock {
         })
     }
 
+    /// Get the mutable reference of the inner TCB.
     pub(crate) fn inner_exclusive_access(&self) -> RefMut<'_, TaskControlBlockInner> {
         self.inner.exclusive_access()
     }
@@ -82,6 +87,7 @@ impl TaskControlBlockInner {
         self.remaining_us = TIME_SLICE_US[level];
     }
 
+    /// Get the trap context saved for this thread.
     pub(crate) fn get_trap_cx(&self) -> &'static mut TrapContext {
         self.trap_cx_ppn.get_mut()
     }
