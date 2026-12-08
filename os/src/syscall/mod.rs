@@ -65,9 +65,9 @@ const SYSCALL_MUTEX_LOCK: usize = 464;
 const SYSCALL_MUTEX_UNLOCK: usize = 466;
 /// semaphore create syscall
 const SYSCALL_SEMAPHORE_CREATE: usize = 467;
-/// semaphore up syscall
+/// semaphore up syscall,V
 const SYSCALL_SEMAPHORE_UP: usize = 468;
-/// semaphore down syscall
+/// semaphore down syscall,P
 const SYSCALL_SEMAPHORE_DOWN: usize = 470;
 /// condvar create syscall
 const SYSCALL_CONDVAR_CREATE: usize = 471;
