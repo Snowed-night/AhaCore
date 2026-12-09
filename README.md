@@ -8,7 +8,7 @@
 /_/   \_\_| |_|\__,_|\____\___/|_|  \___|
 ```
 
-**AhaCore** 是一个基于 Rust 和 64 位 RISC-V 的教学型操作系统内核，也是一套以操作系统性能优化为主线的递进实验。名字取为 **Aha!**，希望学生在读懂上下文切换、写缺页处理或日志恢复时，获得恍然大悟的瞬间。
+**AhaCore** 是一个基于 Rust 和 64 位 RISC-V 的教学型操作系统内核，也是一套以操作系统性能优化为主线的递进实验。名字取为 **Aha!**，是希望学生在读懂上下文切换、写缺页处理或日志恢复时，获得恍然大悟的瞬间。
 
 项目从 LearningOS 的 `ch5` 内核起步。学生依次实现进程管理、进程通信、文件系统与设备 I/O，再用对照测试观察每项机制改变了哪些行为。[rCore-Tutorial-Guide](https://learningos.cn/rCore-Tutorial-Guide/)
 
@@ -79,7 +79,7 @@ make run
 
 | 实验 | 分支 | 命令 |
 | --- | --- | --- |
-| 基线回归 | `main` | `python3 UTtests/test_baseline.py` |
+| 基线内核 | `main` | `python3 UTtests/test_baseline.py` |
 | Lab 1 写时复制 | `lab1_answer` | `python3 UTtests/test_cow.py` |
 | Lab 1 MLFQ | `lab1_answer` | `python3 UTtests/test_lab1.py` |
 | Lab 2 进程通信 | `lab2_answer` | `python3 UTtests/test_ipc.py` |
