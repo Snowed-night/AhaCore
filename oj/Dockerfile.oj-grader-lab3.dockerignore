@@ -8,3 +8,4 @@
 **/*.bin
 **/*.elf
 **/bench
+!bootloader/rustsbi-qemu.bin
