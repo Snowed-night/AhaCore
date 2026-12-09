@@ -329,7 +329,7 @@ def grade(args):
                       for item in selected if not item.startswith("EXT4.")) or bool(chosen_ext)
     if needs_guest and not infra and not args.no_build:
         try:
-            build_kernel(chapter=8, extra_env={"FS_LINKS": "0", "LOG": ""})
+            build_kernel(chapter=8, extra_env={"FS_LINKS": str(int(ext["E1"])), "LOG": ""})
         except subprocess.CalledProcessError:
             build_failed = "guest_build_failed"
 
@@ -356,8 +356,6 @@ def grade(args):
                 item.reason = build_failed
             else:
                 try:
-                    if name == "E1" and not args.no_build:
-                        build_kernel(chapter=8, extra_env={"FS_LINKS": "1", "LOG": ""})
                     item.metrics, item.reason = grader.item(item.id)
                     if not item.reason:
                         item.status, item.score = "PASS", item.max_score
