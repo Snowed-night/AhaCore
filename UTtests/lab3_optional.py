@@ -30,7 +30,9 @@ def _single_block(entry):
     return entry.get("count") == entry.get("completed") == 1
 
 
-def sample_ra(ctx, disk, *, control=False):
+def sample_ra(ctx, disk, *, control=False, prefetch=True):
+    if control and not prefetch:
+        raise ValueError("the separate-open control requires the normal read-ahead kernel")
     case, path, key = ("perf.d_ra", "separate_open", "9") if control else (
         "ext4.e2", "readahead", "4")
     image = Image(disk)
@@ -82,8 +84,11 @@ def sample_ra(ctx, disk, *, control=False):
     if control:
         if counts[3] != 0 or data_windows != [[record[0]], [], [], []]:
             return row, "first_read_prefetched"
-    elif data_windows != [[record[0]], record[1:], [], []]:
-        return row, "next_logical_not_prefetched"
+    elif prefetch:
+        if data_windows != [[record[0]], record[1:], [], []]:
+            return row, "next_logical_not_prefetched"
+    elif data_windows != [[record[0]], [record[1]], [record[2]], []]:
+        return row, "next_logical_not_read_on_demand"
     return row, ""
 
 def _writer_calls(trace):
