@@ -1,0 +1,10 @@
+.git
+**/.git
+**/target
+**/__pycache__
+**/.venv
+**/fs.img
+**/build
+**/*.bin
+**/*.elf
+**/bench

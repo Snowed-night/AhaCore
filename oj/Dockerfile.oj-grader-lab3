@@ -1,0 +1,26 @@
+FROM oj-toolchain:8.2.2 AS lab3_deps
+ENV RUSTUP_TOOLCHAIN=nightly-2024-05-02 \
+    CARGO_NET_OFFLINE=true \
+    CARGO_BUILD_JOBS=1 \
+    PYTHONUNBUFFERED=1
+COPY . /opt/oj/official
+WORKDIR /opt/oj/official
+RUN CARGO_NET_OFFLINE=false cargo fetch --locked --manifest-path os/Cargo.toml \
+    && for crate in user easy-fs easy-fs-fuse; do \
+        CARGO_NET_OFFLINE=false cargo generate-lockfile --manifest-path "$crate/Cargo.toml" \
+        && CARGO_NET_OFFLINE=false cargo fetch --locked --manifest-path "$crate/Cargo.toml" || exit $?; \
+    done \
+    && cargo build --offline --release --manifest-path easy-fs-fuse/Cargo.toml \
+    && cargo test --offline --manifest-path easy-fs/Cargo.toml --lib --no-run
+
+FROM lab3_deps AS grader
+ARG GRADER_COMMIT=unknown
+RUN printf "%s\n" "$GRADER_COMMIT" > /opt/oj/official-commit
+COPY --from=lab3_baseline baseline_lab3_fifo.bin baseline_lab3_fifo.json /opt/oj/baselines/
+COPY oj/run_oj_grade_lab3.sh /opt/oj/run_oj_grade_lab3.sh
+RUN chmod a-w /opt/oj/baselines/* \
+    && chmod 0755 /opt/oj/run_oj_grade_lab3.sh \
+    && chmod -R a+rX /opt/oj/official
+ENV OJ_FIXTURE=/opt/oj/official/easy-fs-fuse/target/release/oj_fixture TMPDIR=/work
+WORKDIR /work
+CMD ["/opt/oj/run_oj_grade_lab3.sh", "/out"]
