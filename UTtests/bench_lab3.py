@@ -233,14 +233,14 @@ def collect(out, reps, seed, warmups):
         raise ValueError("the Lab 3 team ablation must run on a single CPU")
     fixture_binary = Path(fs_lab3.fixture_binary()).resolve()
     manifest = {
-        "format": 1, "git_commit": git_commit(), "git_dirty": git_dirty(),
+        "format": 1, "git_commit": os.getenv("OJ_SOURCE_COMMIT") or git_commit(), "git_dirty": git_dirty(),
         "env": fs_lab3.environment(), "reps": reps, "seed": seed, "warmups": warmups,
         "qemu": qemu_command("<kernel>", "<disk>"), "builds": {}, "runs": [],
         "fixture_binary_sha256": fs_lab3.sha256(fixture_binary),
     }
     rows = []
     builds = {}
-    with tempfile.TemporaryDirectory(prefix="lab3-bench-", dir=out) as directory:
+    with tempfile.TemporaryDirectory(prefix="lab3-bench-") as directory:
         scratch = Path(directory)
         mothers = {kind: scratch / f"{kind}.img" for kind in FIXTURES}
         for kind, image in mothers.items():

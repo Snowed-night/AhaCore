@@ -50,7 +50,7 @@ def build(out, reps):
     out.mkdir(parents=True, exist_ok=True)
     build_kernel(chapter=8, extra_env=BUILD_ENV)
     fixture_binary = Path(fs_lab3.fixture_binary()).resolve()
-    with tempfile.TemporaryDirectory(prefix="lab3-baseline-", dir=out) as name:
+    with tempfile.TemporaryDirectory(prefix="lab3-baseline-") as name:
         scratch = Path(name)
         kernel = scratch / "baseline_lab3_fifo.bin"
         shutil.copyfile(KERNEL, kernel)
@@ -78,7 +78,7 @@ def build(out, reps):
         report = {
             "format": 1,
             "source": f"lab3@{UPSTREAM_START}",
-            "source_commit": git_commit(),
+            "source_commit": os.getenv("OJ_SOURCE_COMMIT") or git_commit(),
             "official_source_sha256": OFFICIAL_SOURCES,
             "env": fs_lab3.environment(),
             "binary_sha256": fs_lab3.sha256(kernel),
@@ -97,8 +97,10 @@ def build(out, reps):
         report_file = scratch / "baseline_lab3_fifo.json"
         report_file.write_text(json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
                                encoding="utf-8")
-        kernel.replace(out / kernel.name)
-        report_file.replace(out / report_file.name)
+        for source in (kernel, report_file):
+            pending = out / (source.name + ".tmp")
+            shutil.copyfile(source, pending)
+            pending.replace(out / source.name)
     print(f"baseline_id={report['baseline_id']}")
 
 
