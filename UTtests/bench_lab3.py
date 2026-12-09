@@ -164,6 +164,7 @@ def run_host(cargo_env, test, path, case):
 
 def sample(out, scratch, manifest, fixture_binary, mothers, config, rep, build, seed):
     import lab3_samples as samples
+    from lab3_optional import sample_group, sample_ra
 
     cache, wal = config
     label = f"{cache}/{wal}"
@@ -179,13 +180,13 @@ def sample(out, scratch, manifest, fixture_binary, mothers, config, rep, build, 
         ("perf.c_bulk", None, "bulk", True,
          lambda ctx, disk: samples.sample_bulk(ctx, disk, seed)),
         ("perf.d_ra", "sequential", "ra", config == ("lru", "on"),
-         lambda ctx, disk: samples.sample_ra(ctx, disk, control=False)),
+         lambda ctx, disk: sample_ra(ctx, disk, control=False)),
         ("perf.d_ra", "reopen", "ra", config == ("lru", "on"),
-         lambda ctx, disk: samples.sample_ra(ctx, disk, control=True)),
+         lambda ctx, disk: sample_ra(ctx, disk, control=True)),
         ("perf.d_group", "group", "group", config == ("lru", "on"),
-         lambda ctx, disk: samples.sample_group(ctx, disk, serial=False)),
+         lambda ctx, disk: sample_group(ctx, disk, serial=False)),
         ("perf.d_group", "serial", "group", config == ("lru", "on"),
-         lambda ctx, disk: samples.sample_group(ctx, disk, serial=True)),
+         lambda ctx, disk: sample_group(ctx, disk, serial=True)),
     ]
     for case, path, fixture_kind, enabled, callback in cases:
         name = f"{case.replace('.', '-')}-{path or 'both'}"
@@ -366,9 +367,9 @@ def plot(out, records):
 
     fig, axes = plt.subplots(1, 2, figsize=(9.5, 4.1))
     labels = ["Sequential\nread 2", "Sequential\nread 3", "Reopened\nfirst reads"]
-    data = [values("perf.d_ra", ["lru/on"], "read2_next_data", path="sequential")[0],
-            values("perf.d_ra", ["lru/on"], "read3_demand", path="sequential")[0],
-            values("perf.d_ra", ["lru/on"], "read2_next_data", path="reopen")[0]]
+    data = [values("perf.d_ra", ["lru/on"], "prefetched_next", path="sequential")[0],
+            values("perf.d_ra", ["lru/on"], "next_demand_reads", path="sequential")[0],
+            values("perf.d_ra", ["lru/on"], "prefetched_next", path="reopen")[0]]
     bars(axes[0], labels, data, "Reads of the next data block", "Device blocks")
     data = [values("perf.d_group", ["lru/on"], "journal_header_writes", path=path)[0]
             or values("perf.d_group", ["lru/on"], "commits", path=path)[0]
