@@ -8,6 +8,7 @@ COPY . /opt/oj/official
 COPY --from=lab2_baseline baseline_lab2_poll.bin baseline_lab2_poll.json /opt/oj/baselines/
 WORKDIR /opt/oj/official
 RUN CARGO_NET_OFFLINE=false cargo fetch --locked --manifest-path os/Cargo.toml \
+    && CARGO_NET_OFFLINE=false cargo generate-lockfile --manifest-path user/Cargo.toml \
     && CARGO_NET_OFFLINE=false cargo fetch --locked --manifest-path user/Cargo.toml \
     && make build BASE=1 CHAPTER=8 UT_TESTS=1 OFFLINE=1
 
