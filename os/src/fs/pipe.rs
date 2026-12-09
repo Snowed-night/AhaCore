@@ -5,7 +5,7 @@ use crate::{
     sync::UPSafeCell,
     task::{
         block_current_and_run_next, current_is_exiting, current_process, current_user_token,
-        WaitQueue,
+        suspend_current_and_run_next, WaitQueue,
     },
 };
 use alloc::sync::Arc;
@@ -82,16 +82,27 @@ impl File for Pipe {
                 if !state.write_open {
                     break;
                 }
-                state.readers.register(0);
-                drop(state);
-                block_current_and_run_next();
+                if cfg!(pipe_mode = "poll") {
+                    drop(state);
+                    suspend_current_and_run_next();
+                } else {
+                    state.readers.register(0);
+                    drop(state);
+                    block_current_and_run_next();
+                }
                 continue;
             }
             let count = state.len.min(len - done);
             let mut data = [0; CAPACITY];
-            let first = count.min(CAPACITY - state.head);
-            data[..first].copy_from_slice(&state.data[state.head..state.head + first]);
-            data[first..count].copy_from_slice(&state.data[..count - first]);
+            if cfg!(pipe_copy = "byte") {
+                for (offset, dest) in data[..count].iter_mut().enumerate() {
+                    *dest = state.data[(state.head + offset) % CAPACITY];
+                }
+            } else {
+                let first = count.min(CAPACITY - state.head);
+                data[..first].copy_from_slice(&state.data[state.head..state.head + first]);
+                data[first..count].copy_from_slice(&state.data[..count - first]);
+            }
             let Some(start) = addr.checked_add(done) else {
                 break;
             };
@@ -131,9 +142,14 @@ impl File for Pipe {
             }
             let free = CAPACITY - state.len;
             if free < needed {
-                state.writers.register(needed);
-                drop(state);
-                block_current_and_run_next();
+                if cfg!(pipe_mode = "poll") {
+                    drop(state);
+                    suspend_current_and_run_next();
+                } else {
+                    state.writers.register(needed);
+                    drop(state);
+                    block_current_and_run_next();
+                }
                 continue;
             }
             let count = (len - done).min(free);
@@ -146,9 +162,15 @@ impl File for Pipe {
                 break;
             }
             let tail = (state.head + state.len) % CAPACITY;
-            let first = count.min(CAPACITY - tail);
-            state.data[tail..tail + first].copy_from_slice(&data[..first]);
-            state.data[..count - first].copy_from_slice(&data[first..count]);
+            if cfg!(pipe_copy = "byte") {
+                for (offset, source) in data[..count].iter().enumerate() {
+                    state.data[(tail + offset) % CAPACITY] = *source;
+                }
+            } else {
+                let first = count.min(CAPACITY - tail);
+                state.data[tail..tail + first].copy_from_slice(&data[..first]);
+                state.data[..count - first].copy_from_slice(&data[first..count]);
+            }
             state.len += count;
             done += count;
             state.readers.wake_one();
