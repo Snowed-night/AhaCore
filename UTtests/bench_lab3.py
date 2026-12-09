@@ -143,6 +143,9 @@ def rows_for(context, case, path, operation):
             size = row.get("bytes", row.get("payload_bytes", 65_536))
             row["mib_s"] = size * 1_000_000 / (elapsed * 1_048_576) if elapsed else None
             row["time_status"] = "ok" if elapsed else "coarse_clock"
+        if case == "perf.d_group" and numeric(elapsed) and numeric(row.get("writes")):
+            row["writes_per_s"] = row["writes"] * 1_000_000 / elapsed if elapsed else None
+            row["time_status"] = "ok" if elapsed else "coarse_clock"
         records.append(row)
     return records
 
@@ -365,7 +368,7 @@ def plot(out, records):
     save(fig, "fig3_paths_bulk.png", "Path lookup and bulk file transfer",
          "Each path window contains 32 opens. Each bulk window makes 16 calls of 4096 bytes.")
 
-    fig, axes = plt.subplots(1, 2, figsize=(9.5, 4.1))
+    fig, axes = plt.subplots(1, 3, figsize=(12.2, 4.1))
     labels = ["Sequential\nread 2", "Sequential\nread 3", "Reopened\nfirst reads"]
     data = [values("perf.d_ra", ["lru/on"], "prefetched_next", path="sequential")[0],
             values("perf.d_ra", ["lru/on"], "next_demand_reads", path="sequential")[0],
@@ -375,6 +378,9 @@ def plot(out, records):
             or values("perf.d_group", ["lru/on"], "commits", path=path)[0]
             for path in ("serial", "group")]
     bars(axes[1], ["Serial", "Concurrent"], data, "Nonempty journal commit headers", "Commits")
+    data = [values("perf.d_group", ["lru/on"], "writes_per_s", path=path)[0]
+            for path in ("serial", "group")]
+    bars(axes[2], ["Serial", "Concurrent"], data, "Write throughput", "Writes per second")
     save(fig, "fig4_extensions.png", "Read-ahead and group commit",
          "Reopened reads probe the first-read rule. Commit counts compare equal write workloads.")
 
