@@ -118,7 +118,7 @@ def sample_wal(ctx, disk, *, require_wal=False):
 
 
 def sample_lookup(ctx, disk, seed):
-    parsed, reason = ctx.guest(f"{disk.stem}-lookup", f"ch5b_lab3_perf {seed}", disk, "1")
+    parsed, reason = ctx.guest(f"{disk.stem}-lookup", "ch5b_lab3_perf", disk, "1", seed=seed)
     rows = parsed.metric_all("perf.c_lookup")
     if not reason and (len(rows) != 3 or {r.get("depth") for r in rows} != {1, 4, 8}
                        or any(r.get("opens") != 32 or r.get("data_ok") != 1 for r in rows)):
@@ -132,7 +132,7 @@ def sample_bulk(ctx, disk, seed):
     rows = []
     reason = ""
     for key, path, event in (("2", "write", "write"), ("3", "restart_read", "read")):
-        parsed, error = ctx.guest(f"{disk.stem}-bulk-{path}", f"ch5b_lab3_perf {seed}", disk, key)
+        parsed, error = ctx.guest(f"{disk.stem}-bulk-{path}", "ch5b_lab3_perf", disk, key, seed=seed)
         row = parsed.metric("perf.c_bulk", path=path) or {}
         trace = events(parsed, "perf.c_bulk")
         found = {e["block"] for e in trace if e["event"] == event} & set(blocks)

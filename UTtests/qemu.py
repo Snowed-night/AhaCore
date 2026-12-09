@@ -47,12 +47,13 @@ def qemu_command(kernel=None, disk=None):
 class QemuSession:
     """一次可关闭的 QEMU 会话。"""
 
-    def __init__(self, timeout=DEFAULT_TIMEOUT, kernel=None, disk=None, case_key=None):
+    def __init__(self, timeout=DEFAULT_TIMEOUT, kernel=None, disk=None, case_key=None, seed=None):
         self.timeout = timeout
         self.command = qemu_command(kernel, disk)
         self.case_key = case_key.encode("ascii") if case_key is not None else None
         if self.case_key is not None and len(self.case_key) != 1:
             raise ValueError("case_key must be one ASCII byte")
+        self.seed = 37 if seed is None else seed
         self.proc = None
 
     def __enter__(self):
@@ -92,7 +93,9 @@ class QemuSession:
             matches = list(INPUT_RE.finditer(output, handled))
             for match in matches:
                 tag, key = match.groups()
-                if tag in (b"LAB2_CASE", b"LAB3_CASE") and self.case_key is not None:
+                if tag == b"LAB3_SEED":
+                    key = f"{self.seed:08x}".encode("ascii")
+                elif tag in (b"LAB2_CASE", b"LAB3_CASE") and self.case_key is not None:
                     key = self.case_key
                 self.proc.stdin.write(key)
                 handled = match.end()
@@ -104,12 +107,12 @@ class QemuSession:
 
 
 def run_app(app, *, base=1, chapter=8, timeout=None, extra_env=None, build=False,
-            retries=0, kernel=None, disk=None, case_key=None):
+            retries=0, kernel=None, disk=None, case_key=None, seed=None):
     """独立冷启动。子项选择仅回应官方 LAB2_CASE/LAB3_CASE 请求。"""
     if build:
         build_kernel(base, chapter, extra_env)
     for attempt in range(retries + 1):
-        with QemuSession(timeout or DEFAULT_TIMEOUT, kernel, disk, case_key) as session:
+        with QemuSession(timeout or DEFAULT_TIMEOUT, kernel, disk, case_key, seed) as session:
             output, booted = session.read_prompt()
             complete = False
             if booted:

@@ -188,9 +188,9 @@ class Evidence:
         self.kernel = kernel or KERNEL
         self.cargo_env = os.environ | (cargo_env or {})
 
-    def guest(self, log, app, disk, key=None, marker=None, timeout=None, retries=0):
+    def guest(self, log, app, disk, key=None, marker=None, timeout=None, retries=0, seed=None):
         output, meta = run_app(app, kernel=self.kernel, disk=disk, case_key=key,
-                               timeout=timeout, retries=retries)
+                               timeout=timeout, retries=retries, seed=seed)
         (self.log_dir / f"{log}.log").write_text(output, encoding="utf-8")
         parsed = parse_output(output)
         reason = parsed.reason(marker) if marker else None
