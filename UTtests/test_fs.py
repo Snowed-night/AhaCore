@@ -7,14 +7,14 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from fs_lab3 import fixture, fixture_binary
+from fs_lab3 import extensions as detect_extensions, fixture, fixture_binary
 from qemu import ROOT, build_kernel, run_tests
 
 
 def legacy(*, extensions=False, flat=False):
     with TemporaryDirectory(prefix="ahacore-fs-") as temp:
         disk = fixture(fixture_binary(), "empty", Path(temp) / "fs.img")
-        build_kernel(chapter=8, extra_env={"FS_LINKS": "1" if extensions else "0", "LOG": ""})
+        build_kernel(chapter=8, extra_env={"FS_LINKS": str(int(detect_extensions()["E1"])), "LOG": ""})
         cases = [("ch5b_flat_fs_probe", "FLAT_FS PASS")] if flat else [
             ("ch5b_fs_write", "FS_WRITE PASS"), ("ch5b_fs_read", "FS_READ PASS")]
         if extensions:
