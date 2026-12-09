@@ -109,6 +109,7 @@ fn open_file_survives_last_unlink_and_final_close_or_restart_reclaims_all_levels
             fs.write_at(id, i * BLOCK_SZ, &[i as u8; BLOCK_SZ]).unwrap();
         }
         let pin = fs.pin_file(id).unwrap();
+        let second_pin = fs.pin_file(id).unwrap();
         fs.unlink(0, "legacy").unwrap();
         assert!(fs.lookup(0, "legacy").is_err());
         assert_ne!(bitmap(&disk), initial);
@@ -117,6 +118,11 @@ fn open_file_survives_last_unlink_and_final_close_or_restart_reclaims_all_levels
         assert_eq!(last, [156]);
         let other = fs.create(0, "other", false).unwrap();
         assert_ne!(other, id);
+        drop(second_pin);
+        fs.reap_closed().unwrap();
+        assert_ne!(bitmap(&disk), initial);
+        assert_eq!(fs.read_at(id, 156 * BLOCK_SZ, &mut last), Ok(1));
+        assert_eq!(last, [156]);
         let fs = if restart {
             // Mounting a new instance forgets all open descriptors, as on restart.
             drop(fs);
@@ -131,4 +137,40 @@ fn open_file_survives_last_unlink_and_final_close_or_restart_reclaims_all_levels
         assert_eq!(fs.create(0, "reused", false), Ok(id));
         assert_eq!(fs.read_at(id, 0, &mut last), Ok(0));
     }
+}
+
+#[test]
+fn legacy_link_counts_and_symlink_follow_limit() {
+    let (disk, fs) = mount();
+    let id = fs.lookup(0, "legacy").unwrap();
+    let link_count = || {
+        let blocks = disk.0.lock().unwrap();
+        let inode_start = 1 + u32::from_le_bytes(blocks[0][8..12].try_into().unwrap());
+        let inode = &blocks[(inode_start + id / 4) as usize];
+        let field = (id as usize % 4) * 128 + 124;
+        (u32::from_le_bytes(inode[field..field + 4].try_into().unwrap()) >> 8) + 1
+    };
+    assert_eq!(link_count(), 1);
+    let dir = fs.create(0, "dir", true).unwrap();
+    fs.link(0, "legacy", dir, "alias").unwrap();
+    assert_eq!(link_count(), 2);
+    assert_eq!(fs.lookup(dir, "alias"), Ok(id));
+    fs.write_at(id, 0, b"both names").unwrap();
+    for (cwd, name) in [(0, "legacy"), (dir, "alias")] {
+        let mut data = [0; 10];
+        assert_eq!(fs.read_at(fs.lookup(cwd, name).unwrap(), 0, &mut data), Ok(10));
+        assert_eq!(&data, b"both names");
+    }
+    for i in 1..=17 {
+        let target = if i == 1 { "alias".to_owned() } else { format!("s{}", i - 1) };
+        fs.symlink(&target, dir, &format!("s{}", i)).unwrap();
+    }
+    assert_eq!(fs.lookup(dir, "s16"), Ok(id));
+    assert!(fs.lookup(dir, "s17").is_err());
+    assert!(fs.open_or_create(dir, "s17").is_err());
+    fs.unlink(dir, "s1").unwrap();
+    assert_eq!(fs.lookup(dir, "alias"), Ok(id));
+    assert_eq!(link_count(), 2);
+    fs.unlink(0, "legacy").unwrap();
+    assert_eq!(link_count(), 1);
 }

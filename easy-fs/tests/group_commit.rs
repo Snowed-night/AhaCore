@@ -2,7 +2,7 @@
 use easy_fs::{Block, BlockIo, DurableFs, IoError, BLOCK_SZ, LOG_CAPACITY};
 use std::{
     cell::RefCell,
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     convert::TryInto,
     sync::{mpsc, Arc, Mutex},
     thread,
@@ -16,6 +16,8 @@ struct Storage {
     stable: BTreeMap<u32, Block>,
     volatile: BTreeMap<u32, Block>,
     headers: Vec<usize>,
+    header_targets: Vec<Vec<u32>>,
+    clears: usize,
     flushes: usize,
     fail_flush: Option<(usize, bool)>,
 }
@@ -41,6 +43,8 @@ impl Disk {
     fn reset_counts(&self) {
         let mut s = self.0.lock().unwrap();
         s.headers.clear();
+        s.header_targets.clear();
+        s.clears = 0;
         s.flushes = 0;
     }
 }
@@ -61,9 +65,19 @@ impl BlockIo for Disk {
 
     fn write_block(&self, id: u32, src: &Block) -> Result<(), IoError> {
         let mut s = self.0.lock().unwrap();
-        if id == LOG && src[0..4] != [0; 4] {
-            s.headers
-                .push(u32::from_le_bytes(src[4..8].try_into().unwrap()) as usize);
+        if id == LOG {
+            if *src == [0; BLOCK_SZ] {
+                s.clears += 1;
+            } else {
+                assert_eq!(word(src, 0), 0x3154_5557);
+                let count = word(src, 4) as usize;
+                assert!((1..=LOG_CAPACITY).contains(&count));
+                let targets: Vec<_> = (0..count).map(|i| word(src, 8 + 4 * i)).collect();
+                assert!(targets.iter().all(|&id| id != 0 && id < LOG));
+                assert_eq!(targets.iter().collect::<BTreeSet<_>>().len(), count);
+                s.headers.push(count);
+                s.header_targets.push(targets);
+            }
         }
         s.volatile.insert(id, *src);
         Ok(())
@@ -147,6 +161,7 @@ fn readers_see_committed_bytes_and_writers_see_the_group() {
     );
     assert_eq!(result, (Ok(1), Ok(1)));
     assert_eq!(disk.0.lock().unwrap().headers.len(), 1);
+    assert_successful_headers(&disk, 1);
     let fs = DurableFs::mount(disk).unwrap();
     let mut bytes = [0; 2];
     assert_eq!(fs.read_at(a, 0, &mut bytes), Ok(2));
@@ -182,6 +197,7 @@ fn two_files_allocating_from_the_same_bitmap_retry_conflicting_snapshots() {
             assert_eq!(worker.join().unwrap(), Ok(1));
         }
     });
+    assert_ne!(file_targets(&disk, a, 1).1[0], file_targets(&disk, b, 1).1[0]);
     let fs = DurableFs::mount(disk).unwrap();
     for (inode, value) in [(a, b'A'), (b, b'B')] {
         let mut byte = [0];
@@ -228,10 +244,12 @@ fn two_files_report_the_same_result_and_recover_as_one_transaction() {
                 IoError::RecoveryRequired
             };
             assert_eq!(results, (Err(error), Err(error)));
+            assert_eq!(disk.0.lock().unwrap().headers.len(), usize::from(boundary > 1));
             if boundary == 1 {
                 assert_eq!(fs.read_at(a, 0, &mut [0]), Ok(0));
             } else {
                 assert_eq!(fs.read_at(a, 0, &mut [0]), Err(IoError::RecoveryRequired));
+                assert_eq!(fs.write_at(b, 0, b"C"), Err(IoError::RecoveryRequired));
             }
             {
                 let mut s = disk.0.lock().unwrap();
@@ -252,4 +270,116 @@ fn two_files_report_the_same_result_and_recover_as_one_transaction() {
             }
         }
     }
+}
+
+fn word(block: &Block, offset: usize) -> u32 {
+    u32::from_le_bytes(block[offset..offset + 4].try_into().unwrap())
+}
+
+fn file_targets(disk: &Disk, id: u32, data_blocks: usize) -> (u32, Vec<u32>) {
+    let storage = disk.0.lock().unwrap();
+    let inode_start = 1 + word(&storage.stable[&0], 8);
+    let inode_block = inode_start + id / 4;
+    let offset = id as usize % 4 * 128;
+    let inode = &storage.stable[&inode_block];
+    let targets = (0..data_blocks).map(|index| word(inode, offset + 4 + 4 * index)).collect();
+    (inode_block, targets)
+}
+
+fn assert_successful_headers(disk: &Disk, commits: usize) {
+    let storage = disk.0.lock().unwrap();
+    assert_eq!(storage.headers.len(), commits, "no_group_commit");
+    assert_eq!(storage.clears, commits);
+    assert_eq!(storage.flushes, 4 * commits);
+    assert_eq!(storage.stable[&LOG], [0; BLOCK_SZ]);
+    assert!(storage.volatile.is_empty());
+    for (index, target) in storage.header_targets.last().unwrap().iter().enumerate() {
+        assert_eq!(storage.stable[&(LOG + index as u32 + 1)], storage.stable[target]);
+    }
+}
+
+#[test]
+fn independent_writers_share_one_log_header() {
+    let (disk, fs, a, b) = setup();
+    assert_eq!(overlap(|| fs.write_at(a, 0, b"A"), || fs.write_at(b, 0, b"B")), (Ok(1), Ok(1)));
+    assert_successful_headers(&disk, 1);
+    let a_data = file_targets(&disk, a, 1).1[0];
+    let b_data = file_targets(&disk, b, 1).1[0];
+    assert_ne!(a_data, b_data);
+    let storage = disk.0.lock().unwrap();
+    assert!(storage.header_targets[0].contains(&a_data));
+    assert!(storage.header_targets[0].contains(&b_data));
+}
+
+fn preallocate(fs: &DurableFs, inode: u32, data_blocks: usize) {
+    let bytes = vec![0x29; data_blocks * BLOCK_SZ - 1];
+    for (index, chunk) in bytes.chunks(8 * BLOCK_SZ).enumerate() {
+        assert_eq!(fs.write_at(inode, index * 8 * BLOCK_SZ, chunk), Ok(chunk.len()));
+    }
+}
+
+fn assert_file(fs: &DurableFs, id: u32, length: usize, value: u8) {
+    let mut bytes = vec![0; length];
+    assert_eq!(fs.read_at(id, 0, &mut bytes), Ok(length));
+    assert!(bytes.iter().all(|&byte| byte == value));
+    assert_eq!(fs.read_at(id, length, &mut [0]), Ok(0));
+}
+
+#[test]
+fn group_uses_all_24_slots_and_splits_at_25() {
+    for b_blocks in [11, 12] {
+        let disk = Disk::formatted();
+        let fs = DurableFs::mount_with_yield(disk.clone(), yield_task).unwrap();
+        let a = fs.create(0, "a", false).unwrap();
+        fs.create(0, "pad1", false).unwrap();
+        fs.create(0, "pad2", false).unwrap();
+        let b = fs.create(0, "b", false).unwrap();
+        preallocate(&fs, a, 11);
+        preallocate(&fs, b, b_blocks);
+        let (a_inode, a_data) = file_targets(&disk, a, 11);
+        let (b_inode, b_data) = file_targets(&disk, b, b_blocks);
+        assert_ne!(a_inode, b_inode);
+        let a_targets: BTreeSet<_> = a_data.into_iter().chain(std::iter::once(a_inode)).collect();
+        let b_targets: BTreeSet<_> = b_data.into_iter().chain(std::iter::once(b_inode)).collect();
+        assert_eq!(a_targets.len(), 12);
+        assert_eq!(b_targets.len(), b_blocks + 1);
+        assert!(a_targets.is_disjoint(&b_targets));
+        let a_size = 11 * BLOCK_SZ;
+        let b_size = b_blocks * BLOCK_SZ;
+        disk.reset_counts();
+
+        let result = overlap(
+            || fs.write_at(a, 0, &vec![0x4a; a_size]),
+            || fs.write_at(b, 0, &vec![0x5b; b_size]),
+        );
+        assert_eq!(result, (Ok(a_size), Ok(b_size)));
+        let expected = if b_blocks == 11 {
+            vec![a_targets.union(&b_targets).copied().collect()]
+        } else {
+            vec![a_targets, b_targets]
+        };
+        assert_successful_headers(&disk, expected.len());
+        let observed: Vec<BTreeSet<_>> = disk.0.lock().unwrap().header_targets.iter()
+            .map(|group| group.iter().copied().collect())
+            .collect();
+        assert_eq!(observed, expected);
+        drop(fs);
+        let fs = DurableFs::mount(disk).unwrap();
+        assert_file(&fs, a, a_size, 0x4a);
+        assert_file(&fs, b, b_size, 0x5b);
+    }
+
+    let (disk, fs, a, _) = setup();
+    preallocate(&fs, a, 24);
+    disk.reset_counts();
+    assert_eq!(fs.write_at(a, 0, &vec![0x7c; 24 * BLOCK_SZ]), Err(IoError::NoSpace));
+    {
+        let storage = disk.0.lock().unwrap();
+        assert!(storage.headers.is_empty());
+        assert_eq!(storage.clears, 0);
+        assert_eq!(storage.flushes, 0);
+        assert!(storage.volatile.is_empty());
+    }
+    let fs = DurableFs::mount(disk).unwrap();
+    assert_file(&fs, a, 24 * BLOCK_SZ - 1, 0x29);
 }

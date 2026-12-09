@@ -82,21 +82,27 @@ fn sequential_reads_prefetch_the_next_logical_block() {
     let (disk, fs, inode) = mounted();
     let p27 = physical(&disk, inode, 27);
     let p28 = physical(&disk, inode, 28);
-    assert_ne!(p27 + 1, p28);
+    assert!(p27.abs_diff(p28) > 1);
     let mut seq = ReadAhead::default();
     let mut buf = [0; BLOCK_SZ];
     disk.reads.lock().unwrap().clear();
-    seq.read_at(&fs, inode, 26 * BLOCK_SZ, &mut buf[..32])
-        .unwrap();
-    seq.read_at(&fs, inode, 26 * BLOCK_SZ + 32, &mut buf[32..])
-        .unwrap();
+    assert_eq!(seq.read_at(&fs, inode, 26 * BLOCK_SZ, &mut buf[..32]), Ok(32));
+    assert_eq!(seq.read_at(&fs, inode, 26 * BLOCK_SZ + 32, &mut buf[32..]), Ok(480));
+    assert_eq!(buf, [26; BLOCK_SZ]);
     assert!(!disk.reads.lock().unwrap().contains(&p27));
     assert_eq!(
         seq.read_at(&fs, inode, 27 * BLOCK_SZ, &mut buf).unwrap(),
         BLOCK_SZ
     );
     assert_eq!(buf, [27; BLOCK_SZ]);
-    assert!(disk.reads.lock().unwrap().contains(&p28));
+    {
+        let reads = disk.reads.lock().unwrap();
+        let demand = reads.iter().position(|&id| id == p27).unwrap();
+        let prefetch = reads.iter().position(|&id| id == p28).unwrap();
+        assert!(demand < prefetch);
+        assert_eq!(reads.iter().filter(|&&id| id == p28).count(), 1);
+        assert!(!reads.contains(&(p27 + 1)));
+    }
     disk.reads.lock().unwrap().clear();
     fs.read_at(inode, 28 * BLOCK_SZ, &mut buf).unwrap();
     assert_eq!(buf, [28; BLOCK_SZ]);
@@ -117,6 +123,10 @@ fn jumps_and_independent_readers_do_not_trigger_prefetch() {
     assert!(!disk.reads.lock().unwrap().contains(&p28));
     second.read_at(&fs, inode, 28 * BLOCK_SZ, &mut buf).unwrap();
     assert!(!disk.reads.lock().unwrap().contains(&p29));
+    disk.reads.lock().unwrap().clear();
+    assert_eq!(first.read_at(&fs, inode, 28 * BLOCK_SZ, &mut buf), Ok(BLOCK_SZ));
+    assert_eq!(buf, [28; BLOCK_SZ]);
+    assert_eq!(*disk.reads.lock().unwrap(), [p29]);
 }
 
 #[test]
@@ -132,11 +142,14 @@ fn speculative_error_is_retried_on_demand_and_eof_is_respected() {
         seq.read_at(&fs, inode, 29 * BLOCK_SZ, &mut buf).unwrap(),
         BLOCK_SZ
     );
-    assert!(disk.reads.lock().unwrap().contains(&p30));
+    assert_eq!(buf, [29; BLOCK_SZ]);
+    assert_eq!(disk.reads.lock().unwrap().iter().filter(|&&id| id == p30).count(), 1);
+    disk.reads.lock().unwrap().clear();
     assert_eq!(
         seq.read_at(&fs, inode, 30 * BLOCK_SZ, &mut buf),
         Err(IoError::Device)
     );
+    assert_eq!(*disk.reads.lock().unwrap(), [p30]);
     *disk.fail.lock().unwrap() = None;
     disk.reads.lock().unwrap().clear();
     assert_eq!(seq.read_at(&fs, inode, 30 * BLOCK_SZ, &mut buf).unwrap(), 7);
@@ -146,5 +159,36 @@ fn speculative_error_is_retried_on_demand_and_eof_is_respected() {
             .unwrap(),
         0
     );
+    assert_eq!(*disk.reads.lock().unwrap(), [p30]);
+}
+
+#[test]
+fn single_read_crossing_index_boundary_prefetches_and_aligned_eof_does_not() {
+    let (disk, fs, inode) = mounted();
+    let p27 = physical(&disk, inode, 27);
+    let p28 = physical(&disk, inode, 28);
+    let p29 = physical(&disk, inode, 29);
+    disk.reads.lock().unwrap().clear();
+    let mut reader = ReadAhead::default();
+    let mut crossing = [0; 64];
+    assert_eq!(reader.read_at(&fs, inode, 28 * BLOCK_SZ - 32, &mut crossing), Ok(64));
+    assert_eq!(&crossing[..32], &[27; 32]);
+    assert_eq!(&crossing[32..], &[28; 32]);
+    let data_reads: Vec<_> = disk.reads.lock().unwrap().iter().copied()
+        .filter(|block| [p27, p28, p29].contains(block))
+        .collect();
+    assert_eq!(data_reads, [p27, p28, p29]);
+
+    assert_eq!(fs.write_at(inode, 30 * BLOCK_SZ + 7, &[30; BLOCK_SZ - 7]), Ok(BLOCK_SZ - 7));
+    drop(fs);
+    let fs = DurableFs::mount(disk.clone()).unwrap();
+    let p30 = physical(&disk, inode, 30);
+    let mut reader = ReadAhead::default();
+    let mut data = [0; BLOCK_SZ];
+    assert_eq!(reader.read_at(&fs, inode, 29 * BLOCK_SZ, &mut data), Ok(BLOCK_SZ));
+    disk.reads.lock().unwrap().clear();
+    assert_eq!(reader.read_at(&fs, inode, 30 * BLOCK_SZ, &mut data), Ok(BLOCK_SZ));
+    assert_eq!(data, [30; BLOCK_SZ]);
+    assert_eq!(reader.read_at(&fs, inode, 31 * BLOCK_SZ, &mut data), Ok(0));
     assert_eq!(*disk.reads.lock().unwrap(), [p30]);
 }
