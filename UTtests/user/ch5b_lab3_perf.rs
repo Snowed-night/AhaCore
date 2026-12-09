@@ -137,12 +137,15 @@ fn bulk(seed: u32, writing: bool) -> Check {
     stopped?;
     require(eof == 0 && closed == 0, "bulk_eof_or_close")?;
     let after = after.ok_or("fs_metrics_read")?;
-    let mib_s = (BULK_CALLS * BULK_CHUNK) as f64 * 1_000_000.0 / (1_048_576.0 * elapsed.max(1) as f64);
+    // The guest runs with floating-point instructions disabled.
+    let bytes = (BULK_CALLS * BULK_CHUNK) as u64;
+    let millionths_mib_s = bytes * 1_000_000_000_000 / (1_048_576 * elapsed.max(1) as u64);
     println!(
-        "[METRIC] case=perf.c_bulk engine=qemu path={} seed={} bytes={} calls={} dev_read_blocks={} dev_write_blocks={} dev_flushes={} elapsed_us={} mib_s={:.6} data_ok=1",
+        "[METRIC] case=perf.c_bulk engine=qemu path={} seed={} bytes={} calls={} dev_read_blocks={} dev_write_blocks={} dev_flushes={} elapsed_us={} mib_s={}.{:06} data_ok=1",
         if writing { "write" } else { "restart_read" }, seed, BULK_CALLS * BULK_CHUNK, BULK_CALLS,
         after.dev_read_blocks - before.dev_read_blocks, after.dev_write_blocks - before.dev_write_blocks,
-        after.dev_flushes - before.dev_flushes, elapsed, mib_s
+        after.dev_flushes - before.dev_flushes, elapsed,
+        millionths_mib_s / 1_000_000, millionths_mib_s % 1_000_000
     );
     Ok(())
 }
