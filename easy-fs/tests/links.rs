@@ -108,11 +108,15 @@ fn open_file_survives_last_unlink_and_final_close_or_restart_reclaims_all_levels
         for i in 0..157 {
             fs.write_at(id, i * BLOCK_SZ, &[i as u8; BLOCK_SZ]).unwrap();
         }
+        let live_bitmap = bitmap(&disk);
+        assert_ne!(live_bitmap, initial);
         let pin = fs.pin_file(id).unwrap();
         let second_pin = fs.pin_file(id).unwrap();
         fs.unlink(0, "legacy").unwrap();
         assert!(fs.lookup(0, "legacy").is_err());
-        assert_ne!(bitmap(&disk), initial);
+        assert_eq!(bitmap(&disk), live_bitmap);
+        let inode_mask = 1u8 << (id % 8);
+        assert_ne!(disk.0.lock().unwrap()[1][id as usize / 8] & inode_mask, 0);
         let mut last = [0];
         assert_eq!(fs.read_at(id, 156 * BLOCK_SZ, &mut last), Ok(1));
         assert_eq!(last, [156]);
@@ -120,7 +124,7 @@ fn open_file_survives_last_unlink_and_final_close_or_restart_reclaims_all_levels
         assert_ne!(other, id);
         drop(second_pin);
         fs.reap_closed().unwrap();
-        assert_ne!(bitmap(&disk), initial);
+        assert_eq!(bitmap(&disk), live_bitmap);
         assert_eq!(fs.read_at(id, 156 * BLOCK_SZ, &mut last), Ok(1));
         assert_eq!(last, [156]);
         let fs = if restart {
@@ -134,6 +138,7 @@ fn open_file_survives_last_unlink_and_final_close_or_restart_reclaims_all_levels
             fs
         };
         assert_eq!(bitmap(&disk), initial);
+        assert_eq!(disk.0.lock().unwrap()[1][id as usize / 8] & inode_mask, 0);
         assert_eq!(fs.create(0, "reused", false), Ok(id));
         assert_eq!(fs.read_at(id, 0, &mut last), Ok(0));
     }
