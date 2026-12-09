@@ -9,7 +9,7 @@ extern crate user_lib;
 mod eval_abi;
 
 use alloc::vec;
-use eval_abi::{case_selector, get_time_us, raw_syscall};
+use eval_abi::{case_selector, get_time_us, lab3_seed, raw_syscall};
 use user_lib::{close, exit, fork, open, pipe, read, waitpid, write, yield_, OpenFlags};
 
 const AT_FDCWD: usize = -100isize as usize;
@@ -334,18 +334,14 @@ fn d1d() -> Check {
     Ok(())
 }
 
-fn round_seed(args: &[&str]) -> Result<u32, &'static str> {
-    args.get(1).map_or(Ok(37), |seed| seed.parse().map_err(|_| "invalid_seed"))
-}
-
 #[no_mangle]
-fn main(_argc: usize, args: &[&str]) -> i32 {
+fn main() -> i32 {
     let (case, result) = match case_selector() {
         b'1' => ("FS_STAGE1.D1A", d1a()),
         b'2' => ("FS_STAGE1.D1B", d1b()),
-        b'3' => ("FS_STAGE1.D1C", round_seed(args).and_then(d1c_write)),
+        b'3' => ("FS_STAGE1.D1C", lab3_seed().and_then(d1c_write)),
         b'4' => ("FS_STAGE1.D1D", d1d()),
-        b'5' => ("FS_STAGE1.D1C", round_seed(args).and_then(d1c_read)),
+        b'5' => ("FS_STAGE1.D1C", lab3_seed().and_then(d1c_read)),
         _ => ("FS_STAGE1", Err("invalid_case")),
     };
     match result {

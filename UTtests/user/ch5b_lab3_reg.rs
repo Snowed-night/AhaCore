@@ -7,7 +7,7 @@ extern crate user_lib;
 #[path = "../eval_abi.rs"]
 mod eval_abi;
 
-use eval_abi::{case_selector, get_time_us, raw_syscall, thread_stat, ThreadWaitStat};
+use eval_abi::{case_selector, get_time_us, lab3_seed, raw_syscall, thread_stat, ThreadWaitStat};
 use user_lib::{close, exit, fork, open, pipe, read, sleep_blocking, waitpid, write, OpenFlags};
 
 const PATH: &str = "r3_root\0";
@@ -169,15 +169,11 @@ fn pipe_wait() -> Check {
     Ok(())
 }
 
-fn round_seed(args: &[&str]) -> Result<u32, &'static str> {
-    args.get(1).map_or(Ok(37), |seed| seed.parse().map_err(|_| "invalid_seed"))
-}
-
 #[no_mangle]
-fn main(_argc: usize, args: &[&str]) -> i32 {
+fn main() -> i32 {
     let (case, result) = match case_selector() {
-        b'1' => ("LAB3_REG.R3", round_seed(args).and_then(root_write)),
-        b'2' => ("LAB3_REG.R3", round_seed(args).and_then(root_read)),
+        b'1' => ("LAB3_REG.R3", lab3_seed().and_then(root_write)),
+        b'2' => ("LAB3_REG.R3", lab3_seed().and_then(root_read)),
         b'3' => ("LAB3_REG.R2", pipe_wait()),
         _ => ("LAB3_REG", Err("invalid_case")),
     };

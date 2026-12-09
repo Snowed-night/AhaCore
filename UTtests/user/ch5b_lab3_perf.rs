@@ -9,7 +9,7 @@ extern crate user_lib;
 mod eval_abi;
 
 use alloc::vec;
-use eval_abi::{case_selector, fs_metrics, get_time_us, raw_syscall, thread_stat};
+use eval_abi::{case_selector, fs_metrics, get_time_us, lab3_seed, raw_syscall, thread_stat};
 use user_lib::{close, exit, fork, open, pipe, read, sleep_blocking, waitpid, write, OpenFlags};
 
 const BLOCK_SIZE: usize = 512;
@@ -94,10 +94,6 @@ fn lookup_depth() -> Check {
         );
     }
     Ok(())
-}
-
-fn round_seed(args: &[&str]) -> Result<u32, &'static str> {
-    args.get(1).map_or(Ok(37), |seed| seed.parse().map_err(|_| "invalid_seed"))
 }
 
 fn bulk_byte(seed: u32, offset: usize) -> u8 {
@@ -384,11 +380,11 @@ fn group_read() -> Check {
 }
 
 #[no_mangle]
-fn main(_argc: usize, args: &[&str]) -> i32 {
+fn main() -> i32 {
     let (label, result) = match case_selector() {
         b'1' => ("LAB3_PERF.P3", lookup_depth()),
-        b'2' => ("LAB3_PERF.P4", round_seed(args).and_then(|seed| bulk(seed, true))),
-        b'3' => ("LAB3_PERF.P4", round_seed(args).and_then(|seed| bulk(seed, false))),
+        b'2' => ("LAB3_PERF.P4", lab3_seed().and_then(|seed| bulk(seed, true))),
+        b'3' => ("LAB3_PERF.P4", lab3_seed().and_then(|seed| bulk(seed, false))),
         b'4' => ("EXT4.E2", read_ahead(false)),
         b'5' => ("EXT4.E3", group_write(true)),
         b'6' => ("EXT4.E3", group_write(false)),

@@ -694,6 +694,23 @@ pub fn case_selector() -> u8 {
     }
 }
 
+/// Request the fixed-width hexadecimal seed for a Lab 3 workload.
+pub fn lab3_seed() -> Result<u32, &'static str> {
+    user_lib::println!("[INPUT] LAB3_SEED key=0");
+    let mut bytes = [0; 8];
+    for byte in &mut bytes {
+        if user_lib::read(0, core::slice::from_mut(byte)) != 1 {
+            return Err("seed_read_failed");
+        }
+    }
+    let mut seed = 0;
+    for byte in bytes {
+        let digit = (byte as char).to_digit(16).ok_or("invalid_seed")?;
+        seed = (seed << 4) | digit;
+    }
+    Ok(seed)
+}
+
 /// Two 412 output records fit in a dedicated, page-aligned user buffer.
 #[repr(C, align(4096))]
 pub struct StoreSamples([MemCowStat; 2]);
