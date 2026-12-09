@@ -80,6 +80,9 @@ impl DurableFs {
         {
             let mut cache = self.cache.lock();
             if let Some(i) = cache.iter().position(|entry| entry.0 == id) {
+                if cfg!(fs_cache = "fifo") {
+                    return Ok(cache[i].1);
+                }
                 let entry = cache.remove(i).unwrap();
                 cache.push_back(entry);
                 return Ok(entry.1);
@@ -197,7 +200,13 @@ impl DurableFs {
             (self.yield_task)();
         };
         let blocks: Vec<_> = pending.iter().map(|(&id, block)| (id, **block)).collect();
-        let committed = self.journal.commit(&*self.dev, &blocks);
+        let committed = if cfg!(fs_wal = "off") {
+            self.dev.write_blocks(&blocks)
+                .and_then(|()| self.dev.flush())
+                .map_err(CommitError::NeedsRecovery)
+        } else {
+            self.journal.commit(&*self.dev, &blocks)
+        };
         let mut group = self.writers.lock();
         let result = match committed {
             Ok(()) => {

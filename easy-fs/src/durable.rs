@@ -94,6 +94,10 @@ impl DurableFs {
     fn remember(&self, id: u32, block: Block) {
         let mut cache = self.cache.lock();
         if let Some(i) = cache.iter().position(|entry| entry.0 == id) {
+            if cfg!(fs_cache = "fifo") {
+                cache[i].1 = block;
+                return;
+            }
             cache.remove(i);
         }
         if cache.len() == CACHE_CAPACITY { cache.pop_front(); }
