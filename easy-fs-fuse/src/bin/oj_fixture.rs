@@ -75,7 +75,7 @@ fn main() {
             put(&root, "left", &[0u8; BLOCK]);
             put(&root, "right", &[0u8; BLOCK]);
         }
-        kind => panic!("unknown fixture {kind}"),
+        kind => panic!("unknown fixture {}", kind),
     }
     disk.0.sync_all().unwrap();
 }

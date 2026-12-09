@@ -812,12 +812,12 @@ const _: () = assert!(core::mem::size_of::<FsDiskMetrics>() == 120);
 /// 读取文件系统设备计数。
 pub fn fs_metrics() -> Option<FsDiskMetrics> {
     let mut data = FsDiskMetrics::default();
-    (ecall3(414, 0, &mut data as *mut _ as usize, 0) == 0).then_some(data)
+    (ecall5(414, [0, &mut data as *mut _ as usize, 0, 0, 0]) == 0).then_some(data)
 }
 
 /// 清空文件系统设备计数。
 pub fn fs_reset() -> bool {
-    ecall3(414, 1, 0, 0) == 0
+    ecall5(414, [1, 0, 0, 0, 0]) == 0
 }
 
 /// 五参数裸系统调用。
