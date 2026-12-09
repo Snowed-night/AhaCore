@@ -91,7 +91,7 @@ class Grader:
         return fixture(self.ctx.fixture_path, kind, self.scratch / f"{label}.img")
 
     def guest(self, stage, app, disk, key=None, marker=None, retries=0):
-        return self.ctx.guest(stage, app, disk, key, marker, retries=retries)
+        return self.ctx.guest(stage, app, disk, key, marker, retries=retries, seed=self.seed)
 
     def host(self, name):
         target, test, diagnosis = HOST[name]
@@ -103,7 +103,7 @@ class Grader:
     def paired(self, name, app, keys, disk, marker):
         metrics = []
         for phase, key in zip(("write", "read"), keys):
-            parsed, reason = self.guest(f"{name}-{phase}", f"{app} {self.seed}", disk, key, marker)
+            parsed, reason = self.guest(f"{name}-{phase}", app, disk, key, marker)
             metrics += parsed.metrics
             if reason:
                 return {"guest": metrics}, reason
