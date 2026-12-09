@@ -215,5 +215,9 @@ class Evidence:
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=180)
         (self.log_dir / f"{log}.log").write_text(proc.stdout, encoding="utf-8")
         passed = re.search(r"test result: ok\. [1-9][0-9]* passed;", proc.stdout)
-        return parse_output(proc.stdout), "" if not proc.returncode and passed else "host_test_failed"
+        metrics = "\n".join(line[line.index("[METRIC] "):] for line in proc.stdout.splitlines()
+                            if "[METRIC] " in line)
+        parsed = parse_output(metrics)
+        parsed.raw = proc.stdout
+        return parsed, "" if not proc.returncode and passed else "host_test_failed"
 
