@@ -71,6 +71,10 @@ pub fn sys_waitpid(pid: isize, exit_code_ptr: *mut i32) -> isize {
     inner.children.remove(idx).getpid() as isize
 }
 
+pub(crate) fn sys_shm_map(_start: usize, _len: usize) -> isize {
+    -1
+}
+
 /// Write seconds and microseconds to user memory.
 pub fn sys_get_time(ts: *mut TimeVal, _tz: usize) -> isize {
     let micros = crate::timer::get_time_us();

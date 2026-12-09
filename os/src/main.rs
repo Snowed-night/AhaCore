@@ -24,6 +24,11 @@
 #![feature(panic_info_message)]
 #![feature(alloc_error_handler)]
 
+#[cfg(pipe_mode = "block")]
+compile_error!("PIPE_MODE=block is only available on lab2_answer");
+#[cfg(pipe_copy = "slice")]
+compile_error!("PIPE_COPY=slice is only available on lab2_answer");
+
 #[macro_use]
 extern crate bitflags;
 #[macro_use]
@@ -34,6 +39,7 @@ extern crate alloc;
 #[macro_use]
 mod console;
 pub mod config;
+mod eval;
 mod fs;
 pub mod lang_items;
 mod loader;
@@ -105,6 +111,8 @@ pub fn rust_main() -> ! {
     kernel_log_info();
     mm::init();
     mm::remap_test();
+    eval::init_counters();
+    eval::sched_stat::init_window();
     task::add_initproc();
     println!("after initproc!");
     trap::init();

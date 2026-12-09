@@ -27,12 +27,15 @@ mod switch;
 #[allow(clippy::module_inception)]
 mod task;
 
+use crate::eval::{sched_stat, thread_trace::{self, Event}};
 use crate::loader::get_app_data_by_name;
 use crate::timer::get_time_us;
 use alloc::sync::Arc;
 use lazy_static::*;
 use manager::fetch_task;
 pub use manager::TaskManager;
+pub(crate) use manager::{bench_fetch, last_boost_us};
+pub(crate) use mlfq::BOOST_INTERVAL_US;
 use mlfq::{QueuePosition, TIME_SLICE_US};
 use processor::{charge_current, restart_accounting};
 use switch::__switch;
@@ -63,6 +66,10 @@ pub(crate) fn reschedule_current(reason: RescheduleReason) {
     // 1. 用时结算，扣除当前任务本轮运行时间，判断配额是否耗尽
     let now = get_time_us();
     let exhausted = charge_current(now);
+    let yielding = matches!(reason, RescheduleReason::Yield);
+    if yielding {
+        sched_stat::on_yield(current_task().unwrap().key());
+    }
 
     //2、时间配额耗尽：Q0 降到 Q1，Q1 降到 Q2，Q2 保持不变
     // 重置为所在层的时间配额
@@ -83,9 +90,13 @@ pub(crate) fn reschedule_current(reason: RescheduleReason) {
     }
 
     // 3、配额耗尽或主动让出重新入队
-    let mut task_cx_ptr = if exhausted || matches!(reason, RescheduleReason::Yield) {
+    let mut task_cx_ptr = if exhausted || yielding {
         // 当前任务已重新入队，用它的上下文指针Some(str)切回调度循环
-        Some(requeue_current(QueuePosition::Back))
+        Some(requeue_current(
+            QueuePosition::Back,
+            if exhausted { "exhausted" } else { "yield" },
+            now,
+        ))
     } else {
         None
     };
@@ -104,7 +115,7 @@ pub(crate) fn reschedule_current(reason: RescheduleReason) {
         if boosted && level > 0 {
             task.inner_exclusive_access().reset_mlfq_level(0);
             debug!("[mlfq] boost pid={} from={}", task.getpid(), level);
-            task_cx_ptr = Some(requeue_current(QueuePosition::Back));
+            task_cx_ptr = Some(requeue_current(QueuePosition::Back, "boost", now));
         }
         // 5、高优先级抢占， 保留原层级和剩余配额，放回原队列队首
         else if manager::has_higher_ready(level) {
@@ -114,7 +125,7 @@ pub(crate) fn reschedule_current(reason: RescheduleReason) {
                 level,
                 remaining_us
             );
-            task_cx_ptr = Some(requeue_current(QueuePosition::Front));
+            task_cx_ptr = Some(requeue_current(QueuePosition::Front, "preempt", now));
         }
     }
 
@@ -127,14 +138,14 @@ pub(crate) fn reschedule_current(reason: RescheduleReason) {
     }
 }
 
-fn requeue_current(position: QueuePosition) -> *mut TaskContext {
+fn requeue_current(position: QueuePosition, reason: &'static str, now: usize) -> *mut TaskContext {
     let task = take_current_task().unwrap();
     let task_cx_ptr = {
         let mut inner = task.inner_exclusive_access();
         inner.task_status = TaskStatus::Ready;
         &mut inner.task_cx as *mut TaskContext
     };
-    manager::requeue_task(task, position);
+    manager::requeue_task(task, position, reason, now);
     task_cx_ptr
 }
 
@@ -162,6 +173,12 @@ pub(crate) fn block_current_and_run_next() {
         }
         inner.task_status = TaskStatus::Blocked;
         inner.blocked_at = now;
+        let key = task.key();
+        sched_stat::on_block(key, inner.level, now);
+        thread_trace::push(key, now, Event::Block {
+            level: inner.level,
+            remaining: inner.remaining_us,
+        });
         &mut inner.task_cx as *mut TaskContext
     };
     // PCB 持有任务。睡眠栈无需保留一个任务强引用。
@@ -170,21 +187,37 @@ pub(crate) fn block_current_and_run_next() {
 }
 
 pub(crate) fn wakeup_task(task: Arc<TaskControlBlock>) -> bool {
+    let now = get_time_us();
     {
         let mut inner = task.inner_exclusive_access();
         if inner.task_status != TaskStatus::Blocked {
             return false;
         }
-        if inner.level > 0 && inner.blocked_at <= manager::last_boost_us() {
+        let last_boost_us = manager::last_boost_us();
+        let level_before = inner.level;
+        let remaining_before = inner.remaining_us;
+        if inner.level > 0 && inner.blocked_at <= last_boost_us {
             inner.reset_mlfq_level(0);
         }
         inner.task_status = TaskStatus::Ready;
+        let key = task.key();
+        sched_stat::on_wake(key, inner.level, now);
+        thread_trace::push(key, now, Event::Wake {
+            level_before,
+            level_after: inner.level,
+            remaining_before,
+            remaining_after: inner.remaining_us,
+            blocked_at: inner.blocked_at,
+            last_boost_us,
+        });
     }
-    add_task(task);
+    manager::enqueue(task, QueuePosition::Back, "wake", now);
     true
 }
 
 pub(crate) fn exit_current_and_run_next(exit_code: i32) -> ! {
+    let now = get_time_us();
+    charge_current(now);
     let task = take_current_task().unwrap();
     let process = task.process.upgrade().unwrap();
     let pid = process.getpid();
@@ -195,6 +228,12 @@ pub(crate) fn exit_current_and_run_next(exit_code: i32) -> ! {
         let mut inner = task.inner_exclusive_access();
         inner.exit_code = exit_code;
         inner.task_status = TaskStatus::Zombie;
+        let key = task.key();
+        sched_stat::on_exit(key, inner.level, exit_code, now);
+        thread_trace::push(key, now, Event::Exit {
+            level: inner.level,
+            remaining: inner.remaining_us,
+        });
     }
     let mut inner = process.inner_exclusive_access();
     if task.tid == 0 {
