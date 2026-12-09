@@ -16,7 +16,9 @@ def build_user(command):
     staged = []
     try:
         for source in sorted((TEST_DIR / "user").glob("*.rs")):
-            destination = user_dir / "src" / "bin" / source.name
+            destination = user_dir / "src" / source.name
+            if source.name != "eval_abi.rs":
+                destination = user_dir / "src" / "bin" / source.name
             try:
                 with destination.open("xb") as target:
                     staged.append(destination)
