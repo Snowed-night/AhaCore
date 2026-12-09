@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from check_no_leak_lab3 import build_env, copy_checkout, git
+from gradelib import parse_kv
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -173,14 +174,16 @@ def verify_evidence(variant, run_dir):
     if target == "FS_STAGE2.L2A":
         valid = any(test_failed(log, "l2a_lru_eviction") for log in logs)
     elif target == "FS_STAGE3.J3D":
-        valid = any(
-            "[PASS] FS_STAGE3.J3D" in log
-            and "case=fs_stage3.j3d event=write" in log
-            and "case=fs_stage3.j3d event=flush" in log
-            and not any("region=header" in line for line in log.splitlines()
-                        if "case=fs_stage3.j3d event=write" in line)
-            for log in logs
-        )
+        valid = False
+        for log in logs:
+            direct = [event for line in log.splitlines() if line.startswith("[TRACE] ")
+                      if (event := parse_kv(line[8:])).get("case") == "fs_stage3.j3d"]
+            writes = [event for event in direct if event.get("event") == "write"]
+            flushes = [event for event in direct if event.get("event") == "flush"]
+            if ("[PASS] FS_STAGE3.J3D" in log and writes and len(flushes) == 1
+                    and all(event.get("region") == "home" for event in writes)):
+                valid = True
+                break
     elif target == "FS_STAGE3.J3C":
         valid = any(test_failed(log, "j3c_recovery_fence") for log in logs)
     elif target == "FS_STAGE1.D1B":
