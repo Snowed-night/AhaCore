@@ -153,6 +153,7 @@ pub(crate) fn reap_closed() -> isize {
     if fs.read(|fs| fs.reap_closed()).is_ok() { 0 } else { -1 }
 }
 
+#[cfg(fs_links)]
 pub(crate) fn add_link(source: usize, destination: usize, symbolic: bool) -> isize {
     let Some(fs) = FILESYSTEM.as_ref() else { return -1; };
     let token = current_user_token();
@@ -168,6 +169,7 @@ pub(crate) fn add_link(source: usize, destination: usize, symbolic: bool) -> isi
     if result.is_ok() { 0 } else { -1 }
 }
 
+#[cfg(fs_links)]
 pub(crate) fn unlink(addr: usize) -> isize {
     let Some(fs) = FILESYSTEM.as_ref() else { return -1; };
     let Some(path) = read_user_cstr(current_user_token(), addr as *const u8, 256) else { return -1; };
