@@ -139,25 +139,24 @@ def grade(tree, run_dir, items, baseline):
     command = [sys.executable, str(tree / "UTtests/grade_lab3.py"), "--only", *items,
                "--output", str(output), "--baseline-json", str(baseline)]
     if any(item.startswith("EXT4.") for item in items):
-        command.append("--extensions")
+        command.extend(("--extensions", "E1", "E2", "E3"))
     with log.open("wb") as stream:
         result = subprocess.run(command, cwd=tree, env=build_env(), stdout=stream,
                                 stderr=subprocess.STDOUT, check=False)
-    if result.returncode not in (0, 1) or not output.is_file():
+    if result.returncode != 0 or not output.is_file():
         raise RuntimeError(f"评分基础设施失败（退出码 {result.returncode}），见 {log}")
     report = json.loads(output.read_text(encoding="utf-8"))
-    if report.get("status") in {"infra_error", "build_error", "environment_error"}:
-        raise RuntimeError(f"评分基础设施失败：{report.get('reason')}，见 {log}")
+    if report.get("infrastructure_error"):
+        raise RuntimeError(f"评分基础设施失败：{report['infrastructure_error']}，见 {log}")
     rows = [row for row in report["items"] if row["id"] in items]
     if len(rows) != len(items) or {row["id"] for row in rows} != set(items):
         raise RuntimeError(f"评分结果缺少子项或出现重复，见 {output}")
     rejected = [row["id"] for row in rows if row["status"] not in {"PASS", "FAIL"}]
     if rejected:
         raise RuntimeError(f"子项未实际运行：{', '.join(rejected)}，见 {output}")
-    verdicts = {row["id"]: row.get("reason", "") if row["status"] == "FAIL" else "" for row in rows}
-    if result.returncode != int(any(verdicts.values())):
-        raise RuntimeError(f"评分退出码与实际子项不一致，见 {log}")
-    return verdicts
+    if any(row["status"] == "FAIL" and not row.get("reason") for row in rows):
+        raise RuntimeError(f"评分失败行缺少原因，见 {output}")
+    return {row["id"]: row["reason"] if row["status"] == "FAIL" else "" for row in rows}
 
 
 def test_failed(log, test):
