@@ -24,6 +24,11 @@
 #![feature(panic_info_message)]
 #![feature(alloc_error_handler)]
 
+#[cfg(fs_cache = "lru")]
+compile_error!("FS_CACHE=lru is only available on lab3_answer");
+#[cfg(fs_wal = "on")]
+compile_error!("FS_WAL=on is only available on lab3_answer");
+
 #[macro_use]
 extern crate bitflags;
 #[macro_use]
@@ -34,8 +39,9 @@ extern crate alloc;
 #[macro_use]
 mod console;
 pub mod config;
-mod fs;
 mod disk;
+mod eval;
+mod fs;
 pub mod lang_items;
 mod loader;
 pub mod logging;
@@ -106,6 +112,8 @@ pub fn rust_main() -> ! {
     kernel_log_info();
     mm::init();
     mm::remap_test();
+    eval::init_counters();
+    eval::sched_stat::init_window();
     task::add_initproc();
     println!("after initproc!");
     trap::init();

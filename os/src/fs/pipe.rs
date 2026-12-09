@@ -42,16 +42,13 @@ pub fn make_pipe() -> (Arc<Pipe>, Arc<Pipe>) {
             writers: WaitQueue::new(),
         })
     });
-    (
-        Arc::new(Pipe {
-            reader: true,
-            state: Arc::clone(&state),
-        }),
-        Arc::new(Pipe {
-            reader: false,
-            state,
-        }),
-    )
+    let reader = Arc::new(Pipe {
+        reader: true,
+        state: Arc::clone(&state),
+    });
+    let writer = Arc::new(Pipe { reader: false, state });
+    crate::eval::pipe_fd::register(&reader, &writer);
+    (reader, writer)
 }
 
 impl Drop for Pipe {

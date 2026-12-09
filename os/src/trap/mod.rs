@@ -70,14 +70,16 @@ pub fn trap_handler() -> ! {
             let mut cx = current_trap_cx();
             cx.sepc += 4;
             // get system call return value
-            let result = syscall(cx.x[17], [cx.x[10], cx.x[11], cx.x[12]]);
+            let result = syscall(cx.x[17], [cx.x[10], cx.x[11], cx.x[12], cx.x[13], cx.x[14]]);
             // cx is changed during sys_exec, so we have to call it again
             cx = current_trap_cx();
             cx.x[10] = result as usize;
         }
         Trap::Exception(Exception::StorePageFault) => {
-            let repaired = crate::task::current_process()
-                .inner_exclusive_access().memory_set.resolve_cow_fault(stval);
+            let repaired = crate::eval::observe_cow_fault(|| {
+                crate::task::current_process()
+                    .inner_exclusive_access().memory_set.resolve_cow_fault(stval)
+            });
             if !repaired {
                 exit_current_and_run_next(-2);
             }
@@ -102,8 +104,11 @@ pub fn trap_handler() -> ! {
             exit_current_and_run_next(-3);
         }
         Trap::Interrupt(Interrupt::SupervisorTimer) => {
+            let irq_start = crate::eval::read_time();
             set_next_trigger();
             crate::timer::wake_expired();
+            crate::eval::poll_due(crate::timer::get_time_us());
+            crate::eval::sched_stat::on_timer_irq(crate::eval::read_time().saturating_sub(irq_start));
             // 定期检查当前任务的配额和调度优先级。
             reschedule_current(RescheduleReason::Timer);
         }

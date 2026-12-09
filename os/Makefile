@@ -23,11 +23,12 @@ KERNEL_ENTRY_PA := 0x80200000
 OBJDUMP := rust-objdump --arch-name=riscv64
 OBJCOPY := rust-objcopy --binary-architecture=riscv64
 
-# AhaCore 从训练营 ch5 派生，使用 main 和功能分支时仍构建第五章应用。
-CHAPTER ?= 5
+# Lab 3 使用第八章程序及文件系统测例。
+CHAPTER ?= 8
 TEST ?= $(CHAPTER)
 BASE ?= 1
 UT_TESTS ?= 0
+export FS_CACHE FS_WAL FS_LINKS
 
 # Disassembly
 DISASM ?= -x

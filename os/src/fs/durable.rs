@@ -111,3 +111,26 @@ pub(crate) fn open(addr: usize, flags: usize) -> isize {
     });
     current_process().inner_exclusive_access().add_file(file) as isize
 }
+
+pub(crate) fn mkdir(_addr: usize) -> isize {
+    -1
+}
+
+pub(crate) fn chdir(_addr: usize) -> isize {
+    -1
+}
+
+#[cfg(fs_links)]
+pub(crate) fn unlink(_addr: usize) -> isize {
+    -1
+}
+
+#[cfg(fs_links)]
+pub(crate) fn add_link(_source: usize, _destination: usize, _symbolic: bool) -> isize {
+    -1
+}
+
+#[allow(dead_code)]
+pub(crate) fn reap_closed() -> isize {
+    -1
+}
