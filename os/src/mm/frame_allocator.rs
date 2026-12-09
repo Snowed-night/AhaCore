@@ -108,13 +108,15 @@ pub fn init_frame_allocator() {
 
 /// Allocate a physical page frame in FrameTracker style
 pub fn frame_alloc() -> Option<FrameTracker> {
-    FRAME_ALLOCATOR
-        .exclusive_access()
-        .alloc()
-        .map(FrameTracker::new)
+    if crate::eval::check_frame_failure() {
+        return None;
+    }
+    let ppn = FRAME_ALLOCATOR.exclusive_access().alloc()?;
+    crate::eval::on_alloc(available_frames());
+    Some(FrameTracker::new(ppn))
 }
 
-pub(super) fn available_frames() -> usize {
+pub(crate) fn available_frames() -> usize {
     let allocator = FRAME_ALLOCATOR.exclusive_access();
     allocator.end - allocator.current + allocator.recycled.len()
 }
@@ -122,6 +124,7 @@ pub(super) fn available_frames() -> usize {
 /// Deallocate a physical page frame with a given ppn
 pub fn frame_dealloc(ppn: PhysPageNum) {
     FRAME_ALLOCATOR.exclusive_access().dealloc(ppn);
+    crate::eval::on_dealloc();
 }
 
 #[allow(unused)]

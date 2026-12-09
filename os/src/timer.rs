@@ -6,7 +6,7 @@ use riscv::register::time;
 mod sleep;
 pub(crate) use sleep::{sleep, wake_expired};
 /// The number of ticks per second
-const TICKS_PER_SEC: usize = 100;
+pub(crate) const TICKS_PER_SEC: usize = 100;
 /// The number of milliseconds per second
 const MSEC_PER_SEC: usize = 1000;
 /// The number of microseconds per second

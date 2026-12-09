@@ -4,9 +4,31 @@ use std::fs::{read_dir, File};
 use std::io::{Result, Write};
 
 fn main() {
+    configure("FS_CACHE", "fs_cache", &["fifo", "lru"]);
+    configure("FS_WAL", "fs_wal", &["off", "on"]);
+    println!("cargo:rerun-if-env-changed=FS_LINKS");
+    println!("cargo:rustc-check-cfg=cfg(fs_links)");
+    match std::env::var("FS_LINKS").as_deref() {
+        Ok("1") => println!("cargo:rustc-cfg=fs_links"),
+        Ok("" | "0") | Err(std::env::VarError::NotPresent) => {}
+        _ => panic!("FS_LINKS must be 0 or 1"),
+    }
     println!("cargo:rerun-if-changed=../user/src/");
     println!("cargo:rerun-if-changed={}", TARGET_PATH);
     insert_app_data().unwrap();
+}
+
+fn configure(var: &str, cfg: &str, legal: &[&str]) {
+    println!("cargo:rerun-if-env-changed={var}");
+    println!("cargo:rustc-check-cfg=cfg({cfg}, values({:?}, {:?}))", legal[0], legal[1]);
+    match std::env::var(var) {
+        Ok(value) if value.is_empty() => {}
+        Ok(value) if legal.contains(&value.as_str()) => {
+            println!("cargo:rustc-cfg={cfg}={value:?}");
+        }
+        Err(std::env::VarError::NotPresent) => {}
+        _ => panic!("{var} must be {} or {}", legal[0], legal[1]),
+    }
 }
 
 static TARGET_PATH: &str = "../user/build/elf/";

@@ -1,5 +1,5 @@
 //! QEMU virt 的 legacy VirtIO 块设备。同步接口等待块传输或刷盘完成。
-use crate::{mm::KERNEL_SPACE, sync::UPSafeCell};
+use crate::{eval::fs_disk, mm::KERNEL_SPACE, sync::UPSafeCell};
 use core::ptr::{addr_of_mut, read_volatile};
 use easy_fs::{Block, BlockIo, IoError};
 use virtio_drivers::{Hal, VirtIOBlk, VirtIOHeader};
@@ -20,14 +20,21 @@ impl Hal for KernelHal {
         assert!(pages <= 2);
         unsafe { addr_of_mut!(QUEUE.0) as usize }
     }
-    fn dma_dealloc(_pa: usize, _pages: usize) -> i32 { 0 }
-    fn phys_to_virt(addr: usize) -> usize { addr }
+    fn dma_dealloc(_pa: usize, _pages: usize) -> i32 {
+        0
+    }
+    fn phys_to_virt(addr: usize) -> usize {
+        addr
+    }
     fn virt_to_phys(addr: usize) -> usize {
         KERNEL_SPACE.exclusive_access().kernel_pa(addr).unwrap()
     }
 }
 
-pub(crate) struct Disk(UPSafeCell<VirtIOBlk<'static, KernelHal>>);
+pub(crate) struct Disk {
+    device: UPSafeCell<VirtIOBlk<'static, KernelHal>>,
+    journal_start: UPSafeCell<Option<u32>>,
+}
 
 impl Disk {
     pub(crate) fn probe() -> Result<Self, IoError> {
@@ -37,7 +44,10 @@ impl Disk {
             if id == 2 && version == 1 {
                 let header = unsafe { &mut *(addr as *mut VirtIOHeader) };
                 let block = VirtIOBlk::new(header).map_err(|_| IoError::Device)?;
-                return Ok(Self(unsafe { UPSafeCell::new(block) }));
+                return Ok(Self {
+                    device: unsafe { UPSafeCell::new(block) },
+                    journal_start: unsafe { UPSafeCell::new(None) },
+                });
             }
         }
         Err(IoError::Unsupported)
@@ -47,15 +57,55 @@ impl Disk {
 impl BlockIo for Disk {
     fn read_block(&self, id: u32, dst: &mut Block) -> Result<(), IoError> {
         let mut sector = Sector([0; 512]);
-        self.0.exclusive_access().read_block(id as usize, &mut sector.0).map_err(|_| IoError::Device)?;
-        *dst = sector.0;
-        Ok(())
+        let result = self
+            .device
+            .exclusive_access()
+            .read_block(id as usize, &mut sector.0)
+            .map_err(|_| IoError::Device);
+        if result.is_ok() {
+            *dst = sector.0;
+            if id == 0 {
+                *self.journal_start.exclusive_access() = fs_disk::journal_start(dst);
+            }
+        }
+        let region = fs_disk::region(*self.journal_start.exclusive_access(), id);
+        fs_disk::record_read(id, region, result.is_ok());
+        result
     }
+
     fn write_block(&self, id: u32, src: &Block) -> Result<(), IoError> {
         let sector = Sector(*src);
-        self.0.exclusive_access().write_block(id as usize, &sector.0).map_err(|_| IoError::Device)
+        let result = self
+            .device
+            .exclusive_access()
+            .write_block(id as usize, &sector.0)
+            .map_err(|_| IoError::Device);
+        let region = fs_disk::region(*self.journal_start.exclusive_access(), id);
+        fs_disk::record_write(id, src, region, result.is_ok());
+        result
     }
+
+    fn write_blocks(&self, blocks: &[(u32, Block)]) -> Result<(), IoError> {
+        if blocks.is_empty() {
+            return Ok(());
+        }
+        for (completed, (id, block)) in blocks.iter().enumerate() {
+            if let Err(error) = self.write_block(*id, block) {
+                fs_disk::record_batch(blocks.len(), completed, false);
+                return Err(error);
+            }
+        }
+        fs_disk::record_batch(blocks.len(), blocks.len(), true);
+        Ok(())
+    }
+
     fn flush(&self) -> Result<(), IoError> {
-        self.0.exclusive_access().flush().map_err(|_| IoError::Device)
+        let result = self
+            .device
+            .exclusive_access()
+            .flush()
+            .map_err(|_| IoError::Device);
+        fs_disk::record_flush(result.is_ok());
+        result
     }
 }

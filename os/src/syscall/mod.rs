@@ -39,18 +39,6 @@ const SYSCALL_WAITPID: usize = 260;
 const SYSCALL_SPAWN: usize = 400;
 /// dup syscall
 const SYSCALL_DUP: usize = 24;
-/// mkdirat syscall
-const SYSCALL_MKDIRAT: usize = 34;
-/// unlinkat syscall
-const SYSCALL_UNLINKAT: usize = 35;
-/// symlinkat syscall
-const SYSCALL_SYMLINKAT: usize = 36;
-/// linkat syscall
-const SYSCALL_LINKAT: usize = 37;
-/// chdir syscall
-const SYSCALL_CHDIR: usize = 49;
-/// openat syscall
-const SYSCALL_OPENAT: usize = 56;
 /// close syscall
 const SYSCALL_CLOSE: usize = 57;
 /// pipe syscall
@@ -81,33 +69,55 @@ const SYSCALL_CONDVAR_CREATE: usize = 471;
 const SYSCALL_CONDVAR_SIGNAL: usize = 472;
 /// condvar wait syscall
 const SYSCALL_CONDVAR_WAIT: usize = 473;
-/// anonymous shared-memory mapping syscall
+
+const SYSCALL_WAITPID_STAT: usize = 410;
+const SYSCALL_SCHED_METRICS: usize = 411;
+const SYSCALL_MEM_STAT: usize = 412;
+const SYSCALL_IPC_METRICS: usize = 413;
+const SYSCALL_FS_METRICS: usize = 414;
 const SYSCALL_SHM_MAP: usize = 480;
+const SYSCALL_MKDIRAT: usize = 34;
+const SYSCALL_UNLINKAT: usize = 35;
+const SYSCALL_SYMLINKAT: usize = 36;
+const SYSCALL_LINKAT: usize = 37;
+const SYSCALL_CHDIR: usize = 49;
+const SYSCALL_OPENAT: usize = 56;
+const AT_FDCWD: usize = -100isize as usize;
 
 mod fs;
 mod process;
 mod thread;
 
+use crate::{eval, task::current_task};
 use fs::*;
 use process::*;
 use thread::*;
 /// handle syscall exception with `syscall_id` and other arguments
 pub fn syscall(syscall_id: usize, args: [usize; 5]) -> isize {
-    const AT_FDCWD: usize = -100isize as usize;
-    match syscall_id {
-        SYSCALL_DUP => sys_dup(args[0]),
-        SYSCALL_MKDIRAT => crate::fs::durable::mkdir(args[1]),
-        SYSCALL_UNLINKAT if args[0] == AT_FDCWD && args[2] == 0 => {
-            crate::fs::durable::unlink(args[1])
-        }
-        SYSCALL_SYMLINKAT if args[1] == AT_FDCWD => {
-            crate::fs::durable::add_link(args[0], args[2], true)
-        }
-        SYSCALL_LINKAT if args[0] == AT_FDCWD && args[2] == AT_FDCWD && args[4] == 0 => {
-            crate::fs::durable::add_link(args[1], args[3], false)
-        }
-        SYSCALL_CHDIR => crate::fs::durable::chdir(args[0]),
+    current_task().unwrap().begin_syscall(syscall_id);
+    eval::fs_trace::syscall_enter(syscall_id);
+    let result = match syscall_id {
+        SYSCALL_WAITPID_STAT => eval::sys_waitpid_stat(args[0] as isize, args[1], args[2]),
+        SYSCALL_SCHED_METRICS => eval::sys_sched_metrics(args[0], args[1], args[2]),
+        SYSCALL_MEM_STAT => eval::sys_mem_stat(args[0], args[1], args[2]),
+        SYSCALL_IPC_METRICS => eval::sys_ipc_metrics(args[0], args[1], args[2]),
+        SYSCALL_FS_METRICS => eval::fs_disk::syscall(args),
         SYSCALL_OPENAT => crate::fs::durable::open(args[1], args[2]),
+        SYSCALL_MKDIRAT => crate::fs::durable::mkdir(args[1]),
+        SYSCALL_CHDIR => crate::fs::durable::chdir(args[0]),
+        SYSCALL_UNLINKAT if args[0] == AT_FDCWD && args[2] == 0 => unlink(args[1]),
+        SYSCALL_SYMLINKAT if args[1] == AT_FDCWD => add_link(args[0], args[2], true),
+        SYSCALL_LINKAT if args[0] == AT_FDCWD && args[2] == AT_FDCWD && args[4] == 0 => {
+            add_link(args[1], args[3], false)
+        }
+        SYSCALL_SHM_MAP => {
+            let result = eval::with_shm_map_fault(args[0], args[1], || sys_shm_map(args[0], args[1]));
+            if result == 0 {
+                eval::shm_map_ok();
+            }
+            result
+        }
+        SYSCALL_DUP => sys_dup(args[0]),
         SYSCALL_CLOSE => sys_close(args[0]),
         SYSCALL_PIPE => sys_pipe(args[0]),
         SYSCALL_SLEEP => {
@@ -115,7 +125,6 @@ pub fn syscall(syscall_id: usize, args: [usize; 5]) -> isize {
             0
         }
         SYSCALL_GETTID => crate::task::current_task().unwrap().tid as isize,
-        SYSCALL_SHM_MAP => sys_shm_map(args[0], args[1]),
         SYSCALL_THREAD_CREATE => sys_thread_create(args[0], args[1]),
         SYSCALL_WAITTID => sys_waittid(args[0]),
         SYSCALL_MUTEX_CREATE => sys_mutex_create(args[0] != 0),
@@ -127,8 +136,12 @@ pub fn syscall(syscall_id: usize, args: [usize; 5]) -> isize {
         SYSCALL_CONDVAR_CREATE => sys_condvar_create(),
         SYSCALL_CONDVAR_SIGNAL => sys_condvar_signal(args[0]),
         SYSCALL_CONDVAR_WAIT => sys_condvar_wait(args[0], args[1]),
-        SYSCALL_READ => sys_read(args[0], args[1] as *const u8, args[2]),
-        SYSCALL_WRITE => sys_write(args[0], args[1] as *const u8, args[2]),
+        SYSCALL_READ => eval::pipe_fd::observe(args[0], true, || {
+            sys_read(args[0], args[1] as *const u8, args[2])
+        }),
+        SYSCALL_WRITE => eval::pipe_fd::observe(args[0], false, || {
+            sys_write(args[0], args[1] as *const u8, args[2])
+        }),
         SYSCALL_EXIT => sys_exit(args[0] as i32),
         SYSCALL_YIELD => sys_yield(),
         SYSCALL_GETPID => sys_getpid(),
@@ -142,5 +155,40 @@ pub fn syscall(syscall_id: usize, args: [usize; 5]) -> isize {
         SYSCALL_SPAWN => sys_spawn(args[0] as *const u8),
         SYSCALL_SET_PRIORITY => sys_set_priority(args[0] as isize),
         _ => -1,
+    };
+    let operation = match syscall_id {
+        SYSCALL_OPENAT if result >= 0 => Some(eval::fs_disk::Operation::Open),
+        SYSCALL_MKDIRAT if result == 0 => Some(eval::fs_disk::Operation::Mkdir),
+        SYSCALL_CHDIR if result == 0 => Some(eval::fs_disk::Operation::Chdir),
+        SYSCALL_LINKAT if result == 0 => Some(eval::fs_disk::Operation::Link),
+        SYSCALL_SYMLINKAT if result == 0 => Some(eval::fs_disk::Operation::Symlink),
+        SYSCALL_UNLINKAT if result == 0 => Some(eval::fs_disk::Operation::Unlink),
+        _ => None,
+    };
+    if let Some(operation) = operation {
+        eval::fs_disk::record_operation(operation);
     }
+    eval::fs_trace::syscall_exit(syscall_id, result);
+    current_task().unwrap().end_syscall();
+    result
+}
+
+#[cfg(fs_links)]
+fn unlink(addr: usize) -> isize {
+    crate::fs::durable::unlink(addr)
+}
+
+#[cfg(not(fs_links))]
+fn unlink(_addr: usize) -> isize {
+    -1
+}
+
+#[cfg(fs_links)]
+fn add_link(source: usize, destination: usize, symbolic: bool) -> isize {
+    crate::fs::durable::add_link(source, destination, symbolic)
+}
+
+#[cfg(not(fs_links))]
+fn add_link(_source: usize, _destination: usize, _symbolic: bool) -> isize {
+    -1
 }
