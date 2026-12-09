@@ -57,16 +57,24 @@ FITTING = """    pub(crate) fn wake_fitting(&mut self, available: usize) {
 VARIANTS = {
     "N1a": Variant(
         "IPC_STAGE1.W1C", ("wait_not_blocked", "wait_yielded"),
-        tuple(
-            Edit(
-                PIPE,
-                f"                    state.{queue}.register({argument});\n"
-                "                    drop(state);\n"
-                "                    block_current_and_run_next();",
-                "                    drop(state);\n"
-                "                    suspend_current_and_run_next();",
-            )
-            for queue, argument in (("readers", "0"), ("writers", "needed"))
+        (
+            Edit(PIPE, "block_current_and_run_next, current_is_exiting", "current_is_exiting"),
+            *(
+                Edit(
+                    PIPE,
+                    '                if cfg!(pipe_mode = "poll") {\n'
+                    "                    drop(state);\n"
+                    "                    suspend_current_and_run_next();\n"
+                    "                } else {\n"
+                    f"                    state.{queue}.register({argument});\n"
+                    "                    drop(state);\n"
+                    "                    block_current_and_run_next();\n"
+                    "                }",
+                    "                drop(state);\n"
+                    "                suspend_current_and_run_next();",
+                )
+                for queue, argument in (("readers", "0"), ("writers", "needed"))
+            ),
         ),
         {"IPC_STAGE1.W1D": ("close_wake_incomplete",)},
     ),
@@ -93,7 +101,7 @@ VARIANTS = {
     ),
     "N3": Variant(
         "IPC_STAGE2.P2A", ("short_write_interleaved",),
-        (Edit(PIPE, "let needed = if len <= ATOMIC_WRITE { len } else { 1 };", "let needed = 1;"),),
+        (Edit(PIPE, "const ATOMIC_WRITE: usize = 64;", "const ATOMIC_WRITE: usize = 1;"),),
         {"IPC_STAGE2.P2B": ("nonfitting_writer_woke",)},
     ),
     "N4": Variant(
