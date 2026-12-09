@@ -20,6 +20,8 @@ from qemu import ROOT, build_kernel, qemu_command
 KERNEL = ROOT / "os/target/riscv64gc-unknown-none-elf/release/os.bin"
 MATRIX = (("fifo", "off"), ("fifo", "on"), ("lru", "off"), ("lru", "on"))
 FIXTURES = ("hot", "wal", "empty", "bulk", "ra", "group")
+READ_AHEAD_CASE = "perf.d_ra"
+READ_AHEAD_PATHS = ("readahead_on", "readahead_off")
 KEY = ("config", "engine", "case", "path", "depth")
 FIELDS = ("rep", *KEY, "cache_mode", "wal_mode", "status", "reason", "kernel_sha256",
           "fixture_sha256", "log_dir", "host_elapsed_ns")
@@ -139,8 +141,8 @@ def rows_for(context, case, path, operation):
         row = {**item, **context, "case": case, "path": path or item.get("path"),
                "depth": item.get("depth"), "status": "failed" if reason else "ok", "reason": reason}
         elapsed = row.get("elapsed_us")
-        if case == "perf.c_bulk" and numeric(elapsed):
-            size = row.get("bytes", row.get("payload_bytes", 65_536))
+        if case in ("perf.c_bulk", READ_AHEAD_CASE) and numeric(elapsed):
+            size = 3 * 512 if case == READ_AHEAD_CASE else row.get("bytes", row.get("payload_bytes", 65_536))
             row["mib_s"] = size * 1_000_000 / (elapsed * 1_048_576) if elapsed else None
             row["time_status"] = "ok" if elapsed else "coarse_clock"
         if case == "perf.d_group" and numeric(elapsed) and numeric(row.get("writes")):
@@ -167,7 +169,7 @@ def run_host(cargo_env, test, path, case):
 
 def sample(out, scratch, manifest, fixture_binary, mothers, config, rep, build, seed):
     import lab3_samples as samples
-    from lab3_optional import sample_group, sample_ra
+    from lab3_optional import sample_group
 
     cache, wal = config
     label = f"{cache}/{wal}"
@@ -182,10 +184,6 @@ def sample(out, scratch, manifest, fixture_binary, mothers, config, rep, build, 
          lambda ctx, disk: samples.sample_lookup(ctx, disk, seed)),
         ("perf.c_bulk", None, "bulk", True,
          lambda ctx, disk: samples.sample_bulk(ctx, disk, seed)),
-        ("perf.d_ra", "sequential", "ra", config == ("lru", "on"),
-         lambda ctx, disk: sample_ra(ctx, disk, control=False)),
-        ("perf.d_ra", "reopen", "ra", config == ("lru", "on"),
-         lambda ctx, disk: sample_ra(ctx, disk, control=True)),
         ("perf.d_group", "group", "group", config == ("lru", "on"),
          lambda ctx, disk: sample_group(ctx, disk, serial=False)),
         ("perf.d_group", "serial", "group", config == ("lru", "on"),
@@ -225,6 +223,89 @@ def sample(out, scratch, manifest, fixture_binary, mothers, config, rep, build, 
             logs.mkdir(parents=True, exist_ok=True)
         yield from rows_for(context, case, "cache" if case == "perf.a" else "wal",
                             (lambda: run_host(cargo_env, test, path, case)) if enabled else None)
+
+
+def direct_read_source(source):
+    replacements = [
+        (
+            "                let result = fs.read(|fs| {\n"
+            "                    cursor.read_ahead.read_at(fs, self.inode, cursor.offset, &mut buffer[..chunk])\n"
+            "                });",
+            "                let result = fs.read(|fs| fs.read_at(self.inode, cursor.offset, &mut buffer[..chunk]));",
+        ),
+        ("use easy_fs::{DurableFs, IoError, ReadAhead};", "use easy_fs::{DurableFs, IoError};"),
+        ("    read_ahead: ReadAhead,\n", ""),
+    ]
+    for enabled, disabled in replacements:
+        if source.count(enabled) != 1:
+            raise ValueError("the reference read-ahead dispatch or its cursor definition has changed")
+        source = source.replace(enabled, disabled, 1)
+    return source
+
+
+def build_direct_read_kernel(out, scratch, normal):
+    build = {"env": normal["env"], "base_config": "lru/on"}
+    if "kernel" not in normal:
+        build["error"] = "the normal lru/on reference kernel did not build"
+        return build
+    log = out / "serial" / "readahead-off-build.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    build["log"] = str(log.relative_to(out))
+    print("build lru/on read-ahead off (temporary reference source)", flush=True)
+    try:
+        with tempfile.TemporaryDirectory(prefix="readahead-off-", dir=scratch) as directory:
+            tree = Path(directory)
+            ignored = shutil.ignore_patterns(".git", "target", "build", "__pycache__", "link_app.S")
+            for name in ("os", "easy-fs", "third_party", "UTtests", "user", "bootloader"):
+                shutil.copytree(ROOT / name, tree / name, ignore=ignored)
+            for name in ("Makefile", "rust-toolchain.toml"):
+                shutil.copyfile(ROOT / name, tree / name)
+
+            source = tree / "os/src/fs/durable.rs"
+            build["base_source_sha256"] = fs_lab3.sha256(source)
+            source.write_text(direct_read_source(source.read_text(encoding="utf-8")), encoding="utf-8")
+            build["variant_source_sha256"] = fs_lab3.sha256(source)
+            env = os.environ | build["env"]
+            env.pop("CARGO_TARGET_DIR", None)
+            with log.open("wb") as output:
+                subprocess.run(["make", "build", "BASE=1", "CHAPTER=8", "UT_TESTS=1", "OFFLINE=1"],
+                               cwd=tree, env=env, stdout=output, stderr=subprocess.STDOUT, check=True)
+            kernel = scratch / "readahead-off.bin"
+            shutil.copyfile(tree / KERNEL.relative_to(ROOT), kernel)
+            digest = fs_lab3.sha256(kernel)
+            if digest == normal["sha256"]:
+                raise ValueError("disabling read-ahead produced an identical kernel")
+            build.update(kernel=kernel, sha256=digest)
+    except (OSError, subprocess.SubprocessError, ValueError) as error:
+        build["error"] = str(error)
+    return build
+
+
+def sample_read_ahead(out, scratch, manifest, fixture_binary, mother, rep, builds):
+    from lab3_optional import sample_ra
+
+    order = READ_AHEAD_PATHS if rep % 2 else READ_AHEAD_PATHS[::-1]
+    for path in order:
+        build = builds[path]
+        logs = out / "serial" / "readahead" / f"rep{rep:02}" / path
+        context = dict(rep=rep, config="lru/on", engine="qemu", cache_mode="lru", wal_mode="on",
+                       kernel_sha256=build.get("sha256"), fixture_sha256=manifest["fixture_sha256"]["ra"],
+                       log_dir=str(logs.relative_to(out)))
+        if "kernel" not in build:
+            yield from rows_for(context, READ_AHEAD_CASE, path, lambda: ({}, "kernel_build_failed"))
+            continue
+        logs.mkdir(parents=True, exist_ok=True)
+        disk = scratch / "readahead.img"
+        shutil.copyfile(mother, disk)
+        ctx = fs_lab3.Evidence(logs, fixture_path=fixture_binary, kernel=build["kernel"], cargo_env=build["env"])
+        print(f"rep={rep} lru/on {READ_AHEAD_CASE} {path}", flush=True)
+        started = time.perf_counter_ns()
+        rows = rows_for(context, READ_AHEAD_CASE, path,
+                        lambda: sample_ra(ctx, disk, prefetch=path == READ_AHEAD_PATHS[0]))
+        elapsed = time.perf_counter_ns() - started
+        manifest["runs"].append(dict(context, case=READ_AHEAD_CASE, path=path, status=rows[0]["status"],
+                                     reason=rows[0]["reason"], host_elapsed_ns=elapsed))
+        yield from ({**row, "host_elapsed_ns": elapsed} for row in rows)
 
 
 def write_raw(out, rows):
@@ -279,6 +360,21 @@ def collect(out, reps, seed, warmups):
                     rows.extend(records)
             write_json(out / "lab3_manifest.json", manifest)
             if rep > 0:
+                write_raw(out, rows)
+        normal = builds["lru", "on"]
+        direct = build_direct_read_kernel(out, scratch, normal)
+        ra_builds = dict(zip(READ_AHEAD_PATHS, (normal, direct)))
+        ra_reps = max(5, reps)
+        manifest["read_ahead_reps"] = ra_reps
+        manifest["read_ahead_builds"] = {
+            mode: {key: value for key, value in build.items() if key != "kernel"}
+            for mode, build in ra_builds.items()
+        }
+        for rep in range(1 - warmups, ra_reps + 1):
+            records = list(sample_read_ahead(out, scratch, manifest, fixture_binary, mothers["ra"], rep, ra_builds))
+            write_json(out / "lab3_manifest.json", manifest)
+            if rep > 0:
+                rows.extend(records)
                 write_raw(out, rows)
     return rows, manifest
 
@@ -368,21 +464,32 @@ def plot(out, records):
     save(fig, "fig3_paths_bulk.png", "Path lookup and bulk file transfer",
          "Each path window contains 32 opens. Each bulk window makes 16 calls of 4096 bytes.")
 
-    fig, axes = plt.subplots(1, 3, figsize=(12.2, 4.1))
-    labels = ["Sequential\nread 2", "Sequential\nread 3", "Reopened\nfirst reads"]
-    data = [values("perf.d_ra", ["lru/on"], "prefetched_next", path="sequential")[0],
-            values("perf.d_ra", ["lru/on"], "next_demand_reads", path="sequential")[0],
-            values("perf.d_ra", ["lru/on"], "prefetched_next", path="reopen")[0]]
-    bars(axes[0], labels, data, "Reads of the next data block", "Device blocks")
+    fig, grid = plt.subplots(2, 2, figsize=(10.6, 7.0))
+    phase, read_rate, commit_count, write_rate = grid.flat
+    ra_labels = ["On", "Off"]
+
+    def ra_metric(metric, path):
+        item = values(READ_AHEAD_CASE, ["lru/on"], metric, path=path)[0]
+        if not item and path == READ_AHEAD_PATHS[0]:
+            item = values(READ_AHEAD_CASE, ["lru/on"], metric, path="sequential")[0]
+        return item
+
+    labels = [f"{label}\nread {call}" for label in ra_labels for call in (2, 3)]
+    data = [ra_metric(metric, path) for path in READ_AHEAD_PATHS
+            for metric in ("prefetched_next", "next_demand_reads")]
+    bars(phase, labels, data, "When the third logical block reaches the cache", "Device blocks")
+    data = [ra_metric("mib_s", path) for path in READ_AHEAD_PATHS]
+    bars(read_rate, ra_labels, data, "Three sequential 512-byte reads", "MiB/s")
+
+    group_paths = ("serial", "group")
+    group_labels = ["Serial", "Concurrent"]
     data = [values("perf.d_group", ["lru/on"], "journal_header_writes", path=path)[0]
-            or values("perf.d_group", ["lru/on"], "commits", path=path)[0]
-            for path in ("serial", "group")]
-    bars(axes[1], ["Serial", "Concurrent"], data, "Nonempty journal commit headers", "Commits")
-    data = [values("perf.d_group", ["lru/on"], "writes_per_s", path=path)[0]
-            for path in ("serial", "group")]
-    bars(axes[2], ["Serial", "Concurrent"], data, "Write throughput", "Writes per second")
+            or values("perf.d_group", ["lru/on"], "commits", path=path)[0] for path in group_paths]
+    bars(commit_count, group_labels, data, "Nonempty journal commit headers", "Commits")
+    data = [values("perf.d_group", ["lru/on"], "writes_per_s", path=path)[0] for path in group_paths]
+    bars(write_rate, group_labels, data, "Write throughput", "Writes per second")
     save(fig, "fig4_extensions.png", "Read-ahead and group commit",
-         "Reopened reads probe the first-read rule. Commit counts compare equal write workloads.")
+         "Read-ahead uses the same file, workload and cache/WAL configuration. Commit runs use equal write workloads.")
 
 
 def main():
