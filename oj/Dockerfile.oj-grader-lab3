@@ -3,7 +3,11 @@ ENV RUSTUP_TOOLCHAIN=nightly-2024-05-02 \
     CARGO_NET_OFFLINE=true \
     CARGO_BUILD_JOBS=1 \
     PYTHONUNBUFFERED=1
-COPY . /opt/oj/official
+COPY os/ /opt/oj/official/os/
+COPY easy-fs/ /opt/oj/official/easy-fs/
+COPY easy-fs-fuse/ /opt/oj/official/easy-fs-fuse/
+COPY user/ /opt/oj/official/user/
+COPY third_party/ /opt/oj/official/third_party/
 WORKDIR /opt/oj/official
 RUN CARGO_NET_OFFLINE=false cargo fetch --locked --manifest-path os/Cargo.toml \
     && for crate in user easy-fs easy-fs-fuse; do \
@@ -14,6 +18,7 @@ RUN CARGO_NET_OFFLINE=false cargo fetch --locked --manifest-path os/Cargo.toml \
     && cargo test --offline --manifest-path easy-fs/Cargo.toml --lib --no-run
 
 FROM lab3_deps AS grader
+COPY . /opt/oj/official
 ARG GRADER_COMMIT=unknown
 RUN printf "%s\n" "$GRADER_COMMIT" > /opt/oj/official-commit
 COPY --from=lab3_baseline baseline_lab3_fifo.bin baseline_lab3_fifo.json /opt/oj/baselines/
