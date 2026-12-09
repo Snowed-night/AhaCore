@@ -20,7 +20,8 @@ pub use page_table::{
     read_user_cstr, translated_byte_buffer, translated_refmut, translated_str,
     PageTableEntry,
 };
-use page_table::{PTEFlags, PageTable};
+pub(crate) use frame_allocator::available_frames;
+pub(crate) use page_table::{PTEFlags, PageTable};
 pub(crate) use page_table::read_user_bytes;
 /// initiate heap allocator, frame allocator and kernel space
 pub fn init() {

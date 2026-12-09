@@ -34,6 +34,7 @@ extern crate alloc;
 #[macro_use]
 mod console;
 pub mod config;
+mod eval;
 mod fs;
 pub mod lang_items;
 mod loader;
@@ -105,6 +106,8 @@ pub fn rust_main() -> ! {
     kernel_log_info();
     mm::init();
     mm::remap_test();
+    eval::init_counters();
+    eval::sched_stat::init_window();
     task::add_initproc();
     println!("after initproc!");
     trap::init();

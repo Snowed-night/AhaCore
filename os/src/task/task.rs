@@ -28,6 +28,9 @@ pub(crate) struct TaskControlBlockInner {
     pub(super) level: usize,
     pub(super) remaining_us: usize,
     pub(super) blocked_at: usize,
+    syscall_seq: usize,
+    syscall: Option<(usize, usize)>,
+    kwrite_seq: Option<usize>,
 }
 
 impl TaskControlBlock {
@@ -54,6 +57,9 @@ impl TaskControlBlock {
                     level: 0,
                     remaining_us: TIME_SLICE_US[0],
                     blocked_at: 0,
+                    syscall_seq: 0,
+                    syscall: None,
+                    kwrite_seq: None,
                 })
             },
         })
@@ -66,6 +72,29 @@ impl TaskControlBlock {
 
     pub(crate) fn getpid(&self) -> usize {
         self.process.upgrade().unwrap().getpid()
+    }
+
+    pub(crate) fn key(&self) -> crate::eval::TaskKey {
+        (self.getpid(), self.tid)
+    }
+
+    pub(crate) fn begin_syscall(&self, number: usize) {
+        let mut inner = self.inner_exclusive_access();
+        inner.syscall_seq = inner.syscall_seq.wrapping_add(1);
+        inner.syscall = Some((number, inner.syscall_seq));
+        inner.kwrite_seq = None;
+    }
+
+    pub(crate) fn end_syscall(&self) {
+        self.inner_exclusive_access().syscall = None;
+    }
+
+    pub(crate) fn note_kwrite_cow(&self) -> bool {
+        let mut inner = self.inner_exclusive_access();
+        let Some((_, sequence)) = inner.syscall else {
+            return false;
+        };
+        inner.kwrite_seq.replace(sequence) != Some(sequence)
     }
 
     pub(super) fn init_user(&self, entry: usize, sp: usize, arg: usize) {

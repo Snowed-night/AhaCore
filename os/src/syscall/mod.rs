@@ -69,19 +69,36 @@ const SYSCALL_CONDVAR_CREATE: usize = 471;
 const SYSCALL_CONDVAR_SIGNAL: usize = 472;
 /// condvar wait syscall
 const SYSCALL_CONDVAR_WAIT: usize = 473;
-/// anonymous shared-memory mapping syscall
+
+const SYSCALL_WAITPID_STAT: usize = 410;
+const SYSCALL_SCHED_METRICS: usize = 411;
+const SYSCALL_MEM_STAT: usize = 412;
+const SYSCALL_IPC_METRICS: usize = 413;
 const SYSCALL_SHM_MAP: usize = 480;
 
 mod fs;
 mod process;
 mod thread;
 
+use crate::{eval, task::current_task};
 use fs::*;
 use process::*;
 use thread::*;
 /// handle syscall exception with `syscall_id` and other arguments
 pub fn syscall(syscall_id: usize, args: [usize; 3]) -> isize {
-    match syscall_id {
+    current_task().unwrap().begin_syscall(syscall_id);
+    let result = match syscall_id {
+        SYSCALL_WAITPID_STAT => eval::sys_waitpid_stat(args[0] as isize, args[1], args[2]),
+        SYSCALL_SCHED_METRICS => eval::sys_sched_metrics(args[0], args[1], args[2]),
+        SYSCALL_MEM_STAT => eval::sys_mem_stat(args[0], args[1], args[2]),
+        SYSCALL_IPC_METRICS => eval::sys_ipc_metrics(args[0], args[1], args[2]),
+        SYSCALL_SHM_MAP => {
+            let result = eval::with_shm_map_fault(args[0], args[1], || sys_shm_map(args[0], args[1]));
+            if result == 0 {
+                eval::shm_map_ok();
+            }
+            result
+        }
         SYSCALL_DUP => sys_dup(args[0]),
         SYSCALL_CLOSE => sys_close(args[0]),
         SYSCALL_PIPE => sys_pipe(args[0]),
@@ -90,7 +107,6 @@ pub fn syscall(syscall_id: usize, args: [usize; 3]) -> isize {
             0
         }
         SYSCALL_GETTID => crate::task::current_task().unwrap().tid as isize,
-        SYSCALL_SHM_MAP => sys_shm_map(args[0], args[1]),
         SYSCALL_THREAD_CREATE => sys_thread_create(args[0], args[1]),
         SYSCALL_WAITTID => sys_waittid(args[0]),
         SYSCALL_MUTEX_CREATE => sys_mutex_create(args[0] != 0),
@@ -117,5 +133,7 @@ pub fn syscall(syscall_id: usize, args: [usize; 3]) -> isize {
         SYSCALL_SPAWN => sys_spawn(args[0] as *const u8),
         SYSCALL_SET_PRIORITY => sys_set_priority(args[0] as isize),
         _ => -1,
-    }
+    };
+    current_task().unwrap().end_syscall();
+    result
 }

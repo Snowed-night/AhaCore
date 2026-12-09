@@ -6,7 +6,7 @@ use alloc::{collections::VecDeque, sync::Arc};
 
 /// Q0、Q1、Q2 的时间片和配额，单位为微秒。
 pub(super) const TIME_SLICE_US: [usize; 3] = [10_000, 20_000, 40_000];
-const BOOST_INTERVAL_US: usize = 200_000;
+pub(crate) const BOOST_INTERVAL_US: usize = 200_000;
 
 /// 任务在同层队列中的插入位置。
 pub(super) enum QueuePosition {
@@ -59,10 +59,25 @@ impl MlfqScheduler {
             return false;
         }
 
+        use crate::eval::{sched_stat, thread_trace::{self, Event}};
+        thread_trace::push((0, 0), now, Event::Boost);
+
         // Q0 原有任务保持顺序和余额，低层任务按 Q2、Q1 的顺序追加。
         for level in (1..self.ready_queue.len()).rev() {
             while let Some(task) = self.ready_queue[level].pop_front() {
-                task.inner_exclusive_access().reset_mlfq_level(0);
+                let remaining = {
+                    let mut inner = task.inner_exclusive_access();
+                    inner.reset_mlfq_level(0);
+                    inner.remaining_us
+                };
+                let key = task.key();
+                sched_stat::on_level(key, 0);
+                thread_trace::push(key, now, Event::Enqueue {
+                    level: 0,
+                    remaining,
+                    front: false,
+                    reason: "boost",
+                });
                 debug!("[mlfq] boost pid={} from={}", task.getpid(), level);
                 self.ready_queue[0].push_back(task);
             }

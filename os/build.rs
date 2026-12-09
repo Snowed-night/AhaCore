@@ -4,9 +4,24 @@ use std::fs::{read_dir, File};
 use std::io::{Result, Write};
 
 fn main() {
+    configure("PIPE_MODE", "pipe_mode", &["poll", "block"]);
+    configure("PIPE_COPY", "pipe_copy", &["byte", "slice"]);
     println!("cargo:rerun-if-changed=../user/src/");
     println!("cargo:rerun-if-changed={}", TARGET_PATH);
     insert_app_data().unwrap();
+}
+
+fn configure(var: &str, cfg: &str, legal: &[&str]) {
+    println!("cargo:rerun-if-env-changed={var}");
+    println!("cargo:rustc-check-cfg=cfg({cfg}, values({:?}, {:?}))", legal[0], legal[1]);
+    match std::env::var(var) {
+        Ok(value) if value.is_empty() => {}
+        Ok(value) if legal.contains(&value.as_str()) => {
+            println!("cargo:rustc-cfg={cfg}={value:?}");
+        }
+        Err(std::env::VarError::NotPresent) => {}
+        _ => panic!("{var} must be {} or {}", legal[0], legal[1]),
+    }
 }
 
 static TARGET_PATH: &str = "../user/build/elf/";
