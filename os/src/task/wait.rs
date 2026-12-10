@@ -21,9 +21,20 @@ impl WaitQueue {
     }
 
     pub(crate) fn wake_one(&mut self) -> bool {
+        self.wake_one_with(|_| {})
+    }
+
+    pub(crate) fn wake_one_with(&mut self, observe: impl FnOnce(&TaskControlBlock)) -> bool {
         while let Some((_, task)) = self.tasks.pop_front() {
             if let Some(task) = task.upgrade() {
-                if wakeup_task(task) {
+                if task.inner_exclusive_access().task_status != TaskStatus::Blocked {
+                    continue;
+                }
+                if crate::eval::io_driver::defer_wake(&task) {
+                    return true;
+                }
+                if wakeup_task(Arc::clone(&task)) {
+                    observe(&task);
                     return true;
                 }
             }
@@ -70,6 +81,10 @@ impl WaitQueue {
     }
 
     pub(crate) fn wake_all(&mut self) {
-        while self.wake_one() {}
+        self.wake_all_with(|_| {});
+    }
+
+    pub(crate) fn wake_all_with(&mut self, mut observe: impl FnMut(&TaskControlBlock)) {
+        while self.wake_one_with(&mut observe) {}
     }
 }

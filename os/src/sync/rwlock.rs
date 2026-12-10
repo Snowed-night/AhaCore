@@ -1,6 +1,9 @@
 //! 单核可睡眠读写锁。等待时释放状态借用，排队写者阻止新读者抢占。
 use super::UPSafeCell;
-use crate::task::{block_current_and_run_next, WaitQueue};
+use crate::{
+    eval::fs_trace,
+    task::{block_current_and_run_next, WaitQueue},
+};
 use core::cell::UnsafeCell;
 
 struct State {
@@ -32,11 +35,19 @@ impl<T> Drop for Release<'_, T> {
         } else {
             state.readers -= 1;
         }
-        if !state.writer && state.readers == 0 {
+        let id = self.lock as *const SleepRwLock<T> as usize;
+        let readers = state.readers;
+        let writer = state.writer;
+        fs_trace::lock("release", id, self.write, readers, writer, None);
+        if !writer && readers == 0 {
             if state.waiting_writers > 0 {
-                state.wait_write.wake_one();
+                state.wait_write.wake_one_with(|task| {
+                    fs_trace::lock("wake", id, true, readers, writer, Some(task));
+                });
             } else {
-                state.wait_read.wake_all();
+                state.wait_read.wake_all_with(|task| {
+                    fs_trace::lock("wake", id, false, readers, writer, Some(task));
+                });
             }
         }
     }
@@ -59,13 +70,16 @@ impl<T> SleepRwLock<T> {
     }
 
     pub(crate) fn read<R>(&self, f: impl FnOnce(&T) -> R) -> R {
+        let id = self as *const SleepRwLock<T> as usize;
         loop {
             let mut state = self.state.exclusive_access();
             if !state.writer && state.waiting_writers == 0 {
                 state.readers += 1;
+                fs_trace::lock("acquire", id, false, state.readers, state.writer, None);
                 break;
             }
             state.wait_read.register(0);
+            fs_trace::lock("block", id, false, state.readers, state.writer, None);
             drop(state);
             block_current_and_run_next();
         }
@@ -77,15 +91,18 @@ impl<T> SleepRwLock<T> {
     }
 
     pub(crate) fn write<R>(&self, f: impl FnOnce(&mut T) -> R) -> R {
+        let id = self as *const SleepRwLock<T> as usize;
         self.state.exclusive_access().waiting_writers += 1;
         loop {
             let mut state = self.state.exclusive_access();
             if !state.writer && state.readers == 0 {
                 state.waiting_writers -= 1;
                 state.writer = true;
+                fs_trace::lock("acquire", id, true, state.readers, state.writer, None);
                 break;
             }
             state.wait_write.register(0);
+            fs_trace::lock("block", id, true, state.readers, state.writer, None);
             drop(state);
             block_current_and_run_next();
         }

@@ -36,9 +36,7 @@ mod console;
 pub mod config;
 mod fs;
 mod disk;
-#[cfg(io_order_test)]
-#[path = "../../UTtests/io_order_hooks.rs"]
-mod io_order_hooks;
+mod eval;
 pub mod lang_items;
 mod loader;
 pub mod logging;
@@ -109,9 +107,12 @@ pub fn rust_main() -> ! {
     kernel_log_info();
     mm::init();
     mm::remap_test();
+    eval::init_counters();
+    eval::sched_stat::init_window();
     task::add_initproc();
     println!("after initproc!");
     trap::init();
+    eval::io_driver::register();
     fs::durable::mount_at_boot();
     disk::enable_interrupts();
     trap::enable_timer_interrupt();

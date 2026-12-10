@@ -31,6 +31,11 @@ pub(crate) struct ProcessInner {
     pub(crate) wait_threads: WaitQueue,
     pub(crate) exiting: Option<i32>,
     pub(crate) exit_code: Option<i32>,
+    pub(crate) last_feed_pid: Option<usize>,
+    pub(crate) allocation_fault: Option<(usize, usize)>,
+    pub(crate) allocation_fault_hit: bool,
+    stage3_test_image: bool,
+    io_test_image: bool,
     heap_bottom: usize,
     program_brk: usize,
 }
@@ -59,6 +64,11 @@ impl ProcessControlBlock {
                     wait_threads: WaitQueue::new(),
                     exiting: None,
                     exit_code: None,
+                    last_feed_pid: None,
+                    allocation_fault: None,
+                    allocation_fault_hit: false,
+                    stage3_test_image: false,
+                    io_test_image: false,
                     heap_bottom,
                     program_brk,
                 })
@@ -85,7 +95,12 @@ impl ProcessControlBlock {
         );
         let thread = TaskControlBlock::new(&process, 0, TRAP_CONTEXT_BASE, ppn);
         thread.init_user(entry, sp, 0);
-        process.inner_exclusive_access().threads.insert(0, thread);
+        {
+            let mut inner = process.inner_exclusive_access();
+            inner.stage3_test_image = crate::eval::is_test_image(elf);
+            inner.io_test_image = crate::eval::io_driver::is_test_image(elf);
+            inner.threads.insert(0, thread);
+        }
         process
     }
 
@@ -145,6 +160,10 @@ impl ProcessControlBlock {
             .unwrap()
             .ppn();
         inner.memory_set = space;
+        inner.stage3_test_image = crate::eval::is_test_image(elf);
+        inner.io_test_image = crate::eval::io_driver::is_test_image(elf);
+        inner.allocation_fault = None;
+        inner.allocation_fault_hit = false;
         inner.heap_bottom = sp;
         inner.program_brk = sp;
         let main = Arc::clone(&inner.threads[&0]);
@@ -223,6 +242,14 @@ impl ProcessControlBlock {
 }
 
 impl ProcessInner {
+    pub(crate) fn stage3_test_image(&self) -> bool {
+        self.stage3_test_image
+    }
+
+    pub(crate) fn io_test_image(&self) -> bool {
+        self.io_test_image
+    }
+
     pub(crate) fn reclaim_thread_pages(&mut self, tid: usize) {
         let (stack, _, trap) = thread_addresses(tid);
         self.memory_set

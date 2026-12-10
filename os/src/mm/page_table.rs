@@ -157,7 +157,13 @@ impl PageTable {
     pub(super) fn replace_leaf(&mut self, vpn: VirtPageNum, ppn: PhysPageNum, flags: PTEFlags) {
         let entry = self.find_pte(vpn).unwrap();
         assert!(entry.is_valid());
+        let split_cow = entry.flags().contains(PTEFlags::COW)
+            && flags.contains(PTEFlags::W)
+            && entry.ppn() != ppn;
         *entry = PageTableEntry::new(ppn, flags | PTEFlags::V);
+        if split_cow {
+            crate::eval::mark_kwrite_cow();
+        }
     }
     /// remove the map between virtual page number and physical page number
     #[allow(unused)]
