@@ -164,4 +164,3 @@ class Evidence:
         parsed = parse_output(metrics)
         parsed.raw = proc.stdout
         return parsed, "" if not proc.returncode and passed else "host_test_failed"
-
