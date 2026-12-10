@@ -160,6 +160,8 @@ pub extern "C" fn trap_from_kernel() {
             return;
         }
         Trap::Interrupt(Interrupt::SupervisorTimer) => {
+            // Advance the MLFQ boost epoch before waking tasks from an idle hart.
+            crate::task::boost_ready_tasks(crate::timer::get_time_us());
             timer_observation();
             return;
         }

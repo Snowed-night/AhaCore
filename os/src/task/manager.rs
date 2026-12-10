@@ -82,7 +82,7 @@ pub(crate) fn bench_fetch(n: usize, iters: usize) -> (u64, u64) {
     (eval::read_instret().saturating_sub(instret), eval::read_cycle().saturating_sub(cycles))
 }
 
-pub(super) fn boost_ready_tasks(now: usize) -> bool {
+pub(crate) fn boost_ready_tasks(now: usize) -> bool {
     TASK_MANAGER.exclusive_access().mlfq.boost(now)
 }
 
