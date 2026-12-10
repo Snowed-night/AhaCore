@@ -1105,7 +1105,7 @@ pub mod lab4 {
         })?;
         let result = result
             .and(close_fd(file))
-            .and_then(|_| verify_file(BLOB, BLOB_LEN, |offset| seeded_data(seed, 1, offset)));
+            .and_then(|_| verify_blob(seed));
         window.emit(
             case,
             "write",
@@ -1116,10 +1116,12 @@ pub mod lab4 {
         result
     }
 
+    pub fn verify_blob(seed: u32) -> Outcome {
+        verify_file(BLOB, BLOB_LEN, |offset| seeded_data(seed, 1, offset))
+    }
+
     pub fn blob_restart(case: &str, seed: u32) -> Outcome {
-        restart(case, BLOB_LEN, || {
-            verify_file(BLOB, BLOB_LEN, |offset| seeded_data(seed, 1, offset))
-        })
+        restart(case, BLOB_LEN, || verify_blob(seed))
     }
 
     static READY: AtomicUsize = AtomicUsize::new(0);
@@ -1205,11 +1207,7 @@ pub mod lab4 {
     }
 
     fn blob_worker(file: usize) -> ! {
-        run_worker(|| {
-            let seed = SEED.load(SeqCst);
-            overwrite(file, BLOB_LEN, seed, 1, false)?;
-            verify_file(BLOB, BLOB_LEN, |offset| seeded_data(seed, 1, offset))
-        })
+        run_worker(|| overwrite(file, BLOB_LEN, SEED.load(SeqCst), 1, false))
     }
 
     fn aux_worker(file: usize) -> ! {
@@ -1415,6 +1413,9 @@ pub mod lab4 {
         for file in [first, second, file] {
             result = result.and(close_fd(file));
         }
+        // Both cold reads and the overwrite have completed. Validate the full
+        // blob outside the measured work and its device trace.
+        result = result.and_then(|_| verify_blob(sector as u32));
         if compute && status.progress == 0 {
             result = result.and(Err("compute_no_progress"));
         }

@@ -80,7 +80,8 @@ fn interleaved(seed: u32) -> Outcome {
         .ok_or("interleaved_data")
         .and(close_fd(blob))
         .and(close_fd(aux))
-        .and(close_fd(hot));
+        .and(close_fd(hot))
+        .and_then(|_| verify_blob(seed));
     window.emit(
         "io_stage1.i1c",
         "write",
