@@ -9,10 +9,66 @@ use crate::{
 use alloc::sync::Arc;
 use easy_fs::{DurableFs, IoError, ReadAhead};
 use lazy_static::lazy_static;
-#[cfg(io_order_test)]
-use crate::io_order_hooks::transaction_yield;
-#[cfg(not(io_order_test))]
-use crate::task::suspend_current_and_run_next as transaction_yield;
+use crate::eval::{fs_disk, io_driver};
+use core::sync::atomic::{AtomicU32, Ordering};
+use easy_fs::{Block, BlockIo};
+use virtio_drivers::RequestKind;
+
+struct ObservedDisk {
+    disk: Arc<crate::disk::Disk>,
+    journal_start: AtomicU32,
+}
+
+impl ObservedDisk {
+    fn region(&self, sector: u32) -> fs_disk::Region {
+        fs_disk::region(Some(self.journal_start.load(Ordering::Relaxed)).filter(|n| *n != 0), sector)
+    }
+}
+
+impl BlockIo for ObservedDisk {
+    fn read_block(&self, sector: u32, data: &mut Block) -> Result<(), IoError> {
+        io_driver::begin(RequestKind::Read, sector, 1, false);
+        let result = self.disk.read_block(sector, data);
+        if sector == 0 && result.is_ok() {
+            if let Some(start) = fs_disk::journal_start(data) {
+                self.journal_start.store(start, Ordering::Relaxed);
+            }
+        }
+        fs_disk::record_read(sector, self.region(sector), result.is_ok());
+        io_driver::end(false, result.is_ok());
+        result
+    }
+
+    fn write_block(&self, sector: u32, data: &Block) -> Result<(), IoError> {
+        io_driver::begin(RequestKind::Write, sector, 1, false);
+        let result = self.disk.write_block(sector, data);
+        fs_disk::record_write(sector, data, self.region(sector), result.is_ok());
+        io_driver::end(false, result.is_ok());
+        result
+    }
+
+    fn write_blocks(&self, blocks: &[(u32, Block)]) -> Result<(), IoError> {
+        let first = blocks.first().map_or(0, |(sector, _)| *sector);
+        io_driver::begin(RequestKind::Write, first, blocks.len(), true);
+        let result = self.disk.write_blocks(blocks);
+        if result.is_ok() {
+            for (sector, block) in blocks {
+                fs_disk::record_write(*sector, block, self.region(*sector), true);
+            }
+        }
+        fs_disk::record_batch(blocks.len(), if result.is_ok() { blocks.len() } else { 0 }, result.is_ok());
+        io_driver::end(true, result.is_ok());
+        result
+    }
+
+    fn flush(&self) -> Result<(), IoError> {
+        io_driver::begin(RequestKind::Flush, 0, 1, false);
+        let result = self.disk.flush();
+        fs_disk::record_flush(result.is_ok());
+        io_driver::end(false, result.is_ok());
+        result
+    }
+}
 
 const READ_WRITE: usize = 2;
 const WRITE_ONLY: usize = 1;
@@ -21,7 +77,7 @@ const CREATE: usize = 1 << 9;
 lazy_static! {
     static ref FILESYSTEM: Option<SleepRwLock<DurableFs>> = {
         let mounted = device().ok_or(IoError::Unsupported)
-            .and_then(|disk| DurableFs::mount_with_yield(disk, transaction_yield));
+            .and_then(|disk| DurableFs::mount_with_yield(Arc::new(ObservedDisk { disk, journal_start: AtomicU32::new(0) }), io_driver::transaction_yield));
         mounted.ok().map(SleepRwLock::new)
     };
 }

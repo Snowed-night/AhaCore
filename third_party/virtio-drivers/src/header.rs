@@ -231,6 +231,10 @@ impl VirtIOHeader {
         self.queue_notify.write(queue);
     }
 
+    pub(crate) fn notification_address(&mut self) -> usize {
+        core::ptr::addr_of_mut!(self.queue_notify) as usize
+    }
+
     /// Acknowledge interrupt and return true if success.
     pub fn ack_interrupt(&mut self) -> bool {
         let interrupt = self.interrupt_status.read();

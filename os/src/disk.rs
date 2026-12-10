@@ -127,7 +127,7 @@ impl Disk {
         read_id: Option<u32>,
     ) -> Result<Block, IoError> {
         let mut driver = self.driver.exclusive_access();
-        let completion = if let Some(existing) = read_id.and_then(|id| driver.reads.get(&id)) {
+        let completion = if let Some(existing) = read_id.filter(|_| option_env!("UTCORE_IO_COALESCE") != Some("0")).and_then(|id| driver.reads.get(&id)) {
             debug!("[virtio] coalesced block={}", read_id.unwrap());
             Arc::clone(existing)
         } else {
@@ -174,15 +174,7 @@ impl Disk {
             state.waiter.register(0);
             drop(state);
             block_current_and_run_next();
-            #[cfg(io_order_test)]
-            if read_id.is_some() {
-                let state = completion.exclusive_access();
-                let old_data = state.remaining == 0 && state.error.is_none() && state.data == [17; 512];
-                drop(state);
-                if old_data {
-                    crate::io_order_hooks::old_read_completed();
-                }
-            }
+
         }
     }
 

@@ -4,6 +4,11 @@ use std::fs::{read_dir, File};
 use std::io::{Result, Write};
 
 fn main() {
+    println!("cargo:rerun-if-env-changed=UTCORE_IO_MODE");
+    println!("cargo:rustc-check-cfg=cfg(lab4_advanced_mode)");
+    if matches!(std::env::var("UTCORE_IO_MODE").as_deref(), Ok("B" | "C")) {
+        println!("cargo:rustc-cfg=lab4_advanced_mode");
+    }
     println!("cargo:rerun-if-changed=../user/src/");
     println!("cargo:rerun-if-changed={}", TARGET_PATH);
     insert_app_data().unwrap();

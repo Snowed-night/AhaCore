@@ -16,7 +16,7 @@ mod input;
 mod net;
 mod queue;
 
-pub use self::blk::{BlkResp, BlockRequest, RespStatus, VirtIOBlk};
+pub use self::blk::{set_block_observer, BlkResp, BlockEvent, BlockRequest, RequestKind, RespStatus, VirtIOBlk};
 pub use self::console::VirtIOConsole;
 pub use self::gpu::VirtIOGpu;
 pub use self::hal::{Hal, PhysAddr, VirtAddr};

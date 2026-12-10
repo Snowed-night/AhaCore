@@ -76,8 +76,8 @@ pub fn trap_handler() -> ! {
             cx.x[10] = result as usize;
         }
         Trap::Exception(Exception::StorePageFault) => {
-            let repaired = crate::task::current_process()
-                .inner_exclusive_access().memory_set.resolve_cow_fault(stval);
+            let repaired = crate::eval::observe_cow_fault(|| crate::task::current_process()
+                .inner_exclusive_access().memory_set.resolve_cow_fault(stval));
             if !repaired {
                 exit_current_and_run_next(-2);
             }
@@ -102,12 +102,11 @@ pub fn trap_handler() -> ! {
             exit_current_and_run_next(-3);
         }
         Trap::Interrupt(Interrupt::SupervisorTimer) => {
-            set_next_trigger();
-            crate::timer::wake_expired();
+            timer_observation();
             // 定期检查当前任务的配额和调度优先级。
             reschedule_current(RescheduleReason::Timer);
         }
-        Trap::Interrupt(Interrupt::SupervisorExternal) => crate::disk::service_interrupt(),
+        Trap::Interrupt(Interrupt::SupervisorExternal) => service_block_irq(),
         _ => {
             panic!(
                 "Unsupported trap {:?}, stval = {:#x}!",
@@ -157,12 +156,11 @@ pub fn trap_return() -> ! {
 pub extern "C" fn trap_from_kernel() {
     match scause::read().cause() {
         Trap::Interrupt(Interrupt::SupervisorExternal) => {
-            crate::disk::service_interrupt();
+            service_block_irq();
             return;
         }
         Trap::Interrupt(Interrupt::SupervisorTimer) => {
-            set_next_trigger();
-            crate::timer::wake_expired();
+            timer_observation();
             return;
         }
         _ => {}
@@ -170,6 +168,22 @@ pub extern "C" fn trap_from_kernel() {
     use riscv::register::sepc;
     trace!("stval = {:#x}, sepc = {:#x}", stval::read(), sepc::read());
     panic!("a trap {:?} from kernel!", scause::read().cause());
+}
+
+/// Account for the PLIC handler in both traps and the idle scheduler.
+pub(crate) fn service_block_irq() {
+    let start = crate::eval::read_time();
+    crate::disk::service_interrupt();
+    crate::eval::io_driver::irq(crate::eval::read_time().saturating_sub(start));
+}
+
+fn timer_observation() {
+    let start = crate::eval::read_time();
+    set_next_trigger();
+    crate::timer::wake_expired();
+    crate::eval::poll_due(crate::timer::get_time_us());
+    crate::eval::io_driver::scheduler_poll();
+    crate::eval::sched_stat::on_timer_irq(crate::eval::read_time().saturating_sub(start));
 }
 
 pub use context::TrapContext;
