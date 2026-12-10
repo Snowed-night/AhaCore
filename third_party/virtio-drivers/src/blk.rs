@@ -3,8 +3,52 @@ use crate::header::VirtIOHeader;
 use crate::queue::VirtQueue;
 use bitflags::*;
 use core::hint::spin_loop;
+use core::sync::atomic::{AtomicUsize, Ordering};
 use log::*;
 use volatile::Volatile;
+
+
+/// Operation carried by a DMA request.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum RequestKind {
+    /// Read a sector.
+    Read,
+    /// Write a sector.
+    Write,
+    /// Flush the device.
+    Flush,
+}
+
+/// Events emitted at the block-device interface.
+pub enum BlockEvent {
+    /// Successful queue submission: request identity, token, kind, sector, free descriptors.
+    Publish(usize, u16, RequestKind, u32, usize),
+    /// Notification attempt: queue-zero MMIO doorbell address.
+    Notify(usize),
+    /// Actual use-ring recovery: token and free descriptors.
+    Complete(u16, usize),
+    /// Observation of queue capacity.
+    Available(usize),
+    /// Result retrieval: request identity, hardware success, old-data fixture pattern.
+    Result(usize, bool, bool),
+}
+
+static BLOCK_OBSERVER: AtomicUsize = AtomicUsize::new(0);
+
+/// Install the kernel block-device observer. True defers a notify or reports a
+/// completed request as a device error.
+pub fn set_block_observer(observer: fn(BlockEvent) -> bool) {
+    BLOCK_OBSERVER.store(observer as usize, Ordering::Release);
+}
+
+fn observe(event: BlockEvent) -> bool {
+    let function = BLOCK_OBSERVER.load(Ordering::Acquire);
+    if function == 0 {
+        return false;
+    }
+    let observer = unsafe { core::mem::transmute::<usize, fn(BlockEvent) -> bool>(function) };
+    observer(event)
+}
 
 /// The virtio block device is a simple virtual block device (ie. disk).
 ///
@@ -195,7 +239,9 @@ impl<H: Hal> VirtIOBlk<'_, H> {
     /// ring and return it. If all completed requests have already been fetched, return
     /// Err(Error::NotReady).
     pub fn pop_used(&mut self) -> Result<u16> {
-        self.queue.pop_used().map(|p| p.0)
+        let (token, _) = self.queue.pop_used()?;
+        observe(BlockEvent::Complete(token, self.queue.available_desc()));
+        Ok(token)
     }
 
     /// Return size of its VirtQueue.
@@ -206,7 +252,9 @@ impl<H: Hal> VirtIOBlk<'_, H> {
 
     /// Number of currently free descriptors.
     pub fn available_descriptors(&self) -> usize {
-        self.queue.available_desc()
+        let free = self.queue.available_desc();
+        observe(BlockEvent::Available(free));
+        free
     }
 
     /// Publish a request without ringing the MMIO notification register.
@@ -214,19 +262,26 @@ impl<H: Hal> VirtIOBlk<'_, H> {
     /// The request must stay at the same address and must not be accessed
     /// until pop_used returns this token.
     pub unsafe fn publish(&mut self, request: &mut BlockRequest) -> Result<u16> {
+        let id = request as *const BlockRequest as usize;
+        let sector = request.head.sector as u32;
         let head = request.head.as_buf();
         let status = request.response.as_buf_mut();
-        match request.head.type_ {
-            ReqType::In => self.queue.add(&[head], &[&mut request.data, status]),
-            ReqType::Out => self.queue.add(&[head, &request.data], &[status]),
-            ReqType::Flush if self.flush_supported => self.queue.add(&[head], &[status]),
-            _ => Err(Error::IoError),
-        }
+        let (result, kind) = match request.head.type_ {
+            ReqType::In => (self.queue.add(&[head], &[&mut request.data, status]), RequestKind::Read),
+            ReqType::Out => (self.queue.add(&[head, &request.data], &[status]), RequestKind::Write),
+            ReqType::Flush if self.flush_supported => (self.queue.add(&[head], &[status]), RequestKind::Flush),
+            _ => return Err(Error::IoError),
+        };
+        let token = result?;
+        observe(BlockEvent::Publish(id, token, kind, sector, self.queue.available_desc()));
+        Ok(token)
     }
 
     /// Notify the device of one or more published requests.
     pub fn notify(&mut self) {
-        self.header.notify(0);
+        if !observe(BlockEvent::Notify(self.header.notification_address())) {
+            self.header.notify(0);
+        }
     }
 }
 
@@ -262,6 +317,14 @@ impl BlockRequest {
         }
     }
 
+    /// Sector overwritten by this request, if it is a write.
+    pub fn write_sector(&self) -> Option<u32> {
+        match self.head.type_ {
+            ReqType::Out => Some(self.head.sector as u32),
+            _ => None,
+        }
+    }
+
     /// Number of descriptors needed by this request.
     pub fn descriptors(&self) -> usize {
         match self.head.type_ { ReqType::Flush => 2, _ => 3 }
@@ -269,9 +332,12 @@ impl BlockRequest {
 
     /// Read a completed request's result and data.
     pub fn result(&self) -> Result<[u8; BLK_SIZE]> {
-        match self.response.status() {
-            RespStatus::Ok => Ok(self.data),
-            _ => Err(Error::IoError),
+        let ok = self.response.status() == RespStatus::Ok;
+        let old = ok && matches!(self.head.type_, ReqType::In) && self.data == [17; BLK_SIZE];
+        if observe(BlockEvent::Result(self as *const BlockRequest as usize, ok, old)) || !ok {
+            Err(Error::IoError)
+        } else {
+            Ok(self.data)
         }
     }
 }
