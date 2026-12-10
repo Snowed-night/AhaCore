@@ -67,4 +67,3 @@ def mlfq_reason(parsed):
             return "unexpected_boost_on_wake"
     return ""
 
-

@@ -4,6 +4,9 @@
 #[macro_use]
 extern crate user_lib;
 
+#[path = "../eval_abi.rs"]
+mod eval_abi;
+
 use user_lib::{
     close, exit, open, read, semaphore_create, semaphore_down, semaphore_up, thread_create,
     waittid, write, OpenFlags,
@@ -64,6 +67,7 @@ fn main() -> i32 {
 
     // 信号量依次表示写入已准备、旧读已完成、新读已完成。
     for id in 0..3 { assert_eq!(semaphore_create(0), id); }
+    assert_eq!(eval_abi::ecall3(411, 6, 8, 23), 0);
     let w = thread_create(writer as usize, 0);
     assert_eq!(w, 1);
     assert_eq!(semaphore_down(0), 0);
@@ -75,10 +79,14 @@ fn main() -> i32 {
     read_stream();
     let observed = read_hot();
     semaphore_up(2);
+    assert!(eval_abi::ecall3(411, 6, 9, 0) >= 0);
     let earlier = waittid(r as usize) as u8;
     assert!(earlier == OLD || earlier == NEW);
     println!("FS_READ_AFTER_WRITE observed={} expected={}", observed, NEW);
-    assert_eq!(observed, NEW);
+    if observed != NEW {
+        println!("[FAIL] IO_STAGE2.I2C reason=stale_after_write observed={} expected={}", observed, NEW);
+        return 1;
+    }
     println!("FS_READ_AFTER_WRITE PASS");
     0
 }
