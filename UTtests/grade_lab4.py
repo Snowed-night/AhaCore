@@ -1,4 +1,4 @@
-"""Score the 19 Lab 4 functional and performance items."""
+"""Score the 17 Lab 4 functional and performance items."""
 import argparse
 import hashlib
 import json

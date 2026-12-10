@@ -3,12 +3,12 @@ import argparse
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from fs_lab4 import Evidence, fixture
+from fs_lab4 import Evidence, Image, fixture
+from lab4_samples import sample_a, sample_b
 from qemu import build_kernel
 
 
@@ -18,29 +18,39 @@ def legacy():
         ctx = Evidence(root / "logs")
         counts = {}
         for mode in ("A", "B", "C"):
-            build_kernel(chapter=8, extra_env={"LOG": "DEBUG", "UTCORE_IO_MODE": mode, "UTCORE_IO_TEST": ""})
+            build_kernel(chapter=8, extra_env={"LOG": "", "UTCORE_IO_MODE": mode, "UTCORE_IO_TEST": ""})
             disk = fixture(ctx.fixture_path, "empty", root / f"legacy-{mode}.img")
-            parsed, reason = ctx.guest(f"mode-{mode}", "ch5b_fs_write", disk, marker="FS_WRITE PASS")
-            groups = [int(match) for match in re.findall(r"notify requests=(\d+)", parsed.raw)]
-            if reason or not groups or max(groups) != (5 if mode == "C" else 1):
+            _, reason = ctx.guest(f"mode-{mode}", "ch5b_fs_write", disk, marker="FS_WRITE PASS")
+            if reason:
+                raise RuntimeError(f"legacy write mode {mode}: {reason}")
+            bulk = fixture(ctx.fixture_path, "bulk", root / f"mode-{mode}.img")
+            row, reason = sample_a(ctx, bulk, 37)
+            if reason or row["virtio_max_batch_per_notify"] != (5 if mode == "C" else 1):
                 raise RuntimeError(f"legacy mode {mode}: {reason or 'notify groups'}")
-            if mode == "C" and "descriptor wait free=1 pending=" not in parsed.raw:
+            if mode == "C" and not row["virtio_desc_backpressure_cnt"]:
                 raise RuntimeError("legacy C descriptor pressure")
-            counts[mode] = (len(groups), sum(groups))
+            counts[mode] = (row["virtio_notify_cnt"], sum(
+                row[f"virtio_{kind}_publishes"] for kind in ("read", "write", "flush")
+            ))
         if len({counts[mode][1] for mode in counts}) != 1 or not counts["C"][0] < counts["A"][0] == counts["B"][0]:
             raise RuntimeError(f"legacy mode comparison: {counts}")
+
+        _, reason = ctx.guest("parallel", "ch5b_fs_parallel", disk, marker="FS_PARALLEL PASS")
+        if reason:
+            raise RuntimeError(f"legacy parallel: {reason}")
+        hot = fixture(ctx.fixture_path, "hot", root / "legacy-hot.img")
+        row, reason = sample_b(ctx, hot, Image(hot).file("hot")[2][0], 2)
+        if reason or row["target_reads"] != 1:
+            raise RuntimeError(f"legacy read merge: {reason or 'wrong publish count'}")
+
         order = fixture(ctx.fixture_path, "empty", root / "legacy-order.img")
         _, reason = ctx.guest("order", "ch5b_fs_read_after_write", order, marker="FS_READ_AFTER_WRITE PASS")
         if reason:
             raise RuntimeError(f"legacy order: {reason}")
-        for mode, app, marker in (("1", "parallel", "FS_PARALLEL PASS"), ("fail", "fault", "FS_FAULT PASS")):
-            build_kernel(chapter=8, extra_env={"LOG": "DEBUG", "UTCORE_IO_MODE": "C", "UTCORE_IO_TEST": mode})
-            parsed, reason = ctx.guest(app, f"ch5b_fs_{app}", disk, marker=marker)
-            shared = re.findall(r"coalesced block=(\d+)", parsed.raw)
-            if reason or not shared or (mode == "1" and not any(
-                len(re.findall(rf"read submit block={sector}\b", parsed.raw)) == 1 for sector in shared
-            )):
-                raise RuntimeError(f"legacy {app}: {reason or 'missing merged read'}")
+        build_kernel(chapter=8, extra_env={"LOG": "", "UTCORE_IO_MODE": "C", "UTCORE_IO_TEST": "fail"})
+        _, reason = ctx.guest("fault", "ch5b_fs_fault", disk, marker="FS_FAULT PASS")
+        if reason:
+            raise RuntimeError(f"legacy fault: {reason}")
         print("I/O mode: (notifications, requests)", counts)
 
 
