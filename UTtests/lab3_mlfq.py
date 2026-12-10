@@ -66,4 +66,3 @@ def mlfq_reason(parsed):
         elif crossed or w["level_after"] != 2 or w["remaining_us_after"] != w["remaining_us_before"]:
             return "unexpected_boost_on_wake"
     return ""
-
