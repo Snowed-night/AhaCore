@@ -34,7 +34,7 @@ use alloc::sync::Arc;
 use lazy_static::*;
 use manager::fetch_task;
 pub use manager::TaskManager;
-pub(crate) use manager::{bench_fetch, last_boost_us};
+pub(crate) use manager::{bench_fetch, boost_ready_tasks, last_boost_us};
 pub(crate) use mlfq::BOOST_INTERVAL_US;
 use mlfq::{QueuePosition, TIME_SLICE_US};
 use processor::{charge_current, restart_accounting};
