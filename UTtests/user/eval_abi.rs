@@ -850,3 +850,584 @@ pub fn ecall5(id: usize, args: [usize; 5]) -> isize {
     }
     ret
 }
+
+pub const SYSCALL_IO_METRICS: usize = 415;
+pub const IO_HOLD_READ: usize = 1;
+pub const IO_FAIL_READ: usize = 2;
+pub const IO_FAIL_BATCH_WRITE: usize = 3;
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct IoDriverMetrics {
+    pub logical_read_blocks: u64,
+    pub logical_write_blocks: u64,
+    pub logical_write_batches: u64,
+    pub logical_flushes: u64,
+    pub virtio_read_publishes: u64,
+    pub virtio_write_publishes: u64,
+    pub virtio_flush_publishes: u64,
+    pub virtio_notify_cnt: u64,
+    pub virtio_completed_cnt: u64,
+    pub virtio_error_cnt: u64,
+    pub virtio_max_in_flight: u64,
+    pub virtio_max_batch_per_notify: u64,
+    pub virtio_desc_backpressure_cnt: u64,
+    pub virtio_free_desc_now: u64,
+    pub ext_irq_cnt: u64,
+    pub ext_irq_ticks: u64,
+    pub io_block_cnt: u64,
+    pub io_wakeup_cnt: u64,
+    pub io_mode: u64,
+}
+
+const _: () = assert!(core::mem::size_of::<IoDriverMetrics>() == 152);
+
+pub mod lab4 {
+    use super::{
+        ecall3, ecall5, rd_time, IoDriverMetrics, IO_FAIL_READ, IO_HOLD_READ, SYSCALL_IO_METRICS,
+        SYSCALL_SCHED_METRICS,
+    };
+    use core::convert::TryFrom;
+    use core::fmt;
+    use core::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering::SeqCst};
+    use user_lib::{
+        close, exit, open, read, semaphore_create, semaphore_down, sys_semaphore_up, thread_create,
+        waittid, write, OpenFlags,
+    };
+
+    pub const HOT: &str = "/hot\0";
+    pub const BLOB: &str = "/blob\0";
+    pub const AUX: &str = "/aux\0";
+    pub const BLOCK: usize = 512;
+    pub const CHUNK: usize = 4096;
+    pub const BLOB_LEN: usize = 32768;
+
+    pub type Outcome<T = ()> = Result<T, &'static str>;
+
+    pub struct Window {
+        pub metrics: IoDriverMetrics,
+        ticks: u64,
+    }
+
+    pub fn capture<T>(
+        case: usize,
+        hooks: &[(usize, usize)],
+        work: impl FnOnce() -> T,
+    ) -> Outcome<(T, Window)> {
+        let mut metrics = IoDriverMetrics::default();
+        if ecall5(SYSCALL_IO_METRICS, [1, 0, 0, 0, 0]) != 0
+            || ecall3(SYSCALL_SCHED_METRICS, 6, 8, case) != 0
+        {
+            return Err("io_window_start");
+        }
+        for &(kind, arg) in hooks {
+            if ecall5(SYSCALL_IO_METRICS, [2, kind, arg, 0, 0]) != 0 {
+                let _ = ecall3(SYSCALL_SCHED_METRICS, 6, 9, 0);
+                return Err("io_hook_setup");
+            }
+        }
+        let start = rd_time();
+        let result = work();
+        let ticks = rd_time().saturating_sub(start);
+        let read = ecall5(
+            SYSCALL_IO_METRICS,
+            [0, &mut metrics as *mut _ as usize, 0, 0, 0],
+        );
+        let stop = ecall3(SYSCALL_SCHED_METRICS, 6, 9, 0);
+        if read != 0 || stop != 0 {
+            return Err("io_window_end");
+        }
+        Ok((result, Window { metrics, ticks }))
+    }
+
+    impl Window {
+        pub fn emit(
+            &self,
+            case: &str,
+            phase: &str,
+            bytes: usize,
+            data_ok: bool,
+            details: fmt::Arguments<'_>,
+        ) {
+            let m = self.metrics;
+            let mode = match m.io_mode {
+                0 => "A",
+                1 => "B",
+                2 => "C",
+                _ => "unknown",
+            };
+            let published =
+                m.virtio_read_publishes + m.virtio_write_publishes + m.virtio_flush_publishes;
+            let avg_batch = (100 * published).checked_div(m.virtio_notify_cnt);
+            let irq_pct = (10_000 * m.ext_irq_ticks).checked_div(self.ticks);
+            let mib_per_sec = (1_000_000_000 * bytes as u64)
+                .checked_div(self.ticks)
+                .map(|x| x / (1 << 20));
+            user_lib::console::print(format_args!(
+                concat!(
+                    "[METRIC] case={} phase={} mode={} bytes={} data_ok={}",
+                    " window_ticks={} elapsed_us={} avg_batch_x100={} irq_pct_x100={} mib_per_sec_x100={}",
+                    " logical_read_blocks={} logical_write_blocks={} logical_write_batches={} logical_flushes={}",
+                    " virtio_read_publishes={} virtio_write_publishes={} virtio_flush_publishes={}",
+                    " virtio_notify_cnt={} virtio_completed_cnt={} virtio_error_cnt={}",
+                    " virtio_max_in_flight={} virtio_max_batch_per_notify={} virtio_desc_backpressure_cnt={}",
+                    " virtio_free_desc_now={} ext_irq_cnt={} ext_irq_ticks={} io_block_cnt={} io_wakeup_cnt={} io_mode={} {}\n"
+                ),
+                case, phase, mode, bytes, u8::from(data_ok),
+                self.ticks, self.ticks / 10, Value(avg_batch), Value(irq_pct), Value(mib_per_sec),
+                m.logical_read_blocks, m.logical_write_blocks, m.logical_write_batches, m.logical_flushes,
+                m.virtio_read_publishes, m.virtio_write_publishes, m.virtio_flush_publishes,
+                m.virtio_notify_cnt, m.virtio_completed_cnt, m.virtio_error_cnt,
+                m.virtio_max_in_flight, m.virtio_max_batch_per_notify, m.virtio_desc_backpressure_cnt,
+                m.virtio_free_desc_now, m.ext_irq_cnt, m.ext_irq_ticks, m.io_block_cnt, m.io_wakeup_cnt, m.io_mode,
+                details,
+            ));
+        }
+    }
+
+    struct Value(Option<u64>);
+
+    impl fmt::Display for Value {
+        fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+            match self.0 {
+                Some(value) => write!(formatter, "{}", value),
+                None => formatter.write_str("na"),
+            }
+        }
+    }
+
+    pub fn report(case: &str, result: Outcome) -> i32 {
+        match result {
+            Ok(()) => {
+                user_lib::println!("[PASS] {}", case);
+                0
+            }
+            Err(reason) => {
+                user_lib::println!("[FAIL] {} reason={}", case, reason);
+                1
+            }
+        }
+    }
+
+    pub fn fd(path: &str, flags: OpenFlags) -> Outcome<usize> {
+        usize::try_from(open(path, flags)).map_err(|_| "file_open")
+    }
+
+    pub fn close_fd(fd: usize) -> Outcome {
+        (close(fd) == 0).then_some(()).ok_or("file_close")
+    }
+
+    pub fn hot_data(offset: usize) -> u8 {
+        (0x31 + 17 * offset) as u8
+    }
+
+    pub fn seeded_data(seed: u32, file: u32, offset: usize) -> u8 {
+        let mut value = seed ^ file.wrapping_mul(0x9e37_79b9) ^ offset as u32;
+        value = (value ^ (value >> 16)).wrapping_mul(0x7feb_352d);
+        value = (value ^ (value >> 15)).wrapping_mul(0x846c_a68b);
+        (value ^ (value >> 16)) as u8
+    }
+
+    pub fn check_hot(fd: usize) -> Outcome {
+        check_data(fd, BLOCK, hot_data)
+    }
+
+    pub fn check_data(fd: usize, bytes: usize, data: impl Fn(usize) -> u8) -> Outcome {
+        let mut buffer = [0; BLOCK];
+        for offset in (0..bytes).step_by(BLOCK) {
+            let len = (bytes - offset).min(BLOCK);
+            if active(|| read(fd, &mut buffer[..len])) != len as isize {
+                return Err("read_length");
+            }
+            if buffer[..len]
+                .iter()
+                .enumerate()
+                .any(|(i, &byte)| byte != data(offset + i))
+            {
+                return Err("read_data");
+            }
+        }
+        if active(|| read(fd, &mut buffer[..1])) != 0 {
+            return Err("expected_eof");
+        }
+        Ok(())
+    }
+
+    pub fn verify_file(path: &str, bytes: usize, data: impl Fn(usize) -> u8) -> Outcome {
+        let file = fd(path, OpenFlags::RDONLY)?;
+        let result = check_data(file, bytes, data);
+        result.and(close_fd(file))
+    }
+
+    #[inline(never)]
+    pub fn overwrite(file: usize, size: usize, seed: u32, id: u32, expect_error: bool) -> Outcome {
+        let mut buffer = [0; CHUNK];
+        for offset in (0..size).step_by(CHUNK) {
+            let len = (size - offset).min(CHUNK);
+            for (i, byte) in buffer[..len].iter_mut().enumerate() {
+                *byte = seeded_data(seed, id, offset + i);
+            }
+            let expected = if expect_error { -1 } else { len as isize };
+            if active(|| write(file, &buffer[..len])) != expected {
+                return Err(if expect_error {
+                    "batch_cleanup"
+                } else {
+                    "write_length"
+                });
+            }
+        }
+        Ok(())
+    }
+
+    fn active<T>(work: impl FnOnce() -> T) -> T {
+        ACTIVE_IO.fetch_add(1, SeqCst);
+        let result = work();
+        ACTIVE_IO.fetch_sub(1, SeqCst);
+        result
+    }
+
+    pub fn restart(case: &str, bytes: usize, checks: impl FnOnce() -> Outcome) -> Outcome {
+        let result = checks();
+        user_lib::println!(
+            "[METRIC] case={} phase=restart_read bytes={} data_ok={} eof_ok={}",
+            case,
+            bytes,
+            u8::from(result.is_ok()),
+            u8::from(result.is_ok()),
+        );
+        result
+    }
+
+    pub fn blob_workload(case: &str, trace_case: usize, seed: u32) -> Outcome {
+        let file = fd(BLOB, OpenFlags::WRONLY)?;
+        let (result, window) = capture(trace_case, &[], || {
+            overwrite(file, BLOB_LEN, seed, 1, false)
+        })?;
+        let result = result
+            .and(close_fd(file))
+            .and_then(|_| verify_file(BLOB, BLOB_LEN, |offset| seeded_data(seed, 1, offset)));
+        window.emit(
+            case,
+            "write",
+            BLOB_LEN,
+            result.is_ok(),
+            format_args!("seed={}", seed),
+        );
+        result
+    }
+
+    pub fn blob_restart(case: &str, seed: u32) -> Outcome {
+        restart(case, BLOB_LEN, || {
+            verify_file(BLOB, BLOB_LEN, |offset| seeded_data(seed, 1, offset))
+        })
+    }
+
+    static READY: AtomicUsize = AtomicUsize::new(0);
+    static START: AtomicUsize = AtomicUsize::new(0);
+    static DONE: AtomicUsize = AtomicUsize::new(0);
+    static SEED: AtomicU32 = AtomicU32::new(0);
+    static ACTIVE_IO: AtomicUsize = AtomicUsize::new(0);
+    static COMPUTE_STOP: AtomicBool = AtomicBool::new(false);
+    static CANCEL: AtomicBool = AtomicBool::new(false);
+    static PROGRESS: AtomicUsize = AtomicUsize::new(0);
+
+    #[derive(Clone, Copy)]
+    pub struct Job {
+        entry: fn(usize) -> !,
+        arg: usize,
+    }
+
+    impl Job {
+        pub fn hot(fd: usize, fault: bool) -> Self {
+            Self {
+                entry: if fault { hot_fault_worker } else { hot_worker },
+                arg: fd,
+            }
+        }
+
+        pub fn blob(fd: usize) -> Self {
+            Self {
+                entry: blob_worker,
+                arg: fd,
+            }
+        }
+
+        pub fn aux(fd: usize) -> Self {
+            Self {
+                entry: aux_worker,
+                arg: fd,
+            }
+        }
+    }
+
+    fn new_semaphore() -> Outcome<usize> {
+        usize::try_from(semaphore_create(0)).map_err(|_| "semaphore_create")
+    }
+
+    fn up(semaphore: &AtomicUsize) -> Outcome {
+        (sys_semaphore_up(semaphore.load(SeqCst)) == 0)
+            .then_some(())
+            .ok_or("semaphore_up")
+    }
+
+    fn down(semaphore: &AtomicUsize) -> Outcome {
+        (semaphore_down(semaphore.load(SeqCst)) == 0)
+            .then_some(())
+            .ok_or("semaphore_down")
+    }
+
+    fn begin_worker() -> Outcome {
+        up(&READY)?;
+        down(&START)?;
+        if CANCEL.load(SeqCst) {
+            return Err("worker_cancelled");
+        }
+        Ok(())
+    }
+
+    fn run_worker(work: impl FnOnce() -> Outcome) -> ! {
+        let result = begin_worker().and_then(|_| work());
+        let notified = up(&DONE);
+        exit(i32::from(result.and(notified).is_err()));
+    }
+
+    fn hot_worker(file: usize) -> ! {
+        run_worker(|| check_hot(file))
+    }
+
+    fn hot_fault_worker(file: usize) -> ! {
+        run_worker(|| {
+            let mut buffer = [0; BLOCK];
+            (active(|| read(file, &mut buffer)) == -1)
+                .then_some(())
+                .ok_or("unexpected_read_result")
+        })
+    }
+
+    fn blob_worker(file: usize) -> ! {
+        run_worker(|| {
+            let seed = SEED.load(SeqCst);
+            overwrite(file, BLOB_LEN, seed, 1, false)?;
+            verify_file(BLOB, BLOB_LEN, |offset| seeded_data(seed, 1, offset))
+        })
+    }
+
+    fn aux_worker(file: usize) -> ! {
+        run_worker(|| {
+            let seed = SEED.load(SeqCst);
+            overwrite(file, CHUNK, seed, 2, false)?;
+            verify_file(AUX, CHUNK, |offset| seeded_data(seed, 2, offset))
+        })
+    }
+
+    fn compute_worker(_: usize) -> ! {
+        if begin_worker().is_err() {
+            exit(1);
+        }
+        let mut state = 1u32;
+        while !COMPUTE_STOP.load(SeqCst) {
+            let overlapped = ACTIVE_IO.load(SeqCst) > 0;
+            for _ in 0..256 {
+                state = core::hint::black_box(
+                    state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223),
+                );
+            }
+            if overlapped && ACTIVE_IO.load(SeqCst) > 0 {
+                PROGRESS.fetch_add(1, SeqCst);
+            }
+        }
+        exit(0);
+    }
+
+    pub struct Workers {
+        tids: [usize; 4],
+        count: usize,
+        compute: Option<usize>,
+    }
+
+    impl Workers {
+        pub fn prepare(jobs: &[Job], seed: u32, compute: bool) -> Outcome<Self> {
+            if jobs.is_empty() || jobs.len() > 4 {
+                return Err("worker_count");
+            }
+            READY.store(new_semaphore()?, SeqCst);
+            START.store(new_semaphore()?, SeqCst);
+            DONE.store(new_semaphore()?, SeqCst);
+            SEED.store(seed, SeqCst);
+            COMPUTE_STOP.store(false, SeqCst);
+            CANCEL.store(false, SeqCst);
+            PROGRESS.store(0, SeqCst);
+            let mut workers = Self {
+                tids: [0; 4],
+                count: 0,
+                compute: None,
+            };
+            for job in jobs {
+                let Ok(tid) = usize::try_from(thread_create(job.entry as usize, job.arg)) else {
+                    workers.cancel();
+                    return Err("thread_create");
+                };
+                workers.tids[workers.count] = tid;
+                workers.count += 1;
+            }
+            if compute {
+                let Ok(tid) = usize::try_from(thread_create(compute_worker as usize, 0)) else {
+                    workers.cancel();
+                    return Err("thread_create");
+                };
+                workers.compute = Some(tid);
+            }
+            for _ in 0..workers.total() {
+                if let Err(reason) = down(&READY) {
+                    workers.cancel();
+                    return Err(reason);
+                }
+            }
+            Ok(workers)
+        }
+
+        fn total(&self) -> usize {
+            self.count + usize::from(self.compute.is_some())
+        }
+
+        fn cancel(&self) {
+            CANCEL.store(true, SeqCst);
+            COMPUTE_STOP.store(true, SeqCst);
+            for _ in 0..self.total() {
+                let _ = up(&START);
+            }
+            let _ = self.join();
+        }
+
+        fn run(&self) -> Outcome {
+            for _ in 0..self.total() {
+                up(&START)?;
+            }
+            for _ in 0..self.count {
+                down(&DONE)?;
+            }
+            COMPUTE_STOP.store(true, SeqCst);
+            Ok(())
+        }
+
+        fn join(&self) -> (usize, bool) {
+            let ok = self.tids[..self.count]
+                .iter()
+                .filter(|&&tid| waittid(tid) == 0)
+                .count();
+            let compute_ok = self.compute.map_or(true, |tid| waittid(tid) == 0);
+            (ok, compute_ok)
+        }
+
+        pub fn measure(
+            self,
+            case: usize,
+            hooks: &[(usize, usize)],
+        ) -> Outcome<(WorkerStatus, Window)> {
+            let window = match capture(case, hooks, || self.run()) {
+                Ok((Ok(()), window)) => window,
+                Ok((Err(error), _)) | Err(error) => {
+                    self.cancel();
+                    return Err(error);
+                }
+            };
+            let (workers_ok, compute_ok) = self.join();
+            Ok((
+                WorkerStatus {
+                    workers_ok,
+                    all_ok: workers_ok == self.count && compute_ok,
+                    progress: PROGRESS.load(SeqCst),
+                },
+                window,
+            ))
+        }
+    }
+
+    pub struct WorkerStatus {
+        pub workers_ok: usize,
+        pub all_ok: bool,
+        pub progress: usize,
+    }
+
+    pub fn cold_readers(
+        case: &str,
+        trace_case: usize,
+        readers: usize,
+        sector: usize,
+        fault: bool,
+    ) -> Outcome {
+        if !(1..=4).contains(&readers) {
+            return Err("worker_count");
+        }
+        let mut files = [0; 4];
+        let mut jobs = [Job::hot(0, false); 4];
+        for (slot, job) in files[..readers].iter_mut().zip(&mut jobs) {
+            *slot = fd(HOT, OpenFlags::RDONLY)?;
+            *job = Job::hot(*slot, fault);
+        }
+        let hooks = [(IO_HOLD_READ, sector), (IO_FAIL_READ, sector)];
+        let hooks = if fault {
+            &hooks[..]
+        } else if readers > 1 {
+            &hooks[..1]
+        } else {
+            &hooks[..0]
+        };
+        let (workers, window) =
+            Workers::prepare(&jobs[..readers], 0, false)?.measure(trace_case, hooks)?;
+        let mut result = workers.all_ok.then_some(()).ok_or(if fault {
+            "read_error_fanout"
+        } else {
+            "read_data"
+        });
+        for &file in &files[..readers] {
+            result = result.and(close_fd(file));
+        }
+        window.emit(
+            case,
+            if fault { "fault" } else { "read" },
+            if fault { 0 } else { readers * BLOCK },
+            result.is_ok(),
+            format_args!(
+                "readers={} workers_ok={} failed_readers={} errors={} sector={}",
+                readers,
+                workers.workers_ok,
+                if fault { workers.workers_ok } else { 0 },
+                window.metrics.virtio_error_cnt,
+                sector,
+            ),
+        );
+        result
+    }
+
+    pub fn mixed(case: &str, trace_case: usize, sector: usize, compute: bool) -> Outcome {
+        let first = fd(HOT, OpenFlags::RDONLY)?;
+        let second = fd(HOT, OpenFlags::RDONLY)?;
+        let file = fd(BLOB, OpenFlags::WRONLY)?;
+        let jobs = [
+            Job::hot(first, false),
+            Job::hot(second, false),
+            Job::blob(file),
+        ];
+        let (status, window) = Workers::prepare(&jobs, sector as u32, compute)?
+            .measure(trace_case, &[(IO_HOLD_READ, sector)])?;
+        let mut result = status.all_ok.then_some(()).ok_or("mixed_data");
+        for file in [first, second, file] {
+            result = result.and(close_fd(file));
+        }
+        if compute && status.progress == 0 {
+            result = result.and(Err("compute_no_progress"));
+        }
+        window.emit(
+            case,
+            if compute { "mixed" } else { "write" },
+            BLOB_LEN + 2 * BLOCK,
+            result.is_ok(),
+            format_args!(
+                "readers=2 workers_ok={} progress={} compute_progress={} sector={}",
+                status.workers_ok, status.progress, status.progress, sector,
+            ),
+        );
+        result
+    }
+}
