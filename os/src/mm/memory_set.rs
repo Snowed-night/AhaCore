@@ -315,6 +315,7 @@ impl MemorySet {
         )
     }
     /// 构建子地址空间。所有分配成功后才收回父映射的写权限。
+    #[cfg_attr(cow_mode_eager, allow(dead_code))]
     pub(crate) fn fork_cow(&mut self) -> Option<Self> {
         let mut child = Self {
             page_table: PageTable::try_new()?,
@@ -366,6 +367,57 @@ impl MemorySet {
         }
         for (vpn, ppn, flags) in protect_parent {
             self.page_table.replace_leaf(vpn, ppn, flags);
+        }
+        Some(child)
+    }
+
+    /// 立即复制（Eager）构建子地址空间：`COW_MODE=eager` 对照组使用。
+    ///
+    /// 每一页都立即分配新物理帧并整页拷贝，物理帧开销与页数成正比，
+    /// 因此 `C1A` / `C1B` 在该模式下必然 FAIL。
+    #[cfg_attr(not(cow_mode_eager), allow(dead_code))]
+    pub(crate) fn fork_eager(&mut self) -> Option<Self> {
+        let mut child = Self {
+            page_table: PageTable::try_new()?,
+            areas: Vec::new(),
+            anonymous_pages: BTreeMap::new(),
+        };
+        if !child.page_table.try_map(
+            VirtAddr::from(TRAMPOLINE).into(),
+            PhysAddr::from(strampoline as usize).into(),
+            PTEFlags::R | PTEFlags::X,
+        ) {
+            return None;
+        }
+        for area in &self.areas {
+            let mut new_area = MapArea::from_another(area);
+            for (&vpn, frame) in &area.data_frames {
+                let flags = self.page_table.translate(vpn)?.flags();
+                let private = frame_alloc()?;
+                private
+                    .ppn
+                    .get_bytes_array()
+                    .copy_from_slice(frame.ppn.get_bytes_array());
+                let child_frame = Arc::new(private);
+                if !child.page_table.try_map(vpn, child_frame.ppn, flags) {
+                    return None;
+                }
+                new_area.data_frames.insert(vpn, child_frame);
+            }
+            child.areas.push(new_area);
+        }
+        for (&vpn, frame) in &self.anonymous_pages {
+            let flags = self.page_table.translate(vpn)?.flags();
+            let private = frame_alloc()?;
+            private
+                .ppn
+                .get_bytes_array()
+                .copy_from_slice(frame.ppn.get_bytes_array());
+            let child_frame = Arc::new(private);
+            if !child.page_table.try_map(vpn, child_frame.ppn, flags) {
+                return None;
+            }
+            child.anonymous_pages.insert(vpn, child_frame);
         }
         Some(child)
     }
@@ -587,6 +639,7 @@ impl MapArea {
 }
 
 /// 私有可写页转为 COW，共享映射保留原权限。
+#[cfg_attr(cow_mode_eager, allow(dead_code))]
 fn fork_flags(flags: PTEFlags) -> PTEFlags {
     if flags.contains(PTEFlags::U | PTEFlags::W) && !flags.contains(PTEFlags::SHARED) {
         (flags - PTEFlags::W) | PTEFlags::COW

@@ -185,6 +185,10 @@ impl TaskControlBlock {
         // ---- access parent PCB exclusively
         let mut parent_inner = self.inner_exclusive_access();
         // copy user space(include trap context)
+        // `COW_MODE` 编译期开关：eager 立即整页复制，cow 走写时复制。
+        #[cfg(cow_mode_eager)]
+        let memory_set = parent_inner.memory_set.fork_eager()?;
+        #[cfg(not(cow_mode_eager))]
         let memory_set = parent_inner.memory_set.fork_cow()?;
         let trap_cx_ppn = memory_set
             .translate(VirtAddr::from(TRAP_CONTEXT_BASE).into())

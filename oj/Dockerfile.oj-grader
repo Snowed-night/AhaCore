@@ -1,0 +1,61 @@
+# AhaCore Lab 1 OJ 评测镜像
+#
+# 锁定：Rust nightly-2024-05-02、cargo-binutils 0.4.0、QEMU RISC-V 64 8.2.2、
+# Python 3 + matplotlib；预编译 user/ 与 Cargo 缓存；内置预编译官方基线二进制。
+#
+# 构建（**在仓库根目录执行**，需要先有 oj-toolchain:8.2.2 基础镜像）：
+#   docker build -f oj/Dockerfile.oj-grader -t oj-grader:8.2.2 .
+#
+# 运行（单学生提交，独占单核、断网、tmpfs 工作区）：
+#   docker run --rm --cpuset-cpus=0 --memory=2g --pids-limit=256 --network=none \
+#       --tmpfs /work:rw,size=2g,exec \
+#       -v /srv/submissions/2026001:/src:ro -v /srv/results/2026001:/out:rw \
+#       oj-grader:8.2.2 /opt/oj/run_oj_grade.sh /out
+FROM oj-toolchain:8.2.2
+
+ARG DEBIAN_FRONTEND=noninteractive
+# 关键：显式指定工具链，绕开 rust-toolchain.toml 的组件同步。
+# 仓库的 rust-toolchain.toml 声明了 rust-analyzer，镜像未装该组件时，每个新
+# 容器的首次 cargo 调用都会联网补齐（表现为 cargo 长时间 futex 等待）。
+ENV RUSTUP_TOOLCHAIN=nightly-2024-05-02 \
+    CARGO_NET_OFFLINE=true \
+    AHA_QEMU_TIMEOUT=20 \
+    OJ_BASE=/opt/oj/base \
+    OJ_OFFICIAL=/opt/oj/official \
+    PYTHONUNBUFFERED=1
+
+# ---- 官方源码树：既是只读基座的来源，也提供预热的 target 与官方 user/ ----
+COPY . /opt/oj/official
+WORKDIR /opt/oj/official
+# 镜像构建期先联网把依赖灌进 CARGO_HOME；此后所有构建都在 --offline 下完成。
+RUN set -eux; \
+    rm -rf .git reports os/target user/target; \
+    ( cd os && CARGO_NET_OFFLINE=false cargo fetch --locked ); \
+    ( cd user && CARGO_NET_OFFLINE=false cargo fetch --locked ); \
+    make build BASE=2 UT_TESTS=1; \
+    python3 UTtests/build_user.py --clean
+
+# ---- 只读基座（评测前由 run_oj_grade.sh 强制覆写学生提交） ----------------
+RUN set -eux; \
+    mkdir -p /opt/oj/base/os/src/mm /opt/oj/base/os/src/syscall; \
+    cp -a os/src/eval                 /opt/oj/base/os/src/eval; \
+    cp -a os/src/mm/frame_allocator.rs /opt/oj/base/os/src/mm/; \
+    cp -a os/src/syscall/mod.rs        /opt/oj/base/os/src/syscall/; \
+    cp -a os/build.rs                  /opt/oj/base/os/; \
+    cp -a Makefile                     /opt/oj/base/; \
+    cp -a os/Makefile                   /opt/oj/base/os/; \
+    cp -a UTtests                      /opt/oj/base/
+
+# ---- 预编译官方基线二进制 + 同机基线指标（P1/P3/P4 的相对对比基准） ----
+RUN set -eux; \
+    CARGO_NET_OFFLINE=false python3 UTtests/build_baselines.py \
+        --out-dir /opt/oj/base --json /opt/oj/base/baseline_metrics.json; \
+    python3 UTtests/build_user.py --clean; \
+    chmod -R a-w /opt/oj/base; \
+    chmod -R a+rX /opt/oj/official
+
+COPY oj/run_oj_grade.sh /opt/oj/run_oj_grade.sh
+RUN chmod 0755 /opt/oj/run_oj_grade.sh
+
+WORKDIR /work
+CMD ["/opt/oj/run_oj_grade.sh", "/out"]

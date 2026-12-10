@@ -34,6 +34,7 @@ extern crate alloc;
 #[macro_use]
 mod console;
 pub mod config;
+pub mod eval;
 pub mod lang_items;
 mod loader;
 pub mod logging;
@@ -101,6 +102,9 @@ fn kernel_log_info() {
 /// the rust entry-point of os
 pub fn rust_main() -> ! {
     clear_bss();
+    // [AhaCore-EVAL] 勿删：放行 U 态 rdcycle/rdtime/rdinstret，并初始化评测窗口。
+    eval::init_counters();
+    eval::init_window();
     kernel_log_info();
     mm::init();
     mm::remap_test();

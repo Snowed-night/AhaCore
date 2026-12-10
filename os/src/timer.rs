@@ -1,10 +1,8 @@
 //! RISC-V timer-related functionality
 
-use crate::config::CLOCK_FREQ;
+use crate::config::{CLOCK_FREQ, TIMER_HZ};
 use crate::sbi::set_timer;
 use riscv::register::time;
-/// The number of ticks per second
-const TICKS_PER_SEC: usize = 100;
 /// The number of milliseconds per second
 const MSEC_PER_SEC: usize = 1000;
 /// The number of microseconds per second
@@ -38,6 +36,8 @@ pub fn get_time_us() -> usize {
 }
 
 /// Set the next timer interrupt
+///
+/// 检查周期由编译期 `TIMER_HZ` 决定（缺省 100Hz，即 10ms）。
 pub fn set_next_trigger() {
-    set_timer(get_time() + CLOCK_FREQ / TICKS_PER_SEC);
+    set_timer(get_time() + CLOCK_FREQ / TIMER_HZ);
 }

@@ -1,0 +1,549 @@
+{
+  "auto_score": 95,
+  "auto_max": 95,
+  "report_score": 5,
+  "report_max": 5,
+  "total_score": 100,
+  "items": [
+    {
+      "id": "USERTEST",
+      "name": "基线前向兼容回归 ch5b_usertest",
+      "score": 10,
+      "max_score": 10,
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 0.355,
+      "metrics": {}
+    },
+    {
+      "id": "UTBASE_PERF.U1",
+      "name": "exec() 后用户堆边界重置",
+      "score": 2,
+      "max_score": 2,
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 0.532,
+      "metrics": {}
+    },
+    {
+      "id": "UTBASE_PERF.U2",
+      "name": "mmap/munmap 正确性与微基准",
+      "score": 2,
+      "max_score": 2,
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 0.532,
+      "metrics": {}
+    },
+    {
+      "id": "UTBASE_PERF.U3",
+      "name": "10MHz 时钟校准与跨页写回",
+      "score": 2,
+      "max_score": 2,
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 0.532,
+      "metrics": {}
+    },
+    {
+      "id": "UTBASE_PERF.U4",
+      "name": "getpid/yield 基础延迟",
+      "score": 2,
+      "max_score": 2,
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 0.532,
+      "metrics": {}
+    },
+    {
+      "id": "UTBASE_PERF.U5",
+      "name": "spawn/exec 非法指针安全",
+      "score": 2,
+      "max_score": 2,
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 0.532,
+      "metrics": {}
+    },
+    {
+      "id": "COW_SUITE.C1A",
+      "name": "物理帧共享证明（1024 页 fork）",
+      "score": 3,
+      "max_score": 3,
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 0.8,
+      "metrics": {}
+    },
+    {
+      "id": "COW_SUITE.C1B",
+      "name": "多子进程只读 fork 不耗尽内存",
+      "score": 3,
+      "max_score": 3,
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 0.8,
+      "metrics": {}
+    },
+    {
+      "id": "COW_SUITE.C2A",
+      "name": "写时分离与三代隔离",
+      "score": 3,
+      "max_score": 3,
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 0.8,
+      "metrics": {}
+    },
+    {
+      "id": "COW_SUITE.C2B",
+      "name": "跨页内核写回不污染共享页",
+      "score": 3,
+      "max_score": 3,
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 0.8,
+      "metrics": {
+        "kwrite_cow": 4
+      }
+    },
+    {
+      "id": "COW_SUITE.C3A",
+      "name": "唯一持有者原地复用（子先退）",
+      "score": 2,
+      "max_score": 2,
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 0.8,
+      "metrics": {
+        "reuse": 1,
+        "copy": 0,
+        "alloc_delta": 0
+      }
+    },
+    {
+      "id": "COW_SUITE.C3B",
+      "name": "唯一持有者原地复用（子已写）",
+      "score": 2,
+      "max_score": 2,
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 0.8,
+      "metrics": {}
+    },
+    {
+      "id": "COW_SUITE.C4A",
+      "name": "只读页与代码段写保护",
+      "score": 2,
+      "max_score": 2,
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 0.8,
+      "metrics": {
+        "fail_cnt": 3
+      }
+    },
+    {
+      "id": "COW_SUITE.C4B",
+      "name": "munmap 引用释放与帧归还",
+      "score": 2,
+      "max_score": 2,
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 0.8,
+      "metrics": {}
+    },
+    {
+      "id": "MLFQ_STAGE1.S1A",
+      "name": "三子进程同级 Q0 严格 FIFO 轮转",
+      "score": 5,
+      "max_score": 5,
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 0.753,
+      "metrics": {
+        "rotation": "ABCABCABCABC"
+      }
+    },
+    {
+      "id": "MLFQ_STAGE1.S1B",
+      "name": "新进程入 Q0 队尾与防重复入队",
+      "score": 3,
+      "max_score": 3,
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 0.753,
+      "metrics": {}
+    },
+    {
+      "id": "MLFQ_STAGE1.S1C",
+      "name": "兼容原 ch5b_mlfq_probe 次序",
+      "score": 2,
+      "max_score": 2,
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 0.557,
+      "metrics": {
+        "first": 3,
+        "second": 4
+      }
+    },
+    {
+      "id": "MLFQ_STAGE2.2A",
+      "name": "逐级降级与 10/20/40ms 时间片",
+      "score": 10,
+      "max_score": 10,
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 1.316,
+      "metrics": {
+        "tasks": 2
+      }
+    },
+    {
+      "id": "MLFQ_STAGE2.2B",
+      "name": "频繁 yield 分段累计配额",
+      "score": 10,
+      "max_score": 10,
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 1.316,
+      "metrics": {
+        "cum_q0": 14798,
+        "cum_q0_q1": 38023
+      }
+    },
+    {
+      "id": "MLFQ_STAGE3.3A",
+      "name": "抢占回队首与保留余额",
+      "score": 10,
+      "max_score": 10,
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 1.191,
+      "metrics": {
+        "preempt": [
+          {
+            "pid": 1,
+            "level": 2,
+            "remaining_us": 37816
+          },
+          {
+            "pid": 3,
+            "level": 1,
+            "remaining_us": 5274
+          },
+          {
+            "pid": 1,
+            "level": 1,
+            "remaining_us": 17692
+          },
+          {
+            "pid": 1,
+            "level": 2,
+            "remaining_us": 30056
+          },
+          {
+            "pid": 4,
+            "level": 2,
+            "remaining_us": 38487
+          },
+          {
+            "pid": 4,
+            "level": 2,
+            "remaining_us": 36192
+          },
+          {
+            "pid": 4,
+            "level": 2,
+            "remaining_us": 34048
+          },
+          {
+            "pid": 4,
+            "level": 2,
+            "remaining_us": 32443
+          },
+          {
+            "pid": 4,
+            "level": 2,
+            "remaining_us": 30559
+          },
+          {
+            "pid": 4,
+            "level": 2,
+            "remaining_us": 28643
+          },
+          {
+            "pid": 4,
+            "level": 2,
+            "remaining_us": 26702
+          },
+          {
+            "pid": 4,
+            "level": 2,
+            "remaining_us": 24756
+          },
+          {
+            "pid": 4,
+            "level": 1,
+            "remaining_us": 17871
+          },
+          {
+            "pid": 4,
+            "level": 1,
+            "remaining_us": 15938
+          },
+          {
+            "pid": 4,
+            "level": 1,
+            "remaining_us": 13983
+          },
+          {
+            "pid": 4,
+            "level": 1,
+            "remaining_us": 12056
+          },
+          {
+            "pid": 4,
+            "level": 1,
+            "remaining_us": 10128
+          },
+          {
+            "pid": 4,
+            "level": 1,
+            "remaining_us": 8195
+          },
+          {
+            "pid": 4,
+            "level": 1,
+            "remaining_us": 6239
+          },
+          {
+            "pid": 4,
+            "level": 1,
+            "remaining_us": 4278
+          }
+        ]
+      }
+    },
+    {
+      "id": "MLFQ_STAGE3.3B",
+      "name": "200ms 周期提升与防饥饿",
+      "score": 10,
+      "max_score": 10,
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 1.191,
+      "metrics": {}
+    },
+    {
+      "id": "LAB1_PERF.P0",
+      "name": "性能套件全场景完整性",
+      "score": 1,
+      "max_score": 1,
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 5.799,
+      "metrics": {
+        "cases": [
+          "perf.a1",
+          "perf.a2",
+          "perf.a3",
+          "perf.b1",
+          "perf.b2",
+          "perf.b3",
+          "perf.b4"
+        ]
+      }
+    },
+    {
+      "id": "LAB1_PERF.P1",
+      "name": "模块 A1 COW 帧节省收益",
+      "score": 1,
+      "max_score": 1,
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 5.799,
+      "metrics": {
+        "cow_peak_new_frames": 28,
+        "baseline_peak_new_frames": 1090,
+        "cow_alloc_frames": 28,
+        "baseline_alloc_frames": 1090,
+        "cow_avg_us": 4007,
+        "baseline_avg_us": 7744,
+        "speedup": 1.933
+      }
+    },
+    {
+      "id": "LAB1_PERF.P2",
+      "name": "模块 A2 Copy/Reuse 指令数",
+      "score": 1,
+      "max_score": 1,
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 5.799,
+      "metrics": {
+        "copy_net_instret": 90621,
+        "reuse_net_instret": 66484,
+        "copy_kernel_avg_instret": 33539,
+        "reuse_kernel_avg_instret": 11120,
+        "copy_cnt": 256,
+        "reuse_cnt": 256,
+        "copy_net_cycles": 91378,
+        "reuse_net_cycles": 67176
+      }
+    },
+    {
+      "id": "LAB1_PERF.P3",
+      "name": "模块 B1 混合负载收益",
+      "score": 1,
+      "max_score": 1,
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 5.799,
+      "metrics": {
+        "mlfq_ctx_switch_cnt": 59,
+        "baseline_ctx_switch_cnt": 85,
+        "mlfq_short_resp_us": 9165,
+        "baseline_short_resp_us": 38771,
+        "mlfq_throughput_tps": 6.293,
+        "mlfq_short_tat_us": 14728
+      }
+    },
+    {
+      "id": "LAB1_PERF.P4",
+      "name": "模块 B3 O(1) 选队复杂度",
+      "score": 1,
+      "max_score": 1,
+      "status": "PASS",
+      "reason": "",
+      "duration_s": 5.799,
+      "metrics": {
+        "mlfq_avg_instret_n1": 169,
+        "mlfq_avg_instret_n200": 136,
+        "baseline_avg_instret_n200": 5557,
+        "scale_ratio_200_1": 0.8047
+      }
+    },
+    {
+      "id": "REPORT",
+      "name": "实验报告 reports/lab1.md",
+      "score": 0,
+      "max_score": 5,
+      "status": "SKIP",
+      "reason": "reports/lab1.md 不存在（OJ 机评无报告）",
+      "duration_s": 0.0,
+      "metrics": {}
+    }
+  ],
+  "mode": "oj",
+  "git_commit": null,
+  "git_dirty": null,
+  "host": "hdu-nas",
+  "generated_at": "2026-12-09T14:12:05+0000",
+  "baseline_json": null,
+  "mechanism_metrics": {
+    "perf.a1": {
+      "algo": 2,
+      "cow_mode": 1,
+      "n": 1024,
+      "alloc_frames": 19,
+      "peak_new_frames": 19,
+      "rep": 0
+    },
+    "perf.a2": {
+      "algo": 2,
+      "cow_mode": 1,
+      "net_mean_instret": 66484,
+      "p99_instret": 135938,
+      "kernel_avg_instret": 11120,
+      "copy_cnt": 0,
+      "reuse_cnt": 256,
+      "rep": 0
+    },
+    "perf.a3": {
+      "algo": 2,
+      "cow_mode": 1,
+      "rep": 0
+    },
+    "perf.b1": {
+      "algo": 2,
+      "cow_mode": 1,
+      "ctx_switch_cnt": 59,
+      "rep": 0
+    },
+    "perf.b2": {
+      "algo": 2,
+      "cow_mode": 1,
+      "boost_us": 200000,
+      "long_starved": 0,
+      "long_boost_cnt": 5,
+      "rep": 0
+    },
+    "perf.b3": {
+      "algo": 2,
+      "cow_mode": 1,
+      "n": 200,
+      "iters": 10000,
+      "total_instret": 1364842,
+      "avg_instret": 136,
+      "rep": 0
+    },
+    "perf.b4": {
+      "algo": 2,
+      "cow_mode": 1,
+      "timer_hz": 100,
+      "timer_irq_cnt": 119,
+      "rep": 0
+    }
+  },
+  "time_metrics": {
+    "perf.a1": {
+      "path": "spawn",
+      "avg_us": 1139,
+      "p99_us": 1276
+    },
+    "perf.a2": {
+      "path": "reuse",
+      "pages": 256,
+      "net_mean_cycles": 67176
+    },
+    "perf.a3": {
+      "mmap16_us": 373,
+      "sbrk16_us": 143,
+      "getpid_ns": 20165,
+      "getpid_cycles": 80822,
+      "yield_us": 72
+    },
+    "perf.b1": {
+      "short_resp_us": 9165,
+      "short_tat_us": 14728,
+      "med_tat_us": 293395,
+      "long_tat_us": 1453806,
+      "throughput_tps": 6.293,
+      "ctx_switch_global": 16564
+    },
+    "perf.b2": {
+      "long_max_wait_us": 89096,
+      "short_resp_us": 995
+    },
+    "perf.b3": {
+      "total_cycles": 1364955,
+      "avg_cycles": 136
+    },
+    "perf.b4": {
+      "avg_overrun_us": 1096,
+      "max_overrun_us": 10009,
+      "irq_overhead_pct": 0.262
+    }
+  },
+  "performance_board": {
+    "p1_speedup": 1.933,
+    "p2_copy_vs_reuse": {
+      "copy_net_instret": 90621,
+      "reuse_net_instret": 66484
+    },
+    "p3_switch_ratio": 0.6941,
+    "p4_scale_ratio": 0.8047
+  }
+}

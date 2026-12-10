@@ -1,0 +1,9 @@
+# 构建上下文裁剪：仓库自带的 .dockerignore 是 `*/*`（会排除所有子目录内容），
+# 评测镜像需要完整源码树，因此单独给出本文件。
+.git
+.github
+reports
+os/target
+user/target
+target
+**/*.negbak

@@ -79,7 +79,9 @@ pub fn run_tasks() {
                 __switch(idle_task_cx_ptr, next_task_cx_ptr);
             }
         } else {
-            warn!("no tasks available in run_tasks");
+            // [AhaCore-EVAL] 勿删：全部任务处于 PARK 时必须在此检查到期队列，
+            // 否则系统会永久死锁；此处不得打印日志，避免空闲自旋刷爆串口。
+            crate::eval::poll_due(get_time_us());
         }
     }
 }
@@ -95,16 +97,26 @@ pub fn current_task() -> Option<Arc<TaskControlBlock>> {
 }
 
 /// 扣除当前任务本轮用时，返回配额是否耗尽。
-pub(super) fn charge_current(now: usize) -> bool {
+///
+/// 无计费起点或无当前任务时安全返回 `false`，不再 panic。
+pub fn charge_current(now: usize) -> bool {
     let mut processor = PROCESSOR.exclusive_access();
-    let started = processor.run_started_us.take().unwrap();
-    let mut inner = processor.current.as_ref().unwrap().inner_exclusive_access();
-    inner.remaining_us = inner.remaining_us.saturating_sub(now.saturating_sub(started));
+    let Some(started) = processor.run_started_us.take() else {
+        return false;
+    };
+    let Some(current) = processor.current.as_ref() else {
+        return false;
+    };
+    let mut inner = current.inner_exclusive_access();
+    let elapsed = now.saturating_sub(started);
+    // [AhaCore-EVAL] 勿删：必须在扣减 remaining_us 之前统计配额超支。
+    crate::eval::record_overrun(elapsed as u64, inner.remaining_us as u64);
+    inner.remaining_us = inner.remaining_us.saturating_sub(elapsed);
     inner.remaining_us == 0
 }
 
 /// 当前任务继续运行时，从调度检查结束后重新计时。
-pub(super) fn restart_accounting() {
+pub fn restart_accounting() {
     PROCESSOR.exclusive_access().run_started_us = Some(get_time_us());
 }
 

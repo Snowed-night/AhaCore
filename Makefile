@@ -2,10 +2,36 @@
 BASE ?= 1
 OFFLINE ?= 1
 
+# 评测与消融实验编译期开关，全量透传给 os/Makefile 再 export 给 cargo。
+UT_TESTS ?= 0
+LOG ?=
+SCHED_ALGO ?=
+COW_MODE ?=
+MLFQ_BOOST_US ?=
+TIMER_HZ ?=
+
+EVAL_ARGS := UT_TESTS=$(UT_TESTS) LOG=$(LOG) SCHED_ALGO=$(SCHED_ALGO) \
+	COW_MODE=$(COW_MODE) MLFQ_BOOST_US=$(MLFQ_BOOST_US) TIMER_HZ=$(TIMER_HZ)
+
 # 基线入口：先构建第五章用户程序和内核，run 再启动 QEMU。
 .PHONY: build run
 build run:
-	$(MAKE) -C os $@ BASE=$(BASE) OFFLINE=$(OFFLINE)
+	$(MAKE) -C os $@ BASE=$(BASE) OFFLINE=$(OFFLINE) $(EVAL_ARGS)
+
+# ---- Lab 1 评测入口 -------------------------------------------------------
+STAGE ?=
+LEVEL ?=
+.PHONY: test-baseline test-cow test-lab1 grade-lab1 bench-lab1
+test-baseline:
+	python3 UTtests/test_baseline.py
+test-cow:
+	python3 UTtests/test_cow.py
+test-lab1:
+	python3 UTtests/test_lab1.py $(if $(STAGE),--stage $(STAGE),) $(if $(LEVEL),--level $(LEVEL),)
+grade-lab1:
+	python3 UTtests/grade_lab1.py
+bench-lab1:
+	python3 UTtests/bench_lab1.py --all --plot
 
 CONTAINER_NAME ?= rcore-container-qemu8
 DOCKER_NAME ?= rcore-docker-qemu8

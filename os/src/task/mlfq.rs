@@ -6,7 +6,8 @@ use alloc::{collections::VecDeque, sync::Arc};
 
 /// Q0、Q1、Q2 的时间片和配额，单位为微秒。
 pub(super) const TIME_SLICE_US: [usize; 3] = [10_000, 20_000, 40_000];
-const BOOST_INTERVAL_US: usize = 200_000;
+/// 全局周期性提升间隔（微秒），由编译期 `MLFQ_BOOST_US` 指定，取 0 表示关闭提升。
+const BOOST_INTERVAL_US: usize = crate::config::MLFQ_BOOST_US;
 
 /// 任务在同层队列中的插入位置。
 pub(super) enum QueuePosition {
@@ -51,7 +52,7 @@ impl MlfqScheduler {
 
     /// 按系统经过时间提升就绪任务，返回本轮是否执行了提升。
     pub(super) fn boost(&mut self, now: usize) -> bool {
-        if now.saturating_sub(self.last_boost_us) < BOOST_INTERVAL_US {
+        if BOOST_INTERVAL_US == 0 || now.saturating_sub(self.last_boost_us) < BOOST_INTERVAL_US {
             return false;
         }
 

@@ -58,6 +58,11 @@ impl StackFrameAllocator {
         self.end = r.0;
         // trace!("last {} Physical Frames.", self.end - self.current);
     }
+
+    /// 当前剩余可分配物理页帧数。
+    pub fn available(&self) -> usize {
+        self.end - self.current + self.recycled.len()
+    }
 }
 impl FrameAllocator for StackFrameAllocator {
     fn new() -> Self {
@@ -108,20 +113,25 @@ pub fn init_frame_allocator() {
 
 /// Allocate a physical page frame in FrameTracker style
 pub fn frame_alloc() -> Option<FrameTracker> {
-    FRAME_ALLOCATOR
-        .exclusive_access()
-        .alloc()
-        .map(FrameTracker::new)
+    let mut allocator = FRAME_ALLOCATOR.exclusive_access();
+    let ppn = allocator.alloc()?;
+    // [AhaCore-EVAL] 勿删：旁路统计真实物理帧分配与最低可用帧水位。
+    crate::eval::on_alloc(allocator.available());
+    drop(allocator);
+    Some(FrameTracker::new(ppn))
 }
 
-pub(super) fn available_frames() -> usize {
-    let allocator = FRAME_ALLOCATOR.exclusive_access();
-    allocator.end - allocator.current + allocator.recycled.len()
+/// 当前剩余物理页帧数（对评测框架开放）。
+pub fn available_frames() -> usize {
+    FRAME_ALLOCATOR.exclusive_access().available()
 }
 
 /// Deallocate a physical page frame with a given ppn
 pub fn frame_dealloc(ppn: PhysPageNum) {
-    FRAME_ALLOCATOR.exclusive_access().dealloc(ppn);
+    let mut allocator = FRAME_ALLOCATOR.exclusive_access();
+    allocator.dealloc(ppn);
+    // [AhaCore-EVAL] 勿删：旁路统计物理帧回收。
+    crate::eval::on_dealloc(allocator.available());
 }
 
 #[allow(unused)]

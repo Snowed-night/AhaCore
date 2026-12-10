@@ -76,8 +76,14 @@ pub fn trap_handler() -> ! {
             cx.x[10] = result as usize;
         }
         Trap::Exception(Exception::StorePageFault) => {
-            let repaired = crate::task::current_task().unwrap()
-                .inner_exclusive_access().memory_set.resolve_cow_fault(stval);
+            // [AhaCore-EVAL] 勿删：包裹 COW 修复，按帧增量与指令数旁路分类统计。
+            let repaired = crate::eval::observe_cow_fault(|| {
+                crate::task::current_task()
+                    .unwrap()
+                    .inner_exclusive_access()
+                    .memory_set
+                    .resolve_cow_fault(stval)
+            });
             if !repaired {
                 exit_current_and_run_next(-2);
             }
@@ -102,7 +108,13 @@ pub fn trap_handler() -> ! {
             exit_current_and_run_next(-3);
         }
         Trap::Interrupt(Interrupt::SupervisorTimer) => {
+            let irq_start = crate::eval::read_time();
             set_next_trigger();
+            // [AhaCore-EVAL] 勿删：到期 PARK 唤醒与 FEED 注入必须先于调度检查，
+            // 保证同一检查点内新注入的 Q0 任务可以立即参与抢占判定。
+            crate::eval::poll_due(crate::timer::get_time_us());
+            // [AhaCore-EVAL] 勿删：统计时钟中断处理开销（10MHz 硬件 tick）。
+            crate::eval::on_timer_irq(crate::eval::read_time().saturating_sub(irq_start));
             // 定期检查当前任务的配额和调度优先级。
             reschedule_current(RescheduleReason::Timer);
         }
