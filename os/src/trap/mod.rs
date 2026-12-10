@@ -17,7 +17,8 @@ mod context;
 use crate::config::{TRAMPOLINE, TRAP_CONTEXT_BASE};
 use crate::syscall::syscall;
 use crate::task::{
-    current_trap_cx, current_user_token, exit_current_and_run_next, suspend_current_and_run_next,
+    current_trap_cx, current_user_token, exit_current_and_run_next, reschedule_current,
+    RescheduleReason,
 };
 use crate::timer::set_next_trigger;
 use core::arch::{asm, global_asm};
@@ -95,8 +96,14 @@ pub fn trap_handler() -> ! {
             exit_current_and_run_next(-3);
         }
         Trap::Interrupt(Interrupt::SupervisorTimer) => {
+            let irq_start = crate::eval::read_time();
             set_next_trigger();
-            suspend_current_and_run_next();
+            // [AhaCore-EVAL] 勿删：到期 PARK 唤醒与 FEED 注入必须先于调度检查，
+            // 保证同一检查点内新注入的高优先级任务可以立即参与抢占判定。
+            crate::eval::poll_due(crate::timer::get_time_us());
+            // [AhaCore-EVAL] 勿删：统计时钟中断处理开销（10MHz 硬件 tick）。
+            crate::eval::on_timer_irq(crate::eval::read_time().saturating_sub(irq_start));
+            reschedule_current(RescheduleReason::Timer);
         }
         _ => {
             panic!(

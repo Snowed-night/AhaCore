@@ -29,6 +29,14 @@ TEST ?= $(CHAPTER)
 BASE ?= 1
 UT_TESTS ?= 0
 
+# 评测与消融实验编译期开关：必须 export 给 cargo，os/build.rs 会据此发出
+# cargo:rustc-cfg 并在变量变化时触发重编。
+export LOG
+export SCHED_ALGO
+export COW_MODE
+export MLFQ_BOOST_US
+export TIMER_HZ
+
 # Disassembly
 DISASM ?= -x
 

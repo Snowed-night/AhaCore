@@ -39,11 +39,18 @@ pub fn sys_read(fd: usize, buf: *const u8, len: usize) -> isize {
                 }
             }
             let ch = c as u8;
-            let mut buffers = translated_byte_buffer(current_user_token(), buf, len);
-            unsafe {
-                buffers[0].as_mut_ptr().write_volatile(ch);
+            // [AhaCore-EVAL] 勿删：内核写回统一走 MemorySet::copy_to_user，
+            // 实现 COW 后这里会自动触发写时分离，无需再改 syscall。
+            let task = current_task().unwrap();
+            if task
+                .inner_exclusive_access()
+                .memory_set
+                .copy_to_user(buf as usize, &[ch])
+            {
+                1
+            } else {
+                -1
             }
-            1
         }
         _ => {
             panic!("Unsupported fd in sys_read!");

@@ -4,7 +4,7 @@ use alloc::sync::Arc;
 
 use crate::{
     loader::get_app_data_by_name,
-    mm::{read_user_cstr, translated_refmut},
+    mm::read_user_cstr,
     task::{
         add_task, current_task, current_user_token, exit_current_and_run_next,
         suspend_current_and_run_next, TaskControlBlock,
@@ -99,7 +99,13 @@ pub fn sys_waitpid(pid: isize, exit_code_ptr: *mut i32) -> isize {
         // ++++ temporarily access child PCB exclusively
         let exit_code = child.inner_exclusive_access().exit_code;
         // ++++ release child PCB
-        *translated_refmut(inner.memory_set.token(), exit_code_ptr) = exit_code;
+        // [AhaCore-EVAL] 勿删：退出码写回走 copy_to_user（跨页安全、COW 感知）。
+        if !inner
+            .memory_set
+            .copy_to_user(exit_code_ptr as usize, &exit_code.to_ne_bytes())
+        {
+            return -1;
+        }
         found_pid as isize
     } else {
         -2
@@ -115,7 +121,13 @@ pub fn sys_get_time(ts: *mut TimeVal, _tz: usize) -> isize {
     bytes[..word].copy_from_slice(&(micros / 1_000_000).to_ne_bytes());
     bytes[word..].copy_from_slice(&(micros % 1_000_000).to_ne_bytes());
 
-    if crate::mm::copy_to_user(current_user_token(), ts as usize, &bytes) {
+    // [AhaCore-EVAL] 勿删：写回走 copy_to_user（跨页安全、COW 感知）。
+    let task = current_task().unwrap();
+    if task
+        .inner_exclusive_access()
+        .memory_set
+        .copy_to_user(ts as usize, &bytes)
+    {
         0
     } else {
         -1

@@ -41,25 +41,50 @@ const SYSCALL_SPAWN: usize = 400;
 mod fs;
 mod process;
 
+use crate::eval::{
+    self, observe_kwrite_cow, MemCowStat, TaskSchedStat, SYSCALL_MEM_STAT, SYSCALL_SCHED_METRICS,
+    SYSCALL_WAITPID_STAT,
+};
 use fs::*;
 use process::*;
 /// handle syscall exception with `syscall_id` and other arguments
 pub fn syscall(syscall_id: usize, args: [usize; 3]) -> isize {
     match syscall_id {
-        SYSCALL_READ => sys_read(args[0], args[1] as *const u8, args[2]),
+        // [AhaCore-EVAL] 勿删：内核写回路径的 COW 分离在只读包装层旁路观测，
+        // 不侵入学生实现的 `MemorySet::copy_to_user`。
+        SYSCALL_READ => observe_kwrite_cow(|| sys_read(args[0], args[1] as *const u8, args[2])),
         SYSCALL_WRITE => sys_write(args[0], args[1] as *const u8, args[2]),
         SYSCALL_EXIT => sys_exit(args[0] as i32),
         SYSCALL_YIELD => sys_yield(),
         SYSCALL_GETPID => sys_getpid(),
         SYSCALL_FORK => sys_fork(),
         SYSCALL_EXEC => sys_exec(args[0] as *const u8),
-        SYSCALL_WAITPID => sys_waitpid(args[0] as isize, args[1] as *mut i32),
-        SYSCALL_GET_TIME => sys_get_time(args[0] as *mut TimeVal, args[1]),
+        SYSCALL_WAITPID => observe_kwrite_cow(|| {
+            let ret = sys_waitpid(args[0] as isize, args[1] as *mut i32);
+            if ret > 0 {
+                // [AhaCore-EVAL] 勿删：普通回收后丢弃统计，避免退出表无限增长。
+                eval::forget(ret as usize);
+            }
+            ret
+        }),
+        SYSCALL_GET_TIME => {
+            observe_kwrite_cow(|| sys_get_time(args[0] as *mut TimeVal, args[1]))
+        }
         SYSCALL_MMAP => sys_mmap(args[0], args[1], args[2]),
         SYSCALL_MUNMAP => sys_munmap(args[0], args[1]),
         SYSCALL_SBRK => sys_sbrk(args[0] as i32),
         SYSCALL_SPAWN => sys_spawn(args[0] as *const u8),
         SYSCALL_SET_PRIORITY => sys_set_priority(args[0] as isize),
+        // [AhaCore-EVAL] 勿删：Lab 1 评测专用系统调用 410~412。
+        SYSCALL_WAITPID_STAT => observe_kwrite_cow(|| {
+            eval::sys_waitpid_stat(
+                args[0] as isize,
+                args[1] as *mut i32,
+                args[2] as *mut TaskSchedStat,
+            )
+        }),
+        SYSCALL_SCHED_METRICS => eval::sys_sched_metrics(args[0], args[1], args[2]),
+        SYSCALL_MEM_STAT => eval::sys_mem_stat(args[0], args[1] as *mut MemCowStat),
         _ => panic!("Unsupported syscall_id: {}", syscall_id),
     }
 }

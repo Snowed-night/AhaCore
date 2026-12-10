@@ -2,7 +2,7 @@
 //! 维护进程资源、生命周期和 Stride 调度字段。
 use super::TaskContext;
 use super::{kstack_alloc, pid_alloc, KernelStack, PidHandle};
-use crate::config::TRAP_CONTEXT_BASE;
+use crate::config::{TIME_SLICE_US, TRAP_CONTEXT_BASE};
 use crate::mm::{MemorySet, PhysPageNum, VirtAddr, KERNEL_SPACE};
 use crate::sync::UPSafeCell;
 use crate::trap::{trap_handler, TrapContext};
@@ -53,8 +53,12 @@ pub struct TaskControlBlockInner {
     /// Maintain the execution status of the current process
     pub task_status: TaskStatus,
 
-    pub(crate) priority: u64,      // 优先级权重，初始为 16，最小为 2。
-    pub(super) stride_total: u64,  // 累计调度步长。
+    pub(crate) priority: u64, // 优先级权重（Stride），初始为 16，最小为 2。
+    pub(super) stride_total: u64, // 累计调度步长。
+    /// 队列层级（0 最高）。起始实现只有单队列，恒为 0；实现 MLFQ 后由学生维护。
+    pub(super) level: usize,
+    /// 本层剩余 CPU 配额（微秒）。由 [`crate::task::charge_current`] 扣减。
+    pub(super) remaining_us: usize,
 
     /// Application address space
     pub memory_set: MemorySet,
@@ -77,6 +81,12 @@ pub struct TaskControlBlockInner {
 }
 
 impl TaskControlBlockInner {
+    /// 切换队列层级并开始该层的新一轮配额。
+    pub(super) fn reset_mlfq_level(&mut self, level: usize) {
+        self.level = level;
+        self.remaining_us = TIME_SLICE_US[level];
+    }
+
     /// get the trap context
     pub fn get_trap_cx(&self) -> &'static mut TrapContext {
         self.trap_cx_ppn.get_mut()
@@ -118,6 +128,8 @@ impl TaskControlBlock {
                     task_status: TaskStatus::Ready,
                     priority: DEFAULT_PRIORITY,
                     stride_total: 0,
+                    level: 0,
+                    remaining_us: TIME_SLICE_US[0],
                     memory_set,
                     parent: None,
                     children: Vec::new(),
@@ -196,6 +208,8 @@ impl TaskControlBlock {
                     task_status: TaskStatus::Ready,
                     priority: DEFAULT_PRIORITY,
                     stride_total: 0,
+                    level: 0,
+                    remaining_us: TIME_SLICE_US[0],
                     memory_set,
                     parent: Some(Arc::downgrade(self)),
                     children: Vec::new(),

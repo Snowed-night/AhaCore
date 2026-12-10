@@ -3,9 +3,39 @@
 use std::fs::{read_dir, File};
 use std::io::{Result, Write};
 
+/// 评测与消融实验相关的编译期环境变量。
+const EVAL_ENV_VARS: [&str; 5] = ["LOG", "SCHED_ALGO", "COW_MODE", "MLFQ_BOOST_US", "TIMER_HZ"];
+
+/// 允许的 `SCHED_ALGO` 取值。
+const SCHED_ALGOS: [&str; 3] = ["mlfq", "stride", "rr"];
+/// 允许的 `COW_MODE` 取值。
+const COW_MODES: [&str; 2] = ["cow", "eager"];
+
+/// 把环境变量取值翻译成 `cargo:rustc-cfg`，供内核做编译期分支选择。
+fn emit_cfg(var: &str, prefix: &str, allowed: &[&str]) {
+    let Ok(value) = std::env::var(var) else {
+        return;
+    };
+    if allowed.contains(&value.as_str()) {
+        println!("cargo:rustc-cfg={}_{}", prefix, value);
+    }
+}
+
 fn main() {
     println!("cargo:rerun-if-changed=../user/src/");
     println!("cargo:rerun-if-changed={}", TARGET_PATH);
+    // 评测/消融开关变化时必须触发重编，否则会跑出旧二进制。
+    for var in EVAL_ENV_VARS {
+        println!("cargo:rerun-if-env-changed={}", var);
+    }
+    emit_cfg("SCHED_ALGO", "sched_algo", &SCHED_ALGOS);
+    emit_cfg("COW_MODE", "cow_mode", &COW_MODES);
+    for name in SCHED_ALGOS {
+        println!("cargo:rustc-check-cfg=cfg(sched_algo_{})", name);
+    }
+    for name in COW_MODES {
+        println!("cargo:rustc-check-cfg=cfg(cow_mode_{})", name);
+    }
     insert_app_data().unwrap();
 }
 

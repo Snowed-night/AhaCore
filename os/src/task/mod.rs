@@ -31,28 +31,66 @@ pub use task::{TaskControlBlock, TaskStatus};
 
 pub use context::TaskContext;
 pub use id::{kstack_alloc, pid_alloc, KernelStack, PidHandle};
-pub use manager::add_task;
+pub use manager::{add_task, ActiveBenchScheduler};
 pub use processor::{
-    current_task, current_trap_cx, current_user_token, run_tasks, schedule, take_current_task,
-    Processor,
+    charge_current, current_task, current_trap_cx, current_user_token, restart_accounting,
+    run_tasks, schedule, take_current_task, Processor,
 };
 /// Suspend the current 'Running' task and run the next task in task list.
 pub fn suspend_current_and_run_next() {
-    // There must be an application running.
+    // [AhaCore-EVAL] 勿删：登记一次主动让出。
+    if let Some(task) = current_task() {
+        crate::eval::on_yield(task.getpid());
+    }
+    reschedule_current(RescheduleReason::Yield);
+}
+
+/// 触发调度检查的原因。
+pub(crate) enum RescheduleReason {
+    /// 时钟中断到了检查点。
+    Timer,
+    /// 当前任务主动让出。
+    Yield,
+}
+
+/// 把任务按原层级放回就绪队列队尾（供 `eval::feed` 的 PARK 唤醒使用）。
+pub(crate) fn requeue_back(task: Arc<TaskControlBlock>) {
+    manager::requeue_task(task, false);
+}
+
+/// 调度检查：结算用时，决定是否切换。
+///
+/// 起始实现只有单队列，规则是"配额耗尽或主动让出 → 回队尾"。
+/// 实现 MLFQ 时需要在这里补：配额耗尽降级、周期性提升、高优先级抢占
+/// （抢占必须回**队首**并保留剩余配额）。
+pub(crate) fn reschedule_current(reason: RescheduleReason) {
+    // 1. 用时结算
+    let now = crate::timer::get_time_us();
+    let exhausted = charge_current(now);
+
+    if exhausted {
+        if let Some(task) = current_task() {
+            task.inner_exclusive_access().reset_mlfq_level(0);
+        }
+    }
+    // 2. 配额耗尽或主动让出：重新入队并切换
+    if exhausted || matches!(reason, RescheduleReason::Yield) {
+        schedule(requeue_current(false));
+    } else {
+        restart_accounting();
+    }
+}
+
+/// 把当前任务按原层级重新入队，返回其上下文指针。
+fn requeue_current(front: bool) -> *mut TaskContext {
     let task = take_current_task().unwrap();
-
-    // ---- access current TCB exclusively
-    let mut task_inner = task.inner_exclusive_access();
-    let task_cx_ptr = &mut task_inner.task_cx as *mut TaskContext;
-    // Change status to Ready
-    task_inner.task_status = TaskStatus::Ready;
-    drop(task_inner);
-    // ---- release current PCB
-
-    // push back to ready queue.
-    manager::requeue_task(task);
-    // jump to scheduling cycle
-    schedule(task_cx_ptr);
+    let task_cx_ptr = {
+        let mut inner = task.inner_exclusive_access();
+        inner.task_status = TaskStatus::Ready;
+        &mut inner.task_cx as *mut TaskContext
+    };
+    manager::requeue_task(task, front);
+    task_cx_ptr
 }
 
 /// pid of usertests app in make run TEST=1
@@ -60,6 +98,10 @@ pub const IDLE_PID: usize = 0;
 
 /// Exit the current 'Running' task and run the next task in task list.
 pub fn exit_current_and_run_next(exit_code: i32) {
+    // [AhaCore-EVAL] 勿删：退出前必须结算最后一段运行时间，否则不足一个
+    // 时间片即结束的短任务 total_run_us 会被统计为 0。
+    charge_current(crate::timer::get_time_us());
+
     // take from Processor
     let task = take_current_task().unwrap();
 
@@ -71,6 +113,9 @@ pub fn exit_current_and_run_next(exit_code: i32) {
         );
         panic!("All applications completed!");
     }
+
+    // [AhaCore-EVAL] 勿删：归档退出时刻与 TaskSchedStat，等待 410 读取。
+    crate::eval::on_exit(pid, exit_code);
 
     // **** access current TCB exclusively
     let mut inner = task.inner_exclusive_access();

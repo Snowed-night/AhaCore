@@ -341,6 +341,38 @@ impl MemorySet {
         }
         memory_set
     }
+    /// 把内核缓冲区写回用户地址空间（允许跨页）。
+    ///
+    /// 这是**唯一**的内核→用户写回入口：`sys_read` / `sys_waitpid` /
+    /// `sys_get_time` 都必须走这里。实现 COW 后只需让本函数在写页前完成
+    /// 写时分离，即可让所有内核写回路径同时具备 COW 语义。
+    pub(crate) fn copy_to_user(&mut self, start: usize, bytes: &[u8]) -> bool {
+        let Some(end) = start.checked_add(bytes.len()) else {
+            return false;
+        };
+        if start == 0 || end > TRAP_CONTEXT_BASE {
+            return false;
+        }
+        let mut addr = start;
+        let mut chunks = Vec::new();
+        while addr < end {
+            let va = VirtAddr::from(addr);
+            let Some(pte) = self.translate(va.floor()) else {
+                return false;
+            };
+            let offset = va.page_offset();
+            let len = (end - addr).min(PAGE_SIZE - offset);
+            chunks.push((pte.ppn(), offset, len));
+            addr += len;
+        }
+        let mut src = bytes;
+        for (ppn, offset, len) in chunks {
+            ppn.get_bytes_array()[offset..offset + len].copy_from_slice(&src[..len]);
+            src = &src[len..];
+        }
+        true
+    }
+
     /// Change page table by writing satp CSR Register.
     pub fn activate(&self) {
         let satp = self.page_table.token();

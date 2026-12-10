@@ -8,6 +8,7 @@ use super::__switch;
 use super::{fetch_task, TaskStatus};
 use super::{TaskContext, TaskControlBlock};
 use crate::sync::UPSafeCell;
+use crate::timer::get_time_us;
 use crate::trap::TrapContext;
 use alloc::sync::Arc;
 use lazy_static::*;
@@ -19,6 +20,9 @@ pub struct Processor {
 
     ///The basic control flow of each core, helping to select and switch process
     idle_task_cx: TaskContext,
+
+    // [AhaCore-EVAL] 勿删：记录当前任务本轮计费起点。
+    run_started_us: Option<usize>,
 }
 
 impl Processor {
@@ -27,6 +31,7 @@ impl Processor {
         Self {
             current: None,
             idle_task_cx: TaskContext::zero_init(),
+            run_started_us: None,
         }
     }
 
@@ -65,13 +70,17 @@ pub fn run_tasks() {
             drop(task_inner);
             // release coming task TCB manually
             processor.current = Some(task);
+            // [AhaCore-EVAL] 勿删：切换进来即开始计时。
+            processor.run_started_us = Some(get_time_us());
             // release processor manually
             drop(processor);
             unsafe {
                 __switch(idle_task_cx_ptr, next_task_cx_ptr);
             }
         } else {
-            warn!("no tasks available in run_tasks");
+            // [AhaCore-EVAL] 勿删：全部任务 PARK 时必须在此检查到期队列，
+            // 否则系统会永久死锁；此处不能打印日志，避免空闲自旋刷爆串口。
+            crate::eval::poll_due(get_time_us());
         }
     }
 }
@@ -108,4 +117,30 @@ pub fn schedule(switched_task_cx_ptr: *mut TaskContext) {
     unsafe {
         __switch(switched_task_cx_ptr, idle_task_cx_ptr);
     }
+}
+
+/// 扣除当前任务本轮用时，返回配额是否耗尽。
+///
+/// [AhaCore-EVAL] 勿删：`remaining_us` 是配额判定的唯一来源，评测的
+/// `total_run_us` / 超支采样都以本函数为唯一结算点。无计费起点或无当前
+/// 任务时安全返回 `false`，不得 panic。
+pub fn charge_current(now: usize) -> bool {
+    let mut processor = PROCESSOR.exclusive_access();
+    let Some(started) = processor.run_started_us.take() else {
+        return false;
+    };
+    let Some(current) = processor.current.as_ref() else {
+        return false;
+    };
+    let mut inner = current.inner_exclusive_access();
+    let elapsed = now.saturating_sub(started);
+    // [AhaCore-EVAL] 勿删：必须在扣减 remaining_us 之前统计配额超支。
+    crate::eval::record_overrun(elapsed as u64, inner.remaining_us as u64);
+    inner.remaining_us = inner.remaining_us.saturating_sub(elapsed);
+    inner.remaining_us == 0
+}
+
+/// 重新开始计时（当前任务继续运行时调用）。
+pub fn restart_accounting() {
+    PROCESSOR.exclusive_access().run_started_us = Some(get_time_us());
 }
