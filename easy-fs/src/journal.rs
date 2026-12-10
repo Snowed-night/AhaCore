@@ -25,7 +25,9 @@ pub struct Journal {
 
 impl Journal {
     /// 构造位于 start 的日志。
-    pub fn new(start: u32) -> Self { Self { start } }
+    pub fn new(start: u32) -> Self {
+        Self { start }
+    }
 
     /// 在空白镜像上初始化日志。
     pub fn initialize(&self, dev: &dyn BlockIo) -> Result<(), IoError> {
@@ -36,7 +38,9 @@ impl Journal {
     /// 依次持久化日志数据、提交头、目标块和空提交头。
     pub fn commit(&self, dev: &dyn BlockIo, changed: &[(u32, Block)]) -> Result<(), CommitError> {
         use CommitError::{BeforeCommit, NeedsRecovery};
-        if changed.is_empty() { return Ok(()); }
+        if changed.is_empty() {
+            return Ok(());
+        }
         if changed.len() > LOG_CAPACITY {
             return Err(BeforeCommit(IoError::NoSpace));
         }
@@ -49,12 +53,21 @@ impl Journal {
                 return Err(BeforeCommit(IoError::Invalid));
             }
             put(&mut header, 8 + i * 4, *id);
-            let slot = self.start.checked_add(i as u32 + 1).ok_or(BeforeCommit(IoError::Invalid))?;
+            let slot = self
+                .start
+                .checked_add(i as u32 + 1)
+                .ok_or(BeforeCommit(IoError::Invalid))?;
             logged.push((slot, *data));
         }
-        dev.write_blocks(&logged).and_then(|()| dev.flush()).map_err(BeforeCommit)?;
-        dev.write_block(self.start, &header).and_then(|()| dev.flush()).map_err(NeedsRecovery)?;
-        dev.write_blocks(changed).and_then(|()| dev.flush()).map_err(NeedsRecovery)?;
+        dev.write_blocks(&logged)
+            .and_then(|()| dev.flush())
+            .map_err(BeforeCommit)?;
+        dev.write_block(self.start, &header)
+            .and_then(|()| dev.flush())
+            .map_err(NeedsRecovery)?;
+        dev.write_blocks(changed)
+            .and_then(|()| dev.flush())
+            .map_err(NeedsRecovery)?;
         self.initialize(dev).map_err(NeedsRecovery)
     }
 
@@ -62,7 +75,9 @@ impl Journal {
     pub fn recover(&self, dev: &dyn BlockIo) -> Result<bool, IoError> {
         let mut header = [0; BLOCK_SZ];
         dev.read_block(self.start, &mut header)?;
-        if header == [0; BLOCK_SZ] { return Ok(false); }
+        if header == [0; BLOCK_SZ] {
+            return Ok(false);
+        }
         let count = get(&header, 4) as usize;
         if get(&header, 0) != MAGIC || count == 0 || count > LOG_CAPACITY {
             return Err(IoError::Invalid);
@@ -70,11 +85,17 @@ impl Journal {
         let mut changed = Vec::with_capacity(count);
         for i in 0..count {
             let id = get(&header, 8 + i * 4);
-            if id == 0 || id >= self.start || changed.iter().any(|entry: &(u32, Block)| entry.0 == id) {
+            if id == 0
+                || id >= self.start
+                || changed.iter().any(|entry: &(u32, Block)| entry.0 == id)
+            {
                 return Err(IoError::Invalid);
             }
             let mut block = [0; BLOCK_SZ];
-            let slot = self.start.checked_add(i as u32 + 1).ok_or(IoError::Invalid)?;
+            let slot = self
+                .start
+                .checked_add(i as u32 + 1)
+                .ok_or(IoError::Invalid)?;
             dev.read_block(slot, &mut block)?;
             changed.push((id, block));
         }

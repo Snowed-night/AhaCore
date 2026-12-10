@@ -262,3 +262,56 @@ fn entry(name: &str, id: u32) -> [u8; DIRENT_SIZE] {
     entry[28..].copy_from_slice(&id.to_le_bytes());
     entry
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct TestDevice;
+
+    impl BlockIo for TestDevice {
+        fn read_block(&self, id: u32, dst: &mut Block) -> Result<(), IoError> {
+            dst.fill(id as u8);
+            Ok(())
+        }
+
+        fn write_block(&self, _id: u32, _src: &Block) -> Result<(), IoError> {
+            unreachable!()
+        }
+
+        fn flush(&self) -> Result<(), IoError> {
+            unreachable!()
+        }
+    }
+
+    #[test]
+    fn cache_hit_protects_oldest_inserted_block_from_eviction() {
+        let fs = DurableFs {
+            dev: Arc::new(TestDevice),
+            layout: Layout {
+                inode_map_blocks: 1,
+                inode_start: 2,
+                data_map_start: 4,
+                data_start: 5,
+                end: 128,
+            },
+            journal: Journal::new(128),
+            cache: Mutex::new(VecDeque::new()),
+            writers: Mutex::new(WriteGroup::default()),
+            open_inodes: Mutex::new(LinkState::default()),
+            yield_task: core::hint::spin_loop,
+        };
+        fs.read_view(|view| {
+            for id in 1..=CACHE_CAPACITY as u32 {
+                fs.read_block(view, id)?;
+            }
+            fs.read_block(view, 1)?;
+            fs.read_block(view, CACHE_CAPACITY as u32 + 1)?;
+            Ok(())
+        })
+        .unwrap();
+        let cache = fs.cache.lock();
+        assert!(cache.iter().any(|(id, _)| *id == 1));
+        assert!(cache.iter().all(|(id, _)| *id != 2));
+    }
+}
