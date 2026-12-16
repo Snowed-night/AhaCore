@@ -10,22 +10,23 @@
 
 **AhaCore** 是一个基于 Rust 和 64 位 RISC-V 的教学型操作系统内核，也是一套以操作系统性能优化为主线的递进实验。名字取自 **Aha!**，希望学生在读懂上下文切换、写缺页处理或日志恢复时，获得恍然大悟的瞬间。
 
-项目从 LearningOS 的 `ch5` 内核起步。学生依次实现进程管理、进程通信、文件系统与设备 I/O，再用对照测试观察每项机制改变了哪些行为。[rCore-Tutorial-Guide](https://learningos.cn/rCore-Tutorial-Guide/)
+项目从 LearningOS 的 `ch5` 内核起步。学生依次实现进程管理、内存管理、进程通信、文件系统与设备 I/O，再用对照测试观察每项机制改变了哪些行为。[rCore-Tutorial-Guide](https://learningos.cn/rCore-Tutorial-Guide/)
 
 ## 实验内容
 
 | 实验 | 核心内容 | 实验指导 | 实验代码 | 参考实现 |
 | --- | --- | --- | --- | --- |
-| Lab 1 进程管理 | 写时复制（COW）、抢占式多级反馈队列（MLFQ） | [指导书](https://github.com/Snowed-night/AhaCore/blob/lab1_answer/docs/lab1.md) | [题目](https://github.com/Snowed-night/AhaCore/tree/lab1) | [答案](https://github.com/Snowed-night/AhaCore/tree/lab1_answer) |
-| Lab 2 进程通信 | 事件驱动等待、阻塞式管道、批量传输、匿名共享内存 | [指导书](https://github.com/Snowed-night/AhaCore/blob/lab2_answer/docs/lab2.md) | [题目](https://github.com/Snowed-night/AhaCore/tree/lab2) | [答案](https://github.com/Snowed-night/AhaCore/tree/lab2_answer) |
-| Lab 3 文件系统 | 多级目录、LRU 块缓存、重做日志与崩溃恢复 | [指导书](https://github.com/Snowed-night/AhaCore/blob/lab3_answer/docs/lab3.md) | [题目](https://github.com/Snowed-night/AhaCore/tree/lab3) | [答案](https://github.com/Snowed-night/AhaCore/tree/lab3_answer) |
-| Lab 4 设备 I/O | 请求排队、同块读取合并、批量提交与通知合并 | [指导书](https://github.com/Snowed-night/AhaCore/blob/lab4_answer/docs/lab4.md) | [题目](https://github.com/Snowed-night/AhaCore/tree/lab4) | [答案](https://github.com/Snowed-night/AhaCore/tree/lab4_answer) |
+| Lab 1 进程管理 | 抢占式多级反馈队列（MLFQ） | [指导书](https://github.com/Snowed-night/AhaCore/blob/lab1_answer/docs/lab1.md) | [题目](https://github.com/Snowed-night/AhaCore/tree/lab1) | [答案](https://github.com/Snowed-night/AhaCore/tree/lab1_answer) |
+| Lab 2 内存管理 | 惰性分配、写时复制（COW）、共享零页、Clock 页面置换 | [指导书](https://github.com/Snowed-night/AhaCore/blob/lab2_answer/docs/lab2.md) | [题目](https://github.com/Snowed-night/AhaCore/tree/lab2) | [答案](https://github.com/Snowed-night/AhaCore/tree/lab2_answer) |
+| Lab 3 进程通信 | 事件驱动等待、阻塞式管道、批量传输、匿名共享内存 | [指导书](https://github.com/Snowed-night/AhaCore/blob/lab3_answer/docs/lab3.md) | [题目](https://github.com/Snowed-night/AhaCore/tree/lab3) | [答案](https://github.com/Snowed-night/AhaCore/tree/lab3_answer) |
+| Lab 4 文件系统 | 多级目录、LRU 块缓存、重做日志与崩溃恢复 | [指导书](https://github.com/Snowed-night/AhaCore/blob/lab4_answer/docs/lab4.md) | [题目](https://github.com/Snowed-night/AhaCore/tree/lab4) | [答案](https://github.com/Snowed-night/AhaCore/tree/lab4_answer) |
+| Lab 5 设备 I/O | 请求排队、同块读取合并、批量提交与通知合并 | [指导书](https://github.com/Snowed-night/AhaCore/blob/lab5_answer/docs/lab5.md) | [题目](https://github.com/Snowed-night/AhaCore/tree/lab5) | [答案](https://github.com/Snowed-night/AhaCore/tree/lab5_answer) |
 
-每个实验的题目分支以前一实验的参考实现为基础。最终参考内核位于 `lab4_answer`，支持单核上的抢占式多线程调度、进程通信、同步互斥、事务文件系统及中断驱动 I/O。
+每个实验的题目分支以前一实验的参考实现为基础。最终参考内核位于 `lab5_answer`，支持单核上的抢占式多线程调度、进程通信、同步互斥、事务文件系统及中断驱动 I/O。
 
 ## 代码树
 
-以下为 `lab4_answer` 的主要目录。各题目分支随实验进度逐步引入相应模块。
+以下为 `lab5_answer` 的主要目录。各题目分支随实验进度逐步引入相应模块。
 
 ```text
 AhaCore/
@@ -71,7 +72,7 @@ make build
 make run
 ```
 
-进入 QEMU 后可在 `>>` 提示符中运行 `ch5b_usertest`。按 `Ctrl+A`，再按 `X` 退出。Lab3、Lab4 的磁盘测试由脚本构建并挂载临时镜像。
+进入 QEMU 后可在 `>>` 提示符中运行 `ch5b_usertest`。按 `Ctrl+A`，再按 `X` 退出。Lab2 的换页测试单独挂载临时交换盘。Lab4、Lab5 的磁盘测试由脚本构建并挂载临时镜像。
 
 ## 实验评测
 
@@ -80,14 +81,14 @@ make run
 | 实验 | 分支 | 命令 |
 | --- | --- | --- |
 | 基线回归 | `main` | `python3 UTtests/test_baseline.py` |
-| Lab 1 写时复制 | `lab1_answer` | `python3 UTtests/test_cow.py` |
 | Lab 1 MLFQ | `lab1_answer` | `python3 UTtests/test_lab1.py` |
-| Lab 2 进程通信 | `lab2_answer` | `python3 UTtests/test_ipc.py` |
-| Lab 3 题目基线 | `lab3` | `python3 UTtests/test_flat_fs.py` |
-| Lab 3 文件系统 | `lab3_answer` | `python3 UTtests/test_fs.py` |
-| Lab 4 设备 I/O | `lab4_answer` | `python3 UTtests/test_io.py` |
+| Lab 2 内存管理 | `lab2_answer` | `python3 UTtests/test_cow.py`、`python3 UTtests/test_vm.py` |
+| Lab 3 进程通信 | `lab3_answer` | `python3 UTtests/test_ipc.py` |
+| Lab 4 题目基线 | `lab4` | `python3 UTtests/test_flat_fs.py` |
+| Lab 4 文件系统 | `lab4_answer` | `python3 UTtests/test_fs.py` |
+| Lab 5 设备 I/O | `lab5_answer` | `python3 UTtests/test_io.py` |
 
-Lab3 的主机端测试通过 `cargo test --manifest-path easy-fs/Cargo.toml` 运行。各关的验收条件和选做测试见上表对应的实验指导书。
+Lab4 的主机端测试通过 `cargo test --manifest-path easy-fs/Cargo.toml` 运行。各关的验收条件和选做测试见上表对应的实验指导书。
 
 ## 分支说明
 
@@ -95,8 +96,8 @@ Lab3 的主机端测试通过 `cargo test --manifest-path easy-fs/Cargo.toml` �
 | --- | --- |
 | `main` | 基线内核，提供 Stride 调度、`spawn`、匿名映射和时间查询 |
 | `develop` | 集成分支 |
-| `lab1` 至 `lab4` | 各实验的起始代码 |
-| `lab1_answer` 至 `lab4_answer` | 各实验的参考实现 |
+| `lab1` 至 `lab5` | 各实验的起始代码 |
+| `lab1_answer` 至 `lab5_answer` | 各实验的参考实现 |
 
 ## 相关资源
 
