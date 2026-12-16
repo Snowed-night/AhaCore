@@ -35,6 +35,11 @@ def qemu_command(kernel=None, disk=None):
         "-bios", "bootloader/rustsbi-qemu.bin", "-device",
         f"loader,file={kernel},addr=0x80200000",
     ]
+    if os.environ.get("AHA_SWAP_IMAGE"):
+        command += [
+            "-drive", f"file={os.environ['AHA_SWAP_IMAGE']},format=raw,if=none,id=swap",
+            "-device", "virtio-blk-device,drive=swap,bus=virtio-mmio-bus.0",
+        ]
     if disk is not None:
         command += [
             "-global", "virtio-mmio.force-legacy=true",
