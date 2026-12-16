@@ -4,6 +4,11 @@ use std::fs::{read_dir, File};
 use std::io::{Result, Write};
 
 fn main() {
+    println!("cargo:rerun-if-env-changed=VM_POLICY");
+    println!("cargo:rustc-check-cfg=cfg(vm_fifo)");
+    if std::env::var("VM_POLICY").as_deref() == Ok("fifo") {
+        println!("cargo:rustc-cfg=vm_fifo");
+    }
     println!("cargo:rerun-if-env-changed=UTCORE_IO_MODE");
     println!("cargo:rustc-check-cfg=cfg(lab4_advanced_mode)");
     if matches!(std::env::var("UTCORE_IO_MODE").as_deref(), Ok("B" | "C")) {

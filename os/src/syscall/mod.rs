@@ -85,6 +85,8 @@ const SYSCALL_CHDIR: usize = 49;
 const SYSCALL_OPENAT: usize = 56;
 const AT_FDCWD: usize = -100isize as usize;
 
+const SYSCALL_VM_STAT: usize = 481;
+
 mod fs;
 mod process;
 mod thread;
@@ -98,6 +100,7 @@ pub fn syscall(syscall_id: usize, args: [usize; 5]) -> isize {
     current_task().unwrap().begin_syscall(syscall_id);
     eval::fs_trace::syscall_enter(syscall_id);
     let result = match syscall_id {
+        SYSCALL_VM_STAT => crate::task::current_process().inner_exclusive_access().memory_set.vm_stat(args[0]),
         SYSCALL_WAITPID_STAT => eval::sys_waitpid_stat(args[0] as isize, args[1], args[2]),
         SYSCALL_SCHED_METRICS => eval::sys_sched_metrics(args[0], args[1], args[2]),
         SYSCALL_MEM_STAT => eval::sys_mem_stat(args[0], args[1], args[2]),
