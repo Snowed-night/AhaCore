@@ -5,6 +5,9 @@
 #[macro_use]
 extern crate user_lib;
 
+#[path = "../eval_abi.rs"]
+mod eval_abi;
+
 use core::ptr::{read_volatile, write_volatile};
 use user_lib::{exit, fork, mmap, munmap, syscall, waitpid};
 const SYSCALL_GET_TIME: usize = 169;
@@ -27,15 +30,21 @@ fn set(i: usize, x: u8) {
 
 #[no_mangle]
 pub fn main() -> i32 {
+    let before = eval_abi::mem_read().total_alloc_frames;
     assert_eq!(mmap(BASE, 1024 * PAGE, 3), 0);
     assert_eq!(stat(0), 0);
+    assert_eq!(eval_abi::mem_read().total_alloc_frames, before);
     assert_eq!(mmap(BASE + PAGE, PAGE, 3), -1);
     assert_eq!(munmap(BASE + 1023 * PAGE, 2 * PAGE), -1);
     for i in 0..512 {
         assert_eq!(get(i), 0);
     }
     assert_eq!(stat(0), 0);
+    let after_read = eval_abi::mem_read().total_alloc_frames;
+    // 512 个连续虚拟页仅需要新增页表，所有读访问共用一个零页。
+    assert!(after_read - before <= 2);
     set(1, 23);
+    assert_eq!(eval_abi::mem_read().total_alloc_frames, after_read + 1);
     assert_eq!(get(2), 0);
     assert_eq!(stat(0), 1);
     assert_eq!(syscall(SYSCALL_GET_TIME, [BASE + 901 * PAGE - 4, 0, 0]), 0);
