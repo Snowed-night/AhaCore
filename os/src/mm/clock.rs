@@ -7,7 +7,7 @@ use alloc::{
 
 const LIMIT: usize = 64;
 
-#[derive(Default, Clone)]
+#[derive(Default)]
 pub(super) struct Clock {
     pub(super) queue: VecDeque<VirtPageNum>,
     pub(super) slots: BTreeMap<VirtPageNum, Arc<swap::Slot>>,
@@ -17,6 +17,15 @@ pub(super) struct Clock {
 }
 
 impl Clock {
+    /// 继承驻留次序与不可变的交换槽引用，单独统计子进程的换页行为。
+    pub(super) fn fork(&self) -> Self {
+        Self {
+            queue: self.queue.clone(),
+            slots: self.slots.clone(),
+            ..Self::default()
+        }
+    }
+
     /// 先完成整页写出，再撤销映射。共享页、正被内核写回的页均不能淘汰。
     pub(super) fn make_room(
         &mut self,

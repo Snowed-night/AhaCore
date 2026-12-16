@@ -320,7 +320,7 @@ impl MemorySet {
         let mut child = Self {
             page_table: PageTable::try_new()?,
             regions: self.regions.clone(),
-            clock: self.clock.clone(),
+            clock: self.clock.fork(),
             areas: Vec::new(),
             anonymous_pages: BTreeMap::new(),
         };
