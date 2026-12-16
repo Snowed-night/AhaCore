@@ -248,6 +248,45 @@ pub fn translated_byte_buffer(token: usize, ptr: *const u8, len: usize) -> Vec<&
     v
 }
 
+/// 内核通过物理地址读用户页，缺页时由所属地址空间补页，随后重新查表。
+fn readable_page(table: &PageTable, addr: usize) -> Option<PageTableEntry> {
+    if addr >= 1 << 38 { return None; }
+    let vpn = VirtAddr::from(addr).floor();
+    if !table.translate(vpn).is_some_and(|entry| entry.is_valid()) {
+        let owner = crate::task::current_task().unwrap();
+        let mut inner = owner.inner_exclusive_access();
+        if inner.memory_set.token() != table.token() ||
+            !inner.memory_set.resolve_fault(addr, PTEFlags::R) { return None; }
+    }
+    let pte = table.translate(vpn)?;
+    if !pte.flags().contains(PTEFlags::V | PTEFlags::U | PTEFlags::R) { return None; }
+    if !pte.flags().contains(PTEFlags::A) {
+        *table.find_pte(vpn)? = PageTableEntry::new(pte.ppn(), pte.flags() | PTEFlags::A);
+    }
+    Some(pte)
+}
+
+/// 将用户页数据复制到内核缓冲区，并检查每页的读权限。
+pub(crate) fn read_user_bytes(token: usize, start: usize, mut data: &mut [u8]) -> bool {
+    let Some(end) = start.checked_add(data.len()) else { return false; };
+    if end > 1 << 38 { return false; }
+    let table = PageTable::from_token(token);
+    let mut addr = start;
+    while !data.is_empty() {
+        let va = VirtAddr::from(addr);
+        let Some(pte) = readable_page(&table, addr) else { return false; };
+        if !pte.flags().contains(PTEFlags::V | PTEFlags::U | PTEFlags::R) { return false; }
+        let page = pte.ppn().get_bytes_array();
+        let offset = va.page_offset();
+        let count = data.len().min(page.len() - offset);
+        let (dest, rest) = data.split_at_mut(count);
+        dest.copy_from_slice(&page[offset..offset + count]);
+        data = rest;
+        addr += count;
+    }
+    true
+}
+
 /// Read a NUL-terminated string from user space.
 pub fn read_user_cstr(token: usize, ptr: *const u8, max_len: usize) -> Option<String> {
     if ptr.is_null() {
@@ -262,7 +301,7 @@ pub fn read_user_cstr(token: usize, ptr: *const u8, max_len: usize) -> Option<St
         if usize::from(va) != addr {
             return None;
         }
-        let pte = page_table.translate(va.floor())?;
+        let pte = readable_page(&page_table, addr)?;
         if !pte
             .flags()
             .contains(PTEFlags::V | PTEFlags::U | PTEFlags::R)

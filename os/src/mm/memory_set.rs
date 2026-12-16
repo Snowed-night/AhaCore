@@ -1,5 +1,8 @@
 //! Implementation of [`MapArea`] and [`MemorySet`].
 //! 管理地址空间、匿名映射，以及进程退出时的页面回收。
+pub(crate) mod anonymous;
+use super::clock::Clock;
+use super::vm::Regions;
 use super::frame_allocator::available_frames;
 use super::{frame_alloc, FrameTracker};
 use super::{PTEFlags, PageTable, PageTableEntry};
@@ -37,6 +40,8 @@ pub struct MemorySet {
     page_table: PageTable,
     areas: Vec<MapArea>,
     // 单独记录匿名页，支持局部解除映射和 fork 后独立回收。
+    regions: Regions,
+    clock: Clock,
     anonymous_pages: BTreeMap<VirtPageNum, Arc<FrameTracker>>,
 }
 
@@ -58,6 +63,8 @@ impl MemorySet {
         Self {
             page_table: PageTable::new(),
             areas: Vec::new(),
+            regions: Regions::default(),
+            clock: Clock::default(),
             anonymous_pages: BTreeMap::new(),
         }
     }
@@ -66,69 +73,6 @@ impl MemorySet {
         self.page_table.token()
     }
 
-    pub(crate) fn mmap(&mut self, start: usize, len: usize, prot: usize) -> bool {
-        if prot == 0 || prot & !0b111 != 0 {
-            return false;
-        }
-        let Some(pages) = anonymous_page_range(start, len) else {
-            return false;
-        };
-        if len.div_ceil(PAGE_SIZE) > available_frames() || self.overlaps_mapping(pages) {
-            return false;
-        }
-        let flags = PTEFlags::from_bits_truncate((prot as u16) << 1) | PTEFlags::U;
-        for page in pages {
-            if self.try_map_anonymous_page(page, flags).is_none() {
-                // 回收本次已分配的页面，保留原有映射。
-                self.unmap_anonymous_pages(VPNRange::new(pages.get_start(), page));
-                return false;
-            }
-        }
-        true
-    }
-
-    pub(crate) fn munmap(&mut self, start: usize, len: usize) -> bool {
-        let Some(pages) = anonymous_page_range(start, len) else {
-            return false;
-        };
-        if pages
-            .into_iter()
-            .any(|page| !self.anonymous_pages.contains_key(&page))
-        {
-            return false;
-        }
-        self.unmap_anonymous_pages(pages);
-        true
-    }
-
-    fn overlaps_mapping(&self, pages: VPNRange) -> bool {
-        pages.into_iter().any(|page| {
-            self.page_table
-                .translate(page)
-                .is_some_and(|entry| entry.is_valid())
-        })
-    }
-
-    fn try_map_anonymous_page(
-        &mut self,
-        page: VirtPageNum,
-        flags: PTEFlags,
-    ) -> Option<PhysPageNum> {
-        let frame = frame_alloc()?;
-        let ppn = frame.ppn;
-        if !self.page_table.try_map(page, ppn, flags) {
-            return None;
-        }
-        self.anonymous_pages.insert(page, Arc::new(frame));
-        Some(ppn)
-    }
-
-    fn unmap_anonymous_pages(&mut self, pages: VPNRange) {
-        for page in pages {
-            self.page_table.unmap_and_reclaim(page);
-            self.anonymous_pages.remove(&page);
-        }
-    }
     /// Assume that no conflicts.
     pub fn insert_framed_area(
         &mut self,
@@ -324,6 +268,8 @@ impl MemorySet {
     pub(crate) fn fork_cow(&mut self) -> Option<Self> {
         let mut child = Self {
             page_table: PageTable::try_new()?,
+            regions: self.regions.clone(),
+            clock: self.clock.clone(),
             areas: Vec::new(),
             anonymous_pages: BTreeMap::new(),
         };
@@ -384,6 +330,8 @@ impl MemorySet {
     pub(crate) fn fork_eager(&mut self) -> Option<Self> {
         let mut child = Self {
             page_table: PageTable::try_new()?,
+            regions: self.regions.clone(),
+            clock: self.clock.clone(),
             areas: Vec::new(),
             anonymous_pages: BTreeMap::new(),
         };
@@ -412,7 +360,8 @@ impl MemorySet {
             child.areas.push(new_area);
         }
         for (&vpn, frame) in &self.anonymous_pages {
-            let flags = self.page_table.translate(vpn)?.flags();
+            let flags = self.regions.flags(vpn)?;
+            if !child.clock.queue.contains(&vpn) { child.clock.queue.push_back(vpn); }
             let private = frame_alloc()?;
             private
                 .ppn
@@ -425,43 +374,6 @@ impl MemorySet {
             child.anonymous_pages.insert(vpn, child_frame);
         }
         Some(child)
-    }
-
-    /// 用户写缺页仅处理 COW 标记的页，并保留原指令地址。
-    pub(crate) fn resolve_cow_fault(&mut self, addr: usize) -> bool {
-        if addr >= USER_ADDRESS_END {
-            return false;
-        }
-        let vpn = VirtAddr::from(addr).floor();
-        if !self.page_table.translate(vpn).is_some_and(|pte| pte.flags().contains(PTEFlags::COW)) {
-            return false;
-        }
-        self.ensure_user_writable(vpn).is_some()
-    }
-
-    fn ensure_user_writable(&mut self, vpn: VirtPageNum) -> Option<PhysPageNum> {
-        let pte = self.page_table.translate(vpn)?;
-        let flags = pte.flags();
-        if !flags.contains(PTEFlags::V | PTEFlags::U) {
-            return None;
-        }
-        if flags.contains(PTEFlags::W) {
-            return Some(pte.ppn());
-        }
-        if !flags.contains(PTEFlags::COW) {
-            return None;
-        }
-        let frame = match self.anonymous_pages.get_mut(&vpn) {
-            Some(frame) => frame,
-            None => self.areas.iter_mut().find_map(|area| area.data_frames.get_mut(&vpn))?,
-        };
-        if Arc::strong_count(frame) > 1 {
-            let private = frame_alloc()?;
-            private.ppn.get_bytes_array().copy_from_slice(frame.ppn.get_bytes_array());
-            *frame = Arc::new(private);
-        }
-        self.page_table.replace_leaf(vpn, frame.ppn, (flags - PTEFlags::COW) | PTEFlags::W);
-        Some(frame.ppn)
     }
 
     /// 先验证整段目标并解析 COW，再写入字节，避免部分写回。
@@ -477,11 +389,13 @@ impl MemorySet {
             let Some(ppn) = self.ensure_user_writable(va.floor()) else { return false; };
             let offset = va.page_offset();
             let len = (end - addr).min(PAGE_SIZE - offset);
-            chunks.push((ppn, offset, len));
+            // 固定已验证的匿名页，防止后续换入把先前记录的物理页帧淘汰。
+            let pin = self.anonymous_pages.get(&va.floor()).cloned();
+            chunks.push((ppn, offset, len, pin));
             addr += len;
         }
         let mut src = bytes;
-        for (ppn, offset, len) in chunks {
+        for (ppn, offset, len, _pin) in chunks {
             ppn.get_bytes_array()[offset..offset + len].copy_from_slice(&src[..len]);
             src = &src[len..];
         }
@@ -505,6 +419,8 @@ impl MemorySet {
     pub fn recycle_data_pages(&mut self) {
         self.areas.clear();
         self.anonymous_pages.clear();
+        self.regions = Regions::default();
+        self.clock = Clock::default();
     }
 
     /// shrink the area to new_end
@@ -532,7 +448,7 @@ impl MemorySet {
         {
             let new_end = new_end.ceil();
             let old_end = area.vpn_range.get_end();
-            if self.anonymous_pages.range(old_end..new_end).next().is_some() {
+            if self.regions.overlaps(old_end, new_end) {
                 return false;
             }
             area.append_to(&mut self.page_table, new_end);

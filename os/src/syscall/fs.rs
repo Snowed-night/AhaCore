@@ -1,5 +1,5 @@
 //! File and filesystem-related syscalls
-use crate::mm::translated_byte_buffer;
+use crate::mm::read_user_bytes;
 use crate::sbi::console_getchar;
 use crate::task::{current_task, current_user_token, suspend_current_and_run_next};
 
@@ -11,9 +11,16 @@ pub fn sys_write(fd: usize, buf: *const u8, len: usize) -> isize {
     trace!("kernel:pid[{}] sys_write", current_task().unwrap().pid.0);
     match fd {
         FD_STDOUT => {
-            let buffers = translated_byte_buffer(current_user_token(), buf, len);
-            for buffer in buffers {
-                print!("{}", core::str::from_utf8(buffer).unwrap());
+            let mut done = 0;
+            let mut buffer = [0u8; 256];
+            while done < len {
+                let count = (len - done).min(buffer.len());
+                let Some(addr) = (buf as usize).checked_add(done) else { return -1; };
+                if !read_user_bytes(current_user_token(), addr, &mut buffer[..count]) { return -1; }
+                for &byte in &buffer[..count] {
+                    crate::sbi::console_putchar(byte as usize);
+                }
+                done += count;
             }
             len as isize
         }
