@@ -78,6 +78,7 @@ pub(crate) fn device() -> Option<Arc<Disk>> {
 impl Disk {
     fn probe() -> Result<Self, IoError> {
         for addr in (0x1000_1000usize..0x1000_9000).step_by(PAGE) {
+            if addr == crate::mm::swap::SWAP_MMIO && crate::mm::swap::enabled() { continue; }
             let id = unsafe { read_volatile((addr + 8) as *const u32) };
             let version = unsafe { read_volatile((addr + 4) as *const u32) };
             if id == 2 && version == 1 {

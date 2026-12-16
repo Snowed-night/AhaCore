@@ -78,6 +78,8 @@ const SYSCALL_CONDVAR_WAIT: usize = 473;
 /// anonymous shared-memory mapping syscall
 const SYSCALL_SHM_MAP: usize = 480;
 
+const SYSCALL_VM_STAT: usize = 481;
+
 mod fs;
 mod process;
 mod thread;
@@ -88,6 +90,7 @@ use thread::*;
 /// handle syscall exception with `syscall_id` and other arguments
 pub fn syscall(syscall_id: usize, args: [usize; 3]) -> isize {
     match syscall_id {
+        SYSCALL_VM_STAT => crate::task::current_process().inner_exclusive_access().memory_set.vm_stat(args[0]),
         SYSCALL_DUP => sys_dup(args[0]),
         SYSCALL_MKDIRAT => crate::fs::durable::mkdir(args[1]),
         SYSCALL_CHDIR => crate::fs::durable::chdir(args[0]),
