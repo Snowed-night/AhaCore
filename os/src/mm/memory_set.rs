@@ -234,6 +234,11 @@ impl MemorySet {
             ),
             None,
         );
+        // QEMU virt 的专用交换盘 MMIO 页。
+        memory_set.push(MapArea::new(
+            super::swap::SWAP_MMIO.into(), (super::swap::SWAP_MMIO + PAGE_SIZE).into(),
+            MapType::Identical, MapPermission::R | MapPermission::W,
+        ), None);
         memory_set
     }
     /// Include sections in elf and trampoline and TrapContext and user stack,

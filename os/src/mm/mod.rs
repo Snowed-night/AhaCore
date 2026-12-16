@@ -9,6 +9,8 @@ mod address;
 mod frame_allocator;
 mod heap_allocator;
 mod memory_set;
+#[allow(dead_code)] // Lab2 第四关接入换页路径。
+pub(crate) mod swap;
 mod page_table;
 
 pub use address::{PhysAddr, PhysPageNum, VirtAddr, VirtPageNum};
