@@ -61,6 +61,7 @@ pub fn enable_timer_interrupt() {
 #[no_mangle]
 pub fn trap_handler() -> ! {
     set_kernel_trap_entry();
+    crate::task::account_transition(false);
     let scause = scause::read();
     let stval = stval::read();
     // trace!("into {:?}", scause.cause());
@@ -70,7 +71,10 @@ pub fn trap_handler() -> ! {
             let mut cx = current_trap_cx();
             cx.sepc += 4;
             // get system call return value
-            let result = syscall(cx.x[17], [cx.x[10], cx.x[11], cx.x[12], cx.x[13], cx.x[14]]);
+            let result = syscall(
+                cx.x[17],
+                [cx.x[10], cx.x[11], cx.x[12], cx.x[13], cx.x[14], cx.x[15]],
+            );
             // cx is changed during sys_exec, so we have to call it again
             cx = current_trap_cx();
             cx.x[10] = result as usize;
@@ -83,13 +87,17 @@ pub fn trap_handler() -> ! {
                 _ => PTEFlags::X,
             };
             let repaired = crate::task::current_process().inner_exclusive_access().memory_set.resolve_fault(stval, access);
-            if !repaired {
+            // 惰性分配、换入和 COW 优先由实验内核处理，失败后才尝试投递信号。
+            if !repaired && !crate::syscall::linux::user_fault() {
                 exit_current_and_run_next(-2);
             }
         }
         Trap::Exception(Exception::StoreFault)
         | Trap::Exception(Exception::InstructionFault)
         | Trap::Exception(Exception::LoadFault) => {
+            if crate::syscall::linux::user_fault() {
+                trap_return();
+            }
             println!(
                 "[kernel] trap_handler:  {:?} in application, bad addr = {:#x}, bad instruction = {:#x}, kernel killed it.",
                 scause.cause(),
@@ -99,8 +107,13 @@ pub fn trap_handler() -> ! {
             // page fault exit code
             exit_current_and_run_next(-2);
         }
+        Trap::Exception(Exception::Breakpoint) => exit_current_and_run_next(-5),
         Trap::Exception(Exception::IllegalInstruction) => {
-            println!("[kernel] IllegalInstruction in application, kernel killed it.");
+            println!(
+                "[kernel] IllegalInstruction pc={:#x} tval={:#x}",
+                current_trap_cx().sepc,
+                stval
+            );
             // illegal instruction exit code
             exit_current_and_run_next(-3);
         }
@@ -131,6 +144,10 @@ pub fn trap_return() -> ! {
     if crate::task::current_is_exiting() {
         exit_current_and_run_next(-1);
     }
+    if cfg!(oscomp_runner) {
+        crate::syscall::linux::deliver();
+    }
+    crate::task::account_transition(true);
     set_user_trap_entry();
     let trap_cx_ptr = crate::task::current_task().unwrap().trap_va;
     let user_satp = current_user_token();
@@ -186,6 +203,7 @@ fn timer_observation() {
     let start = crate::eval::read_time();
     set_next_trigger();
     crate::timer::wake_expired();
+    crate::timer::rearm_sleepers();
     crate::eval::poll_due(crate::timer::get_time_us());
     crate::eval::io_driver::scheduler_poll();
     crate::eval::sched_stat::on_timer_irq(crate::eval::read_time().saturating_sub(start));

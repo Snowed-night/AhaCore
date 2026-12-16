@@ -33,49 +33,138 @@ pub fn sys_yield() -> isize {
 }
 
 pub fn sys_getpid() -> isize {
-    trace!("kernel: sys_getpid pid:{}", current_task().unwrap().getpid());
+    trace!(
+        "kernel: sys_getpid pid:{}",
+        current_task().unwrap().getpid()
+    );
     current_task().unwrap().getpid() as isize
 }
 
-pub fn sys_fork() -> isize {
-    let Some(child) = current_process().fork() else { return -1; };
+pub fn sys_fork(child_stack: usize) -> isize {
+    let Some(child) = current_process().fork(child_stack) else {
+        return -1;
+    };
     child.start();
     child.getpid() as isize
 }
 
-pub fn sys_exec(path: *const u8) -> isize {
-    trace!("kernel:pid[{}] sys_exec", current_task().unwrap().getpid());
-    let Some(path) = read_user_cstr(current_user_token(), path, MAX_PATH_LEN) else {
-        return -1;
+pub fn sys_exec(path: *const u8, argv: usize, env: usize) -> isize {
+    let linux = current_process().inner_exclusive_access().linux_abi;
+    let Some(name) = read_user_cstr(current_user_token(), path, MAX_PATH_LEN) else {
+        return if linux { -14 } else { -1 };
     };
-    if let Some(data) = get_app_data_by_name(path.as_str()) {
-        if current_process().exec(data) { 0 } else { -1 }
-    } else {
-        -1
+    if !linux {
+        if let Some(data) = get_app_data_by_name(name.as_str()) {
+            return if current_process().exec(data, None) {
+                0
+            } else {
+                -1
+            };
+        }
+        if !cfg!(oscomp_runner) {
+            return -1;
+        }
     }
+    let Some(path) = super::linux_fs::absolute(&name) else {
+        return -2;
+    };
+    if option_env!("OSCOMP_TRACE").is_some() {
+        println!("[exec] {}", path);
+    }
+    crate::loader::exec_linux(&path, argv, env)
+        .err()
+        .unwrap_or(0)
 }
 
 /// If there is not a child process whose pid is same as given, return -1.
 /// 目标仍在运行时阻塞，直到退出状态发生变化。
-pub fn sys_waitpid(pid: isize, exit_code_ptr: *mut i32) -> isize {
+pub fn sys_waitpid(pid: isize, exit_code_ptr: *mut i32, nonblock: bool) -> isize {
+    wait_child(pid, exit_code_ptr, nonblock, false)
+}
+
+pub(super) fn wait_child(
+    pid: isize,
+    exit_code_ptr: *mut i32,
+    nonblock: bool,
+    untraced: bool,
+) -> isize {
     loop {
         let process = current_process();
         let mut inner = process.inner_exclusive_access();
-        let matches = |child: &ProcessControlBlock| pid == -1 || child.getpid() == pid as usize;
+        let by_group = inner.linux_abi && pid <= 0 && pid != -1;
+        let group = if pid == 0 {
+            inner.pgid
+        } else {
+            pid.unsigned_abs()
+        };
+        let matches = |child: &ProcessControlBlock| {
+            pid == -1
+                || child.getpid() == pid as usize
+                || (by_group && child.inner_exclusive_access().pgid == group)
+        };
         if inner.exiting.is_some() || !inner.children.iter().any(|p| matches(p)) {
-            return -1;
+            return if inner.linux_abi { -10 } else { -1 };
+        }
+        if untraced {
+            let stopped = inner
+                .children
+                .iter()
+                .find(|child| matches(child) && child.inner_exclusive_access().stop_notice)
+                .cloned();
+            if let Some(child) = stopped {
+                let status = (19_i32 << 8) | 0x7f;
+                if !exit_code_ptr.is_null()
+                    && !inner
+                        .memory_set
+                        .copy_to_user(exit_code_ptr as usize, &status.to_ne_bytes())
+                {
+                    return -14;
+                }
+                child.inner_exclusive_access().stop_notice = false;
+                return child.getpid() as isize;
+            }
         }
         let result = inner.children.iter().enumerate().find_map(|(idx, child)| {
-            if matches(child) { child.inner_exclusive_access().exit_code.map(|code| (idx, code)) }
-            else { None }
+            if matches(child) {
+                child
+                    .inner_exclusive_access()
+                    .exit_code
+                    .map(|code| (idx, code))
+            } else {
+                None
+            }
         });
         if let Some((idx, code)) = result {
-            if !inner.memory_set.copy_to_user(exit_code_ptr as usize, &code.to_ne_bytes()) {
+            let status = if !inner.linux_abi {
+                code
+            } else if code < 0 {
+                match code {
+                    -2 => 11,
+                    -3 => 4,
+                    _ => -code & 127,
+                }
+            } else {
+                (code & 0xff) << 8
+            };
+            if !(inner.linux_abi && exit_code_ptr.is_null())
+                && !inner
+                    .memory_set
+                    .copy_to_user(exit_code_ptr as usize, &status.to_ne_bytes())
+            {
                 return -1;
             }
-            return inner.children.remove(idx).getpid() as isize;
+            let child = inner.children.remove(idx);
+            let c = child.inner_exclusive_access().ticks;
+            inner.ticks[2] += c[0] + c[2];
+            inner.ticks[3] += c[1] + c[3];
+            return child.getpid() as isize;
         }
-        inner.wait_children.register(pid as usize);
+        if nonblock {
+            return 0;
+        }
+        inner
+            .wait_children
+            .register(if by_group { usize::MAX } else { pid as usize });
         drop(inner);
         drop(process);
         crate::task::block_current_and_run_next();
@@ -83,7 +172,15 @@ pub fn sys_waitpid(pid: isize, exit_code_ptr: *mut i32) -> isize {
 }
 
 pub(crate) fn sys_shm_map(start: usize, len: usize) -> isize {
-    if current_process().inner_exclusive_access().memory_set.shm_map(start, len) { 0 } else { -1 }
+    if current_process()
+        .inner_exclusive_access()
+        .memory_set
+        .shm_map(start, len)
+    {
+        0
+    } else {
+        -1
+    }
 }
 
 /// Write seconds and microseconds to user memory.
@@ -95,7 +192,11 @@ pub fn sys_get_time(ts: *mut TimeVal, _tz: usize) -> isize {
     bytes[word..].copy_from_slice(&(micros % 1_000_000).to_ne_bytes());
 
     let task = current_process();
-    if task.inner_exclusive_access().memory_set.copy_to_user(ts as usize, &bytes) {
+    if task
+        .inner_exclusive_access()
+        .memory_set
+        .copy_to_user(ts as usize, &bytes)
+    {
         0
     } else {
         -1
@@ -160,4 +261,14 @@ pub fn sys_set_priority(priority: isize) -> isize {
     }
     current_task().unwrap().inner_exclusive_access().priority = priority as u64;
     priority
+}
+
+pub(crate) fn linux_getppid() -> isize {
+    let process = current_process();
+    let inner = process.inner_exclusive_access();
+    inner
+        .parent
+        .as_ref()
+        .and_then(|p| p.upgrade())
+        .map_or(0, |p| p.getpid() as isize)
 }

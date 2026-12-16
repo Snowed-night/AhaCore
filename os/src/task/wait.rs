@@ -20,6 +20,12 @@ impl WaitQueue {
             .push_back((key, Arc::downgrade(&current_task().unwrap())));
     }
 
+    /// 可中断等待提前返回时，撤销原队列中的登记。
+    pub(crate) fn unregister_current(&mut self) {
+        let current = Arc::downgrade(&current_task().unwrap());
+        self.tasks.retain(|(_, t)| !Weak::ptr_eq(&current, t));
+    }
+
     pub(crate) fn wake_one(&mut self) -> bool {
         self.wake_one_with(|_| {})
     }

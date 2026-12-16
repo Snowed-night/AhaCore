@@ -8,7 +8,10 @@
 use super::__switch;
 use super::{fetch_task, TaskStatus};
 use super::{TaskContext, TaskControlBlock};
-use crate::eval::{self, sched_stat, thread_trace::{self, Event}};
+use crate::eval::{
+    self, sched_stat,
+    thread_trace::{self, Event},
+};
 use crate::sync::UPSafeCell;
 use crate::timer::get_time_us;
 use crate::trap::TrapContext;
@@ -25,6 +28,7 @@ pub struct Processor {
 
     // 记录当前任务计费起点，用于计算本轮消耗时间。
     run_started_us: Option<usize>,
+    cpu_start: usize,
 }
 
 impl Processor {
@@ -34,6 +38,7 @@ impl Processor {
             current: None,
             idle_task_cx: TaskContext::zero_init(),
             run_started_us: None,
+            cpu_start: 0,
         }
     }
 
@@ -78,13 +83,18 @@ pub fn run_tasks() {
             let now = get_time_us();
             let key = task.key();
             sched_stat::on_dispatch(key, task_inner.level, now);
-            thread_trace::push(key, now, Event::Dispatch {
-                level: task_inner.level,
-                remaining: task_inner.remaining_us,
-            });
+            thread_trace::push(
+                key,
+                now,
+                Event::Dispatch {
+                    level: task_inner.level,
+                    remaining: task_inner.remaining_us,
+                },
+            );
             // release coming task_inner manually
             drop(task_inner);
             // release coming task TCB manually
+            processor.cpu_start = now;
             processor.current = Some(task);
             processor.run_started_us = Some(now);
             // release processor manually
@@ -95,7 +105,9 @@ pub fn run_tasks() {
         } else {
             drop(processor);
             // 仅在调度栈空闲时开启 S 态中断。
-            unsafe { core::arch::asm!("csrsi sstatus, 2", "wfi", "csrci sstatus, 2"); }
+            unsafe {
+                core::arch::asm!("csrsi sstatus, 2", "wfi", "csrci sstatus, 2");
+            }
         }
     }
 }
@@ -120,18 +132,27 @@ pub(super) fn charge_current(now: usize) -> bool {
         return false;
     };
     let elapsed = now.saturating_sub(started);
+    if cfg!(oscomp_runner) {
+        if let Some(p) = task.process.upgrade() {
+            p.inner_exclusive_access().ticks[1] += now.saturating_sub(processor.cpu_start);
+        }
+    }
     let mut inner = task.inner_exclusive_access();
     let before = inner.remaining_us;
     inner.remaining_us = before.saturating_sub(elapsed);
     let key = task.key();
     sched_stat::on_charge(key, elapsed);
     sched_stat::record_overrun(elapsed as u64, before as u64);
-    thread_trace::push(key, now, Event::Charge {
-        level: inner.level,
-        before,
-        elapsed,
-        after: inner.remaining_us,
-    });
+    thread_trace::push(
+        key,
+        now,
+        Event::Charge {
+            level: inner.level,
+            before,
+            elapsed,
+            after: inner.remaining_us,
+        },
+    );
     inner.remaining_us == 0
 }
 
@@ -142,12 +163,16 @@ pub(super) fn restart_accounting() {
         let now = get_time_us();
         sched_stat::on_resume(task.key(), now);
         processor.run_started_us = Some(now);
+        processor.cpu_start = now;
     }
 }
 
 /// Get the current user token(addr of page table)
 pub fn current_user_token() -> usize {
-    super::current_process().inner_exclusive_access().memory_set.token()
+    super::current_process()
+        .inner_exclusive_access()
+        .memory_set
+        .token()
 }
 
 ///Get the mutable reference to trap context of current task
@@ -165,5 +190,18 @@ pub fn schedule(switched_task_cx_ptr: *mut TaskContext) {
     drop(processor);
     unsafe {
         __switch(switched_task_cx_ptr, idle_task_cx_ptr);
+    }
+}
+
+pub(crate) fn account_transition(from_kernel: bool) {
+    if !cfg!(oscomp_runner) {
+        return;
+    }
+    let now = get_time_us();
+    let mut cpu = PROCESSOR.exclusive_access();
+    let elapsed = now.saturating_sub(cpu.cpu_start);
+    cpu.cpu_start = now;
+    if let Some(p) = cpu.current.as_ref().and_then(|t| t.process.upgrade()) {
+        p.inner_exclusive_access().ticks[from_kernel as usize] += elapsed;
     }
 }

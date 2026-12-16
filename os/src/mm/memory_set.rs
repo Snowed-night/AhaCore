@@ -10,12 +10,15 @@ use super::{PhysAddr, PhysPageNum, VirtAddr, VirtPageNum};
 use super::{StepByOne, VPNRange};
 use crate::config::{MEMORY_END, PAGE_SIZE, TRAMPOLINE, TRAP_CONTEXT_BASE, USER_STACK_SIZE};
 use crate::sync::UPSafeCell;
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap,BTreeSet};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::arch::asm;
 use lazy_static::*;
 use riscv::register::satp;
+
+mod linux_elf;
+mod linux_map;
 
 extern "C" {
     fn stext();
@@ -43,6 +46,15 @@ pub struct MemorySet {
     regions: Regions,
     clock: Clock,
     anonymous_pages: BTreeMap<VirtPageNum, Arc<FrameTracker>>,
+    // 文件映射持有打开文件对象，关闭最后一个描述符后仍可写回。
+    file_pages: BTreeMap<VirtPageNum, (Arc<dyn crate::fs::File>, usize)>,
+    // 记录共享段的挂接起点，fork 或删除段标识后仍能分离映射。
+    shm_origins: BTreeMap<VirtPageNum, usize>,
+    // Linux 私有零页在首次写入时按 COW 分离。
+    zero_page: Option<Arc<FrameTracker>>,
+    populate_future: bool,
+    // Sv39 可写页必须可读，另存用户原先请求的写权限。
+    write_only: BTreeSet<VirtPageNum>,
 }
 
 const USER_ADDRESS_END: usize = 1 << 38;
@@ -66,6 +78,11 @@ impl MemorySet {
             regions: Regions::default(),
             clock: Clock::default(),
             anonymous_pages: BTreeMap::new(),
+            file_pages: BTreeMap::new(),
+            shm_origins: BTreeMap::new(),
+            zero_page: None,
+            populate_future: false,
+            write_only: BTreeSet::new(),
         }
     }
     /// Get the page table token
@@ -234,6 +251,28 @@ impl MemorySet {
             ),
             None,
         );
+        // 映射 QEMU 的 Goldfish 实时时钟，供来宾读取墙上时间。
+        #[cfg(oscomp_runner)]
+        memory_set.push(
+            MapArea::new(
+                0x0010_1000usize.into(),
+                0x0010_2000usize.into(),
+                MapType::Identical,
+                MapPermission::R,
+            ),
+            None,
+        );
+        // 输入区位于内核可分配物理内存之外。
+        #[cfg(oscomp_runner)]
+        memory_set.push(
+            MapArea::new(
+                0x9800_0000usize.into(),
+                0xb000_0000usize.into(),
+                MapType::Identical,
+                MapPermission::R,
+            ),
+            None,
+        );
         memory_set.push(MapArea::new(
             0x1000_1000usize.into(), 0x1000_9000usize.into(),
             MapType::Identical, MapPermission::R | MapPermission::W,
@@ -330,6 +369,11 @@ impl MemorySet {
             clock: self.clock.fork(),
             areas: Vec::new(),
             anonymous_pages: BTreeMap::new(),
+            file_pages: self.file_pages.clone(),
+            shm_origins: self.shm_origins.clone(),
+            zero_page: self.zero_page.clone(),
+            populate_future: false,
+            write_only: self.write_only.clone(),
         };
         if !child.page_table.try_map(
             VirtAddr::from(TRAMPOLINE).into(),
@@ -425,6 +469,10 @@ impl MemorySet {
         self.anonymous_pages.clear();
         self.regions = Regions::default();
         self.clock = Clock::default();
+        self.file_pages.clear();
+        self.shm_origins.clear();
+        self.zero_page = None;
+        self.write_only.clear();
     }
 
     /// shrink the area to new_end
@@ -452,12 +500,27 @@ impl MemorySet {
         {
             let new_end = new_end.ceil();
             let old_end = area.vpn_range.get_end();
-            if self.regions.overlaps(old_end, new_end) || VPNRange::new(old_end, new_end).into_iter().any(|vpn| {
+            if new_end.0 < old_end.0 || new_end.0 - old_end.0 > available_frames()
+                || self.regions.overlaps(old_end, new_end)
+                || VPNRange::new(old_end, new_end).into_iter().any(|vpn| {
                 self.page_table.translate(vpn).is_some_and(|pte| pte.is_valid())
             }) {
                 return false;
             }
-            area.append_to(&mut self.page_table, new_end);
+            // 内存不足时保持原堆顶，调用方根据返回地址判断是否成功。
+            let flags = PTEFlags::from_bits_truncate(area.map_perm.bits.into());
+            for vpn in VPNRange::new(old_end, new_end) {
+                let frame = frame_alloc().filter(|f| self.page_table.try_map(vpn, f.ppn, flags));
+                let Some(frame) = frame else {
+                    for old in VPNRange::new(old_end, vpn) {
+                        self.page_table.unmap_and_reclaim(old);
+                        area.data_frames.remove(&old);
+                    }
+                    return false;
+                };
+                area.data_frames.insert(vpn, Arc::new(frame));
+            }
+            area.vpn_range = VPNRange::new(area.vpn_range.get_start(), new_end);
             true
         } else {
             false

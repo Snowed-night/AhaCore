@@ -88,6 +88,10 @@ const AT_FDCWD: usize = -100isize as usize;
 const SYSCALL_VM_STAT: usize = 481;
 
 mod fs;
+pub(crate) mod linux;
+pub(crate) mod linux_fs;
+pub(crate) mod linux_mm;
+pub(crate) mod linux_thread;
 mod process;
 mod thread;
 
@@ -96,72 +100,99 @@ use fs::*;
 use process::*;
 use thread::*;
 /// handle syscall exception with `syscall_id` and other arguments
-pub fn syscall(syscall_id: usize, args: [usize; 5]) -> isize {
+pub fn syscall(syscall_id: usize, args: [usize; 6]) -> isize {
     current_task().unwrap().begin_syscall(syscall_id);
     eval::fs_trace::syscall_enter(syscall_id);
-    let result = match syscall_id {
-        SYSCALL_VM_STAT => crate::task::current_process().inner_exclusive_access().memory_set.vm_stat(args[0]),
-        SYSCALL_WAITPID_STAT => eval::sys_waitpid_stat(args[0] as isize, args[1], args[2]),
-        SYSCALL_SCHED_METRICS => eval::sys_sched_metrics(args[0], args[1], args[2]),
-        SYSCALL_MEM_STAT => eval::sys_mem_stat(args[0], args[1], args[2]),
-        SYSCALL_IPC_METRICS => eval::sys_ipc_metrics(args[0], args[1], args[2]),
-        SYSCALL_FS_METRICS => eval::fs_disk::syscall(args),
-        SYSCALL_IO_METRICS if args[3] == 0 && args[4] == 0 => {
-            eval::io_driver::syscall(args[0], args[1], args[2])
+    // exec 时记录程序使用的 ABI。同号调用的参数和返回值由各自的分发表解释。
+    let linux = crate::task::current_process()
+        .inner_exclusive_access()
+        .linux_abi;
+    let result = if linux {
+        let ans = linux_fs::dispatch(syscall_id, args)
+            .or_else(|| linux_mm::dispatch(syscall_id, args))
+            .unwrap_or_else(|| linux::dispatch(syscall_id, args));
+        if option_env!("OSCOMP_TRACE").is_some() {
+            println!(
+                "[sc {}] {} {:x?} -> {}",
+                crate::task::current_process().getpid(),
+                syscall_id,
+                args,
+                ans
+            );
         }
-        SYSCALL_OPENAT => crate::fs::durable::open(args[1], args[2]),
-        SYSCALL_MKDIRAT => crate::fs::durable::mkdir(args[1]),
-        SYSCALL_CHDIR => crate::fs::durable::chdir(args[0]),
-        SYSCALL_UNLINKAT if args[0] == AT_FDCWD && args[2] == 0 => crate::fs::durable::unlink(args[1]),
-        SYSCALL_SYMLINKAT if args[1] == AT_FDCWD => crate::fs::durable::add_link(args[0], args[2], true),
-        SYSCALL_LINKAT if args[0] == AT_FDCWD && args[2] == AT_FDCWD && args[4] == 0 => {
-            crate::fs::durable::add_link(args[1], args[3], false)
-        }
-        SYSCALL_SHM_MAP => {
-            let result = eval::with_shm_map_fault(args[0], args[1], || sys_shm_map(args[0], args[1]));
-            if result == 0 {
-                eval::shm_map_ok();
+        ans
+    } else {
+        match syscall_id {
+            SYSCALL_VM_STAT => crate::task::current_process()
+                .inner_exclusive_access().memory_set.vm_stat(args[0]),
+            1000 if cfg!(oscomp_runner) => linux::runner_config(args[0], args[1]),
+            SYSCALL_WAITPID_STAT => eval::sys_waitpid_stat(args[0] as isize, args[1], args[2]),
+            SYSCALL_SCHED_METRICS => eval::sys_sched_metrics(args[0], args[1], args[2]),
+            SYSCALL_MEM_STAT => eval::sys_mem_stat(args[0], args[1], args[2]),
+            SYSCALL_IPC_METRICS => eval::sys_ipc_metrics(args[0], args[1], args[2]),
+            SYSCALL_FS_METRICS => eval::fs_disk::syscall(args[..5].try_into().unwrap()),
+            SYSCALL_IO_METRICS if args[3] == 0 && args[4] == 0 => {
+                eval::io_driver::syscall(args[0], args[1], args[2])
             }
-            result
+            SYSCALL_OPENAT => crate::fs::durable::open(args[1], args[2]),
+            SYSCALL_MKDIRAT => crate::fs::durable::mkdir(args[1]),
+            SYSCALL_CHDIR => crate::fs::durable::chdir(args[0]),
+            SYSCALL_UNLINKAT if args[0] == AT_FDCWD && args[2] == 0 => {
+                crate::fs::durable::unlink(args[1])
+            }
+            SYSCALL_SYMLINKAT if args[1] == AT_FDCWD => {
+                crate::fs::durable::add_link(args[0], args[2], true)
+            }
+            SYSCALL_LINKAT if args[0] == AT_FDCWD && args[2] == AT_FDCWD && args[4] == 0 => {
+                crate::fs::durable::add_link(args[1], args[3], false)
+            }
+            SYSCALL_SHM_MAP => {
+                let result =
+                    eval::with_shm_map_fault(args[0], args[1], || sys_shm_map(args[0], args[1]));
+                if result == 0 {
+                    eval::shm_map_ok();
+                }
+                result
+            }
+            SYSCALL_DUP => sys_dup(args[0]),
+            SYSCALL_CLOSE => sys_close(args[0]),
+            SYSCALL_PIPE => sys_pipe(args[0]),
+            SYSCALL_SLEEP => {
+                crate::timer::sleep(args[0]);
+                0
+            }
+            SYSCALL_GETTID => crate::task::current_task().unwrap().tid as isize,
+            SYSCALL_THREAD_CREATE => sys_thread_create(args[0], args[1]),
+            SYSCALL_WAITTID => sys_waittid(args[0]),
+            SYSCALL_MUTEX_CREATE => sys_mutex_create(args[0] != 0),
+            SYSCALL_MUTEX_LOCK => sys_mutex_lock(args[0]),
+            SYSCALL_MUTEX_UNLOCK => sys_mutex_unlock(args[0]),
+            SYSCALL_SEMAPHORE_CREATE => sys_semaphore_create(args[0]),
+            SYSCALL_SEMAPHORE_UP => sys_semaphore_up(args[0]),
+            SYSCALL_SEMAPHORE_DOWN => sys_semaphore_down(args[0]),
+            SYSCALL_CONDVAR_CREATE => sys_condvar_create(),
+            SYSCALL_CONDVAR_SIGNAL => sys_condvar_signal(args[0]),
+            SYSCALL_CONDVAR_WAIT => sys_condvar_wait(args[0], args[1]),
+            SYSCALL_READ => eval::pipe_fd::observe(args[0], true, || {
+                sys_read(args[0], args[1] as *const u8, args[2])
+            }),
+            SYSCALL_WRITE => eval::pipe_fd::observe(args[0], false, || {
+                sys_write(args[0], args[1] as *const u8, args[2])
+            }),
+            SYSCALL_EXIT => sys_exit(args[0] as i32),
+            SYSCALL_YIELD => sys_yield(),
+            SYSCALL_GETPID => sys_getpid(),
+            SYSCALL_FORK => sys_fork(0),
+            SYSCALL_EXEC => sys_exec(args[0] as *const u8, args[1], args[2]),
+            SYSCALL_WAITPID => sys_waitpid(args[0] as isize, args[1] as *mut i32, false),
+            SYSCALL_GET_TIME => sys_get_time(args[0] as *mut TimeVal, args[1]),
+            SYSCALL_MMAP => sys_mmap(args[0], args[1], args[2]),
+            SYSCALL_MUNMAP => sys_munmap(args[0], args[1]),
+            SYSCALL_SBRK => sys_sbrk(args[0] as i32),
+            SYSCALL_SPAWN => sys_spawn(args[0] as *const u8),
+            SYSCALL_SET_PRIORITY => sys_set_priority(args[0] as isize),
+            _ => -1,
         }
-        SYSCALL_DUP => sys_dup(args[0]),
-        SYSCALL_CLOSE => sys_close(args[0]),
-        SYSCALL_PIPE => sys_pipe(args[0]),
-        SYSCALL_SLEEP => {
-            crate::timer::sleep(args[0]);
-            0
-        }
-        SYSCALL_GETTID => crate::task::current_task().unwrap().tid as isize,
-        SYSCALL_THREAD_CREATE => sys_thread_create(args[0], args[1]),
-        SYSCALL_WAITTID => sys_waittid(args[0]),
-        SYSCALL_MUTEX_CREATE => sys_mutex_create(args[0] != 0),
-        SYSCALL_MUTEX_LOCK => sys_mutex_lock(args[0]),
-        SYSCALL_MUTEX_UNLOCK => sys_mutex_unlock(args[0]),
-        SYSCALL_SEMAPHORE_CREATE => sys_semaphore_create(args[0]),
-        SYSCALL_SEMAPHORE_UP => sys_semaphore_up(args[0]),
-        SYSCALL_SEMAPHORE_DOWN => sys_semaphore_down(args[0]),
-        SYSCALL_CONDVAR_CREATE => sys_condvar_create(),
-        SYSCALL_CONDVAR_SIGNAL => sys_condvar_signal(args[0]),
-        SYSCALL_CONDVAR_WAIT => sys_condvar_wait(args[0], args[1]),
-        SYSCALL_READ => eval::pipe_fd::observe(args[0], true, || {
-            sys_read(args[0], args[1] as *const u8, args[2])
-        }),
-        SYSCALL_WRITE => eval::pipe_fd::observe(args[0], false, || {
-            sys_write(args[0], args[1] as *const u8, args[2])
-        }),
-        SYSCALL_EXIT => sys_exit(args[0] as i32),
-        SYSCALL_YIELD => sys_yield(),
-        SYSCALL_GETPID => sys_getpid(),
-        SYSCALL_FORK => sys_fork(),
-        SYSCALL_EXEC => sys_exec(args[0] as *const u8),
-        SYSCALL_WAITPID => sys_waitpid(args[0] as isize, args[1] as *mut i32),
-        SYSCALL_GET_TIME => sys_get_time(args[0] as *mut TimeVal, args[1]),
-        SYSCALL_MMAP => sys_mmap(args[0], args[1], args[2]),
-        SYSCALL_MUNMAP => sys_munmap(args[0], args[1]),
-        SYSCALL_SBRK => sys_sbrk(args[0] as i32),
-        SYSCALL_SPAWN => sys_spawn(args[0] as *const u8),
-        SYSCALL_SET_PRIORITY => sys_set_priority(args[0] as isize),
-        _ => -1,
     };
     let operation = match syscall_id {
         SYSCALL_OPENAT if result >= 0 => Some(eval::fs_disk::Operation::Open),

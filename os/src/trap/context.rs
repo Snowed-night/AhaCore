@@ -17,6 +17,8 @@ pub struct TrapContext {
     pub kernel_sp: usize,
     /// Virtual address of trap handler entry point in kernel
     pub trap_handler: usize,
+    /// 保存当前线程的浮点寄存器和浮点控制状态。
+    pub fp: [usize; 33],
 }
 
 impl TrapContext {
@@ -37,6 +39,7 @@ impl TrapContext {
         sstatus.set_spp(SPP::User);
         let mut cx = Self {
             x: [0; 32],
+            fp: [0; 33],
             sstatus,
             sepc: entry,  // entry point of app
             kernel_satp,  // addr of page table

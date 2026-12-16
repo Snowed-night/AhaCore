@@ -24,3 +24,16 @@ pub use durable::DurableFs;
 pub use efs::EasyFileSystem;
 use layout::*;
 pub use vfs::Inode;
+
+/// 记录路径解析的结果，便于调用方区分不同的失败原因。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lookup {
+    /// 找到目标 inode。
+    Node(u32),
+    /// 路径分量不存在。
+    Missing,
+    /// 路径中需要目录的位置遇到了普通文件。
+    NotDirectory,
+    /// 跟随符号链接的次数超过上限。
+    TooManyLinks,
+}

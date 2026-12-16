@@ -20,4 +20,4 @@ pub const TRAP_CONTEXT_BASE: usize = TRAMPOLINE - PAGE_SIZE;
 /// QEMU virt timebase-frequency from the device tree (Hz).
 pub const CLOCK_FREQ: usize = 10_000_000;
 /// the physical memory end
-pub const MEMORY_END: usize = 0x88000000;
+pub const MEMORY_END: usize = if cfg!(oscomp_runner) { 0x98000000 } else { 0x88000000 };

@@ -1,0 +1,17 @@
+[package]
+name = "contest_runner"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "contest_runner"
+path = "contest_runner.rs"
+
+[dependencies]
+user_lib = { path = "../user" }
+
+[profile.release]
+opt-level = "z"
+strip = true
+lto = true

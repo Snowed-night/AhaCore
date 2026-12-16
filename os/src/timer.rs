@@ -4,7 +4,7 @@ use crate::config::CLOCK_FREQ;
 use crate::sbi::set_timer;
 use riscv::register::time;
 mod sleep;
-pub(crate) use sleep::{sleep, wake_expired};
+pub(crate) use sleep::{sleep, sleep_until_us, wake_expired};
 /// The number of ticks per second
 pub(crate) const TICKS_PER_SEC: usize = 100;
 /// The number of milliseconds per second
@@ -39,7 +39,23 @@ pub fn get_time_us() -> usize {
     time::read() / TICKS_PER_US
 }
 
+static NEXT_TICK: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+
 /// Set the next timer interrupt
 pub fn set_next_trigger() {
-    set_timer(get_time() + CLOCK_FREQ / TICKS_PER_SEC);
+    let now = get_time();
+    let mut tick = now + CLOCK_FREQ / TICKS_PER_SEC;
+    if cfg!(oscomp_runner) {
+        let old = NEXT_TICK.load(core::sync::atomic::Ordering::Relaxed);
+        if old > now {
+            tick = old;
+        }
+        NEXT_TICK.store(tick, core::sync::atomic::Ordering::Relaxed);
+    }
+    set_timer(tick);
+}
+pub(crate) fn rearm_sleepers() {
+    if cfg!(oscomp_runner) {
+        sleep::arm_earlier();
+    }
 }

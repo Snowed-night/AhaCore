@@ -96,9 +96,13 @@ impl MemorySet {
             return None;
         }
         if flags.contains(PTEFlags::W) {
-            if !flags.contains(PTEFlags::A) {
-                self.page_table
-                    .replace_leaf(vpn, pte.ppn(), flags | PTEFlags::A);
+            // 内核通过物理地址写回，硬件不会替用户页表设置访问位和脏位。
+            let mut updated = flags | PTEFlags::A;
+            if flags.contains(PTEFlags::SHARED) {
+                updated |= PTEFlags::D;
+            }
+            if updated != flags {
+                self.page_table.replace_leaf(vpn, pte.ppn(), updated);
             }
             return Some(pte.ppn());
         }

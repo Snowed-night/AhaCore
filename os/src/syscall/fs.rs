@@ -2,7 +2,7 @@
 use crate::task::current_process;
 use alloc::sync::Arc;
 
-fn file(fd: usize) -> Option<Arc<dyn crate::fs::File>> {
+pub(super) fn file(fd: usize) -> Option<Arc<dyn crate::fs::File>> {
     current_process()
         .inner_exclusive_access()
         .fd_table
@@ -54,10 +54,10 @@ pub(crate) fn sys_pipe(out: usize) -> isize {
     let read_fd = inner.add_file(read);
     let write_fd = inner.add_file(write);
     let mut bytes = [0; 2 * core::mem::size_of::<usize>()];
-    let (a, b) = bytes.split_at_mut(core::mem::size_of::<usize>());
-    a.copy_from_slice(&read_fd.to_ne_bytes());
-    b.copy_from_slice(&write_fd.to_ne_bytes());
-    if inner.memory_set.copy_to_user(out, &bytes) {
+    let width = if inner.linux_abi { 4 } else { core::mem::size_of::<usize>() };
+    bytes[..width].copy_from_slice(&read_fd.to_le_bytes()[..width]);
+    bytes[width..2 * width].copy_from_slice(&write_fd.to_le_bytes()[..width]);
+    if inner.memory_set.copy_to_user(out, &bytes[..2 * width]) {
         return 0;
     }
     let read = inner.fd_table[read_fd].take();

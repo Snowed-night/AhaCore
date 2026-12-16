@@ -16,7 +16,7 @@ __alltraps:
     sd x1, 1*8(sp)
     # skip sp(x2), we will save it later
     sd x3, 3*8(sp)
-    # skip tp(x4), application does not use it
+    sd x4, 4*8(sp)
     # save x5~x31
     .set n, 5
     .rept 27
@@ -28,6 +28,47 @@ __alltraps:
     csrr t1, sepc
     sd t0, 32*8(sp)
     sd t1, 33*8(sp)
+    .option push
+    .option arch, +d
+    li t2, 0x6000
+    and t2, t0, t2
+    beqz t2, 1f
+    frcsr t2
+    sd t2, 552(sp)
+    fsd f0, 296(sp)
+    fsd f1, 304(sp)
+    fsd f2, 312(sp)
+    fsd f3, 320(sp)
+    fsd f4, 328(sp)
+    fsd f5, 336(sp)
+    fsd f6, 344(sp)
+    fsd f7, 352(sp)
+    fsd f8, 360(sp)
+    fsd f9, 368(sp)
+    fsd f10, 376(sp)
+    fsd f11, 384(sp)
+    fsd f12, 392(sp)
+    fsd f13, 400(sp)
+    fsd f14, 408(sp)
+    fsd f15, 416(sp)
+    fsd f16, 424(sp)
+    fsd f17, 432(sp)
+    fsd f18, 440(sp)
+    fsd f19, 448(sp)
+    fsd f20, 456(sp)
+    fsd f21, 464(sp)
+    fsd f22, 472(sp)
+    fsd f23, 480(sp)
+    fsd f24, 488(sp)
+    fsd f25, 496(sp)
+    fsd f26, 504(sp)
+    fsd f27, 512(sp)
+    fsd f28, 520(sp)
+    fsd f29, 528(sp)
+    fsd f30, 536(sp)
+    fsd f31, 544(sp)
+1:
+    .option pop
     # read user stack from sscratch and save it in TrapContext
     csrr t2, sscratch
     sd t2, 2*8(sp)
@@ -56,7 +97,46 @@ __restore:
     ld t1, 33*8(sp)
     csrw sstatus, t0
     csrw sepc, t1
-    # restore general purpose registers except x0/sp/tp
+    .option push
+    .option arch, +d
+    li t2, 0x6000
+    csrs sstatus, t2
+    ld t2, 552(sp)
+    fscsr t2
+    fld f0, 296(sp)
+    fld f1, 304(sp)
+    fld f2, 312(sp)
+    fld f3, 320(sp)
+    fld f4, 328(sp)
+    fld f5, 336(sp)
+    fld f6, 344(sp)
+    fld f7, 352(sp)
+    fld f8, 360(sp)
+    fld f9, 368(sp)
+    fld f10, 376(sp)
+    fld f11, 384(sp)
+    fld f12, 392(sp)
+    fld f13, 400(sp)
+    fld f14, 408(sp)
+    fld f15, 416(sp)
+    fld f16, 424(sp)
+    fld f17, 432(sp)
+    fld f18, 440(sp)
+    fld f19, 448(sp)
+    fld f20, 456(sp)
+    fld f21, 464(sp)
+    fld f22, 472(sp)
+    fld f23, 480(sp)
+    fld f24, 488(sp)
+    fld f25, 496(sp)
+    fld f26, 504(sp)
+    fld f27, 512(sp)
+    fld f28, 520(sp)
+    fld f29, 528(sp)
+    fld f30, 536(sp)
+    fld f31, 544(sp)
+    .option pop
+    ld x4, 4*8(sp)
     ld x1, 1*8(sp)
     ld x3, 3*8(sp)
     .set n, 5

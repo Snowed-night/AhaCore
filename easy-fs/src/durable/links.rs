@@ -16,9 +16,13 @@ const MAX_LINKS: u32 = 0x00ff_ffff;
 const MAX_FOLLOWS: usize = 16;
 const MAX_TARGET: usize = 255;
 
+mod linux;
+
 enum PathEnd {
     Existing(u32),
     Missing(u32, String),
+    NotDirectory,
+    TooManyLinks,
 }
 
 #[derive(Default)]
@@ -49,20 +53,23 @@ impl DurableFs {
             return Err(IoError::Invalid);
         }
         let mut free = dir.size;
-        let mut buf = [0; DIRENT_SIZE];
-        for pos in (0..dir.size).step_by(DIRENT_SIZE) {
-            self.read_inode(changes, &dir, pos, &mut buf)?;
-            let end = buf[..28]
-                .iter()
-                .position(|&b| b == 0)
-                .ok_or(IoError::Invalid)?;
-            if end == 0 {
-                free = free.min(pos);
-            } else if &buf[..end] == name.as_bytes() {
-                return Ok((
-                    pos,
-                    Some(u32::from_le_bytes([buf[28], buf[29], buf[30], buf[31]])),
-                ));
+        // 每个目录块保存 16 个目录项，扫描时每块只读一次。
+        // 最后一块仅检查目录有效长度内的字节。
+        for base in (0..dir.size).step_by(BLOCK_SZ) {
+            let id = self.data_id(changes, &dir, base / BLOCK_SZ)?;
+            let block = self.read_block(changes, id)?;
+            let used = (dir.size - base).min(BLOCK_SZ);
+            for (i, buf) in block[..used].chunks_exact(DIRENT_SIZE).enumerate() {
+                let pos = base + i * DIRENT_SIZE;
+                let end = buf[..28]
+                    .iter()
+                    .position(|&b| b == 0)
+                    .ok_or(IoError::Invalid)?;
+                if end == 0 {
+                    free = free.min(pos);
+                } else if &buf[..end] == name.as_bytes() {
+                    return Ok((pos, Some(get(&block, i * DIRENT_SIZE + 28))));
+                }
             }
         }
         Ok((free, None))
@@ -88,7 +95,7 @@ impl DurableFs {
         let mut follows = 0;
         while let Some(name) = parts.pop_front() {
             if self.inode(changes, dir)?.kind != DIRECTORY {
-                return Err(IoError::Invalid);
+                return Ok(PathEnd::NotDirectory);
             }
             if name == "." || (name == ".." && dir == 0) {
                 continue;
@@ -106,7 +113,10 @@ impl DurableFs {
                 continue;
             }
             follows += 1;
-            if follows > MAX_FOLLOWS || inode.size == 0 || inode.size > MAX_TARGET {
+            if follows > MAX_FOLLOWS {
+                return Ok(PathEnd::TooManyLinks);
+            }
+            if inode.size == 0 || inode.size > MAX_TARGET {
                 return Err(IoError::Invalid);
             }
             let mut bytes = alloc::vec![0; inode.size];
@@ -123,7 +133,7 @@ impl DurableFs {
             }
         }
         if final_dir && self.inode(changes, dir)?.kind != DIRECTORY {
-            return Err(IoError::Invalid);
+            return Ok(PathEnd::NotDirectory);
         }
         Ok(PathEnd::Existing(dir))
     }
@@ -137,7 +147,7 @@ impl DurableFs {
     ) -> Result<u32, IoError> {
         match self.path_end(changes, cwd, path, follow_last)? {
             PathEnd::Existing(id) => Ok(id),
-            PathEnd::Missing(_, _) => Err(IoError::Invalid),
+            PathEnd::Missing(_, _) | PathEnd::NotDirectory | PathEnd::TooManyLinks => Err(IoError::Invalid),
         }
     }
 
@@ -147,6 +157,7 @@ impl DurableFs {
         self.transaction(|changes| match self.path_end(changes, cwd, path, true)? {
             PathEnd::Existing(id) => Ok(id),
             PathEnd::Missing(parent, leaf) => self.make_node(changes, parent, &leaf, REGULAR, &[]),
+            PathEnd::NotDirectory | PathEnd::TooManyLinks => Err(IoError::Invalid),
         })
     }
 
@@ -255,6 +266,10 @@ impl DurableFs {
         if inode.kind != REGULAR || inode.links == 0 {
             return Err(IoError::Invalid);
         }
+        Ok(self.pin(id))
+    }
+
+    fn pin(&self, id: u32) -> Arc<()> {
         let mut state = self.open_inodes.lock();
         let pin = state
             .pins
@@ -262,7 +277,7 @@ impl DurableFs {
             .and_then(Weak::upgrade)
             .unwrap_or_else(|| Arc::new(()));
         state.pins.insert(id, Arc::downgrade(&pin));
-        Ok(pin)
+        pin
     }
 
     /// 删除目录项，最后一个名字消失后仍保留打开文件的内容。

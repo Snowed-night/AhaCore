@@ -75,7 +75,7 @@ const WRITE_ONLY: usize = 1;
 const CREATE: usize = 1 << 9;
 
 lazy_static! {
-    static ref FILESYSTEM: Option<SleepRwLock<DurableFs>> = {
+    pub(crate) static ref FILESYSTEM: Option<SleepRwLock<DurableFs>> = {
         let mounted = device().ok_or(IoError::Unsupported)
             .and_then(|disk| DurableFs::mount_with_yield(Arc::new(ObservedDisk { disk, journal_start: AtomicU32::new(0) }), io_driver::transaction_yield));
         mounted.ok().map(SleepRwLock::new)

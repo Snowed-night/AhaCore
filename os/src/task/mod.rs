@@ -44,7 +44,7 @@ pub(crate) use task::{TaskControlBlock, TaskStatus};
 pub use context::TaskContext;
 pub use id::{kstack_alloc, pid_alloc, KernelStack, PidHandle};
 pub(crate) use manager::add_task;
-pub(crate) use processor::{current_task, take_current_task};
+pub(crate) use processor::{current_task, take_current_task,account_transition};
 pub use processor::{
     current_trap_cx, current_user_token, run_tasks, schedule, Processor,
 };
@@ -219,12 +219,17 @@ pub(crate) fn wakeup_task(task: Arc<TaskControlBlock>) -> bool {
 }
 
 pub(crate) fn exit_current_and_run_next(exit_code: i32) -> ! {
+    if current_process().inner_exclusive_access().linux_abi {
+        crate::syscall::linux_thread::clear_tid();
+        if current_task().unwrap().tid==0 {crate::syscall::linux_mm::flush_all();}
+    }
     let now = get_time_us();
     charge_current(now);
     let task = take_current_task().unwrap();
     let process = task.process.upgrade().unwrap();
     let pid = process.getpid();
     if pid == IDLE_PID && task.tid == 0 {
+        if cfg!(oscomp_runner) && exit_code == 0 { crate::sbi::shutdown(); }
         panic!("All applications completed: {}", exit_code);
     }
     {
@@ -268,7 +273,9 @@ pub(crate) fn exit_current_and_run_next(exit_code: i32) -> ! {
             }
         }
         if let Some(parent) = parent {
-            parent.inner_exclusive_access().wait_children.wake_matching(pid);
+            let mut parent=parent.inner_exclusive_access();
+            if parent.linux_abi {parent.pending|=1u64<<16;}
+            parent.wait_children.wake_matching(pid);
         }
     } else {
         drop(inner);
@@ -283,7 +290,7 @@ pub(crate) fn exit_current_and_run_next(exit_code: i32) -> ! {
 
 lazy_static! {
     static ref INITPROC: Arc<ProcessControlBlock> =
-        ProcessControlBlock::new(get_app_data_by_name("ch5b_initproc").unwrap());
+        ProcessControlBlock::new(get_app_data_by_name(if cfg!(oscomp_runner) { "contest_runner" } else { "ch5b_initproc" }).unwrap());
 }
 
 pub(crate) fn add_initproc() {
