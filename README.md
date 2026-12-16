@@ -12,6 +12,8 @@
 
 项目从 LearningOS 的 `ch5` 内核起步。学生依次实现进程管理、内存管理、进程通信、文件系统与设备 I/O，再用对照测试观察每项机制改变了哪些行为。[rCore-Tutorial-Guide](https://learningos.cn/rCore-Tutorial-Guide/)
 
+本分支在 Lab 5 参考实现上保留五个实验，另提供 [国赛 RV64 内核构建、运行与评分说明](oscomp/README.md)。
+
 ## 实验内容
 
 | 实验 | 核心内容 | 实验指导 | 实验代码 | 参考实现 |

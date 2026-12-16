@@ -1,0 +1,337 @@
+"""把原始 ELF 和命令清单交给来宾，主机只负责准备输入、收集串口和判分。"""
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import struct
+import subprocess as sp
+import sys
+from pathlib import Path
+
+here = Path(__file__).resolve().parent
+root = Path(os.environ["OSCOMP_HOME"]).resolve()
+sys.path.insert(0, str(root / "tools"))
+os.chdir(root)
+
+
+def sha(b):
+    return hashlib.sha256(b).hexdigest()
+
+
+def interp(b):
+    """从 ELF 程序头读解释器，仅在动态段声明依赖时加载。"""
+    if b[:4] != b"\x7fELF":
+        return ""
+    off = struct.unpack_from("<Q", b, 32)[0]
+    ents, count = struct.unpack_from("<HH", b, 54)
+    name = ""
+    needed = False
+    for j in range(count):
+        t, _, pos, _, _, n, _, _ = struct.unpack_from("<II6Q", b, off + ents * j)
+        if t == 3:
+            name = b[pos : pos + n].rstrip(b"\0").decode()
+        if t == 2:
+            for k in range(pos, pos + n, 16):
+                tag, val = struct.unpack_from("<QQ", b, k)
+                if tag == 0:
+                    break
+                if tag == 1:
+                    needed = True
+    return name if needed else ""
+
+
+def pack(out, group, items, unix_data=False, supply=None, exec_scripts=()):
+    # 清单保存来宾路径、工作目录和原始参数，宿主机不解释 shell 命令。
+    suite, lib = group.rsplit("-", 1)
+    base = root / "image" / lib
+    commands = [("@" if items[0]["id"] == "@script" else "") + group]
+    paths = {}
+    for row in items:
+        fields = [
+            row["id"],
+            row.get("prefix", ""),
+            row.get("label", row["id"]),
+            row["cwd"] + "\0",
+            row["argv"][0] + "\0",
+            "\0".join(row["argv"]) + "\0",
+        ]
+        assert all("\n" not in a and "\x1e" not in a for a in fields), fields
+        commands.append("\x1e".join(fields))
+    for p in sorted(base.iterdir()):
+        if p.is_file() and (
+            not p.read_bytes().startswith(b"\x7fELF")
+            or p.suffix == ".so"
+            or any(p.name == Path(row["argv"][0]).name for row in items)
+            or p.name
+            in ("busybox", "hello", "lua", "entry-static.exe", "entry-dynamic.exe", "runtest.exe")
+            or any(p.name in row["command"] for row in items)
+            or suite in ["unixbench", "lmbench"]
+            or items[0]["id"] == "@script"
+        ):
+            paths[f"/{lib}/{p.name}"] = p
+    for p in (base / "lib").iterdir():
+        if p.is_file():
+            paths[f"/lib/{p.name}"] = paths[f"/{lib}/lib/{p.name}"] = p
+    if lib == "musl":
+        paths["/lib/ld-musl-riscv64-sf.so.1"] = base / "lib/libc.so"
+        paths["/lib/ld-musl-riscv64.so.1"] = base / "lib/libc.so"
+    for k in [
+        "/bin/busybox",
+        "/busybox",
+        "/bin/sh",
+        "/bin/ash",
+        "/bin/ls",
+        "/bin/sleep",
+        "/bin/cat",
+        "/bin/echo",
+        "/bin/rm",
+        "/bin/true",
+        "/bin/false",
+        "/bin/cp",
+        "/bin/grep",
+        "/bin/sort",
+        "/bin/awk",
+        "/bin/wc",
+        "/bin/sed",
+        "/bin/date",
+        "/bin/mkdir",
+        "/usr/bin/sort",
+    ]:
+        paths[k] = base / "busybox"
+    if unix_data:
+        assert suite == "unixbench"
+        extra = root / "tools/fixtures/unixbench/sort.src"
+        assert (
+            sha(extra.read_bytes())
+            == "1feb22f7597b95f7e37f41c36bfe0b713f68cd37666b3125df01e01a875cdf81"
+        )
+        paths[f"/{lib}/sort.src"] = extra
+    if suite == "lmbench":
+        paths["/code/lmbench_src/bin/build/lmbench_all"] = base / "lmbench_all"
+    if suite == "basic":
+        for p in (base / "basic").iterdir():
+            if p.is_file() and p.name != "text.txt":
+                paths[f"/{lib}/basic/{p.name}"] = p
+    if suite == "ltp":
+        metadata = json.loads((base / "ltp/metadata/ltp.json").read_text())["tests"]
+        for row in items:
+            p = (base / row["argv"][0]).resolve()
+            for name in metadata.get(row["id"], {}).get("resource_files", []):
+                # 部分 LTP 元数据保留了宏名，辅助程序与测例放在同一目录。
+                if name == "TEST_APP":
+                    name = row["id"] + "_child"
+                q = (p.parent / name).resolve()
+                if q.is_file() and q.parent == p.parent:
+                    paths[f"/{lib}/" + str(q.relative_to(base))] = q
+                    paths[f"/{lib}/" + q.name] = q
+            if p.is_file():
+                paths[f"/{lib}/" + str(p.relative_to(base))] = p
+    if supply:
+        if group != "libctest-glibc":
+            raise ValueError("glibc LibcTest only")
+        extra = root / "followup16/lib/overlay"
+        for section in (
+            ["lib", "usr"] if supply == "both" else ["lib" if supply == "unwind" else "usr"]
+        ):
+            entries = sorted(p for p in (extra / section).rglob("*") if p.is_file())
+            if not entries:
+                raise FileNotFoundError(extra / section)
+            for p in entries:
+                name = "/" + str(p.relative_to(extra))
+                if name in paths:
+                    raise ValueError("Cannot replace " + name)
+                paths[name] = p
+    grants = set()
+    for script in exec_scripts:
+        path = f"/{lib}/{script}"
+        # 只改变本次来宾目录项的执行位，原始脚本内容和工作区权限保持不变。
+        if path not in paths or not paths[path].read_bytes().startswith(b"#!"):
+            raise ValueError("Expected a packaged script with a shebang")
+        grants.add(path)
+    table = []
+    hashes = {}
+    with (out / "archive").open("wb") as f:
+        # 预留索引区。别名共享同一段文件数据，权限仍按各自的路径记录。
+        f.seek(262144)
+        unique = {}
+
+        def add(name, data):
+            h = sha(data)
+            if h not in unique:
+                pos = f.tell()
+                unique[h] = pos
+                f.write(data)
+                f.write(b"\0" * (-len(data) % 16))
+            if name[0] == "/":
+                hashes[name] = h
+            table.append(f"{name}\t{unique[h]}\t{len(data)}\t{interp(data)}\n")
+
+        for name, path in paths.items():
+            add(name, path.read_bytes())
+        add(
+            "@executable",
+            "\n".join(
+                k for k, v in paths.items() if k in grants or v.stat().st_mode & 0o111
+            ).encode(),
+        )
+        add("@commands", "\n".join(commands).encode())
+        add("@random", os.urandom(1024 * 1024))
+
+        assert f.tell() < 0x18000000
+        header = "".join(table).encode()
+        assert len(header) + 16 <= 262144
+        f.seek(0)
+        f.write(b"OSCRV002" + struct.pack("<Q", len(header)) + header)
+    (out / "inputs.json").write_text(json.dumps(hashes, indent=2))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("group")
+    ap.add_argument("name")
+    ap.add_argument("ids", nargs="*")
+    ap.add_argument("--timeout", type=float, default=10)
+    ap.add_argument("--diag", nargs=argparse.REMAINDER)
+    ap.add_argument("--kernel", default=here / "target/kernel-rv")
+    ap.add_argument("--direct", action="store_true")
+    ap.add_argument("--script", action="store_true")
+    ap.add_argument("--unix-data", action="store_true")
+    ap.add_argument("--no-score", action="store_true")
+    ap.add_argument("--supply", choices=["unwind", "locale", "both"])
+    ap.add_argument("--prepare-exec", action="store_true")
+    ap.add_argument("--exec-script", action="append", default=[])
+    args = ap.parse_args()
+    m = json.loads(Path("manifest.json").read_text())[args.group]
+    items = [x for x in m if not args.ids or x["id"] in args.ids]
+    if args.diag:
+        items = [
+            dict(id="diagnostic", cwd=m[0]["cwd"], command=" ".join(args.diag), argv=args.diag)
+        ]
+    if args.script:
+        suite, lib = args.group.rsplit("-", 1)
+        if suite not in [
+            "basic",
+            "busybox",
+            "lua",
+            "libctest",
+            "libcbench",
+            "lmbench",
+            "iozone",
+            "unixbench",
+            "cyclictest",
+            "iperf",
+            "netperf",
+        ]:
+            raise ValueError("Requires an explicit selection for this suite")
+        name = "./" + suite + "_testcode.sh"
+        items = [
+            dict(
+                id="@script",
+                cwd="/" + lib,
+                command="./busybox sh " + name,
+                argv=["./busybox", "sh", name],
+            )
+        ]
+    if args.prepare_exec:
+        if not args.group.startswith("lmbench-") or [i["id"] for i in items] != ["lat_proc-exec"]:
+            raise ValueError("Use with lmbench-<libc> lat_proc-exec")
+        items.insert(0, next(i for i in m if i["id"] == "setup-cp"))
+    if args.direct:
+        for row in items:
+            row["argv"] = row.get("direct_argv", row["argv"])
+    assert items and (
+        args.diag or not args.ids or len(items) == len(args.ids) + int(args.prepare_exec)
+    )
+    if not re.fullmatch(r"[a-zA-Z0-9_-][a-zA-Z0-9._-]*", args.name):
+        ap.error("invalid run name")
+    out = Path("results") / args.name
+    out.mkdir(parents=True)
+    pack(out, args.group, items, args.unix_data, args.supply, args.exec_script)
+    kernel = Path(args.kernel)
+    kh = sha(kernel.read_bytes())
+    (out / "selected.json").write_text(json.dumps(items, indent=2))
+    (out / "params.json").write_text(
+        json.dumps(
+            dict(
+                group=args.group,
+                selected=[x["id"] for x in items],
+                kernel=kh,
+                disk=sha(Path("bin/large-disk.img").read_bytes()),
+                limit=args.timeout,
+                script=args.script,
+                unix_data=args.unix_data,
+                exec_scripts=args.exec_script,
+                supply=args.supply,
+                prepare_exec=args.prepare_exec,
+                diagnostic=bool(
+                    args.supply
+                    or args.prepare_exec
+                    or args.diag
+                    or args.direct
+                    or args.unix_data
+                    or args.exec_script
+                ),
+            )
+        )
+    )
+    shutil.copyfile(kernel, out / "kernel-rv")
+    try:
+        prefix = ["sudo", "-n", "docker"]
+        user = ["--user", f"{os.getuid()}:{os.getgid()}"]
+        prefix += [
+            "run",
+            "--rm",
+            "--network",
+            "none",
+            "-e",
+            "TMPDIR=/tmp",
+            "--cpus=1",
+            "--mount",
+            f"type=bind,src={here}/vm.py,dst=/guest-vm.py,readonly",
+            "--pids-limit=64",
+            "--memory=1600m",
+            "--mount",
+            f"type=bind,src={root},dst=/test,readonly",
+            "--mount",
+            f"type=bind,src={out.resolve()},dst=/test/{out}",
+            *user,
+            "oj-grader-lab4:8.2.2",
+        ]
+        sp.run(prefix + ["python3", "/guest-vm.py", str(out)], check=True)
+    finally:
+        (out / "archive").unlink(missing_ok=True)
+        (out / "kernel-rv").unlink(missing_ok=True)
+    info = json.loads((out / "run.json").read_text())
+    if info["qemu_exit"] and not info.get("timeout"):
+        raise SystemExit(f"QEMU exited {info['qemu_exit']}: {out}/serial.log")
+    if args.script:
+        from score import run_judge, sections
+
+        lines = (out / "serial.log").read_bytes().decode(errors="replace").splitlines()
+        errors = []
+        sec = sections(lines, {args.group: m}, errors).get(args.group)
+        if not sec or not sec["ended"] or errors:
+            raise SystemExit(f"Script interrupted {errors}: {out}/serial.log")
+        body = lines[sec["start"] : sec["stop"]]
+        raw, state = run_judge(
+            Path("judge") / ("judge_" + args.group + ".py"), body, out / "official"
+        )
+        if suite in ("cyclictest", "netperf", "iperf"):
+            sp.run([sys.executable, "tools/score.py", str(out)], check=True)
+        print(
+            args.group,
+            state,
+            len(raw),
+            sum(x.get("pass", 0) for x in raw),
+            sum(x.get("all", x.get("total", 0)) for x in raw),
+        )
+        return
+    if not args.no_score and not args.diag:
+        sp.run([sys.executable, "tools/score.py", str(out)], check=True)
+
+
+if __name__ == "__main__":
+    main()
