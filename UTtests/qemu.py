@@ -71,6 +71,10 @@ def qemu_command(kernel=None):
         "-machine",
         "virt",
         "-nographic",
+        *([
+            "-drive", f"file={os.environ['AHA_SWAP_IMAGE']},format=raw,if=none,id=swap",
+            "-device", "virtio-blk-device,drive=swap,bus=virtio-mmio-bus.0",
+        ] if os.environ.get("AHA_SWAP_IMAGE") else []),
         "-bios",
         "bootloader/rustsbi-qemu.bin",
         "-device",

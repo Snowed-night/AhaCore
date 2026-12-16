@@ -1,4 +1,8 @@
 .DEFAULT_GOAL := build
+
+.PHONY: test-vm
+test-vm:
+	python3 UTtests/test_vm.py
 BASE ?= 1
 OFFLINE ?= 1
 

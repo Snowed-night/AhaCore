@@ -22,6 +22,11 @@ fn emit_cfg(var: &str, prefix: &str, allowed: &[&str]) {
 }
 
 fn main() {
+    println!("cargo:rerun-if-env-changed=VM_POLICY");
+    println!("cargo:rustc-check-cfg=cfg(vm_fifo)");
+    if std::env::var("VM_POLICY").as_deref() == Ok("fifo") {
+        println!("cargo:rustc-cfg=vm_fifo");
+    }
     println!("cargo:rerun-if-changed=../user/src/");
     println!("cargo:rerun-if-changed={}", TARGET_PATH);
     // 评测/消融开关变化时必须触发重编，否则会跑出旧二进制。
