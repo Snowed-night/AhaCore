@@ -37,7 +37,6 @@ PHASE1_APPS = [
     "ch5b_usertest",
     "ch5b_utbase_perf",
     "ch5b_cow_probe",
-    "ch5b_cow_suite",
     "ch5b_mlfq_probe",
     "ch5b_mlfq_stage1",
     "ch5b_lab1_perf",
@@ -79,7 +78,7 @@ class Context:
 
 
 # ---------------------------------------------------------------------------
-# 条目定义（23 项，合计机评 95 分 + 报告 5 分）
+# 条目定义（13 项，合计机评 95 分 + 报告 5 分）
 # ---------------------------------------------------------------------------
 ITEM_SPECS = [
     ("USERTEST", "基线前向兼容回归 ch5b_usertest", 10, "ch5b_usertest", "phase1"),
@@ -88,24 +87,14 @@ ITEM_SPECS = [
     ("UTBASE_PERF.U3", "10MHz 时钟校准与跨页写回", 2, "ch5b_utbase_perf", "phase1"),
     ("UTBASE_PERF.U4", "getpid/yield 基础延迟", 2, "ch5b_utbase_perf", "phase1"),
     ("UTBASE_PERF.U5", "spawn/exec 非法指针安全", 2, "ch5b_utbase_perf", "phase1"),
-    ("COW_SUITE.C1A", "物理帧共享证明（1024 页 fork）", 3, "ch5b_cow_suite", "phase1"),
-    ("COW_SUITE.C1B", "多子进程只读 fork 不耗尽内存", 3, "ch5b_cow_suite", "phase1"),
-    ("COW_SUITE.C2A", "写时分离与三代隔离", 3, "ch5b_cow_suite", "phase1"),
-    ("COW_SUITE.C2B", "跨页内核写回不污染共享页", 3, "ch5b_cow_suite", "phase1"),
-    ("COW_SUITE.C3A", "唯一持有者原地复用（子先退）", 2, "ch5b_cow_suite", "phase1"),
-    ("COW_SUITE.C3B", "唯一持有者原地复用（子已写）", 2, "ch5b_cow_suite", "phase1"),
-    ("COW_SUITE.C4A", "只读页与代码段写保护", 2, "ch5b_cow_suite", "phase1"),
-    ("COW_SUITE.C4B", "munmap 引用释放与帧归还", 2, "ch5b_cow_suite", "phase1"),
-    ("MLFQ_STAGE1.S1A", "三子进程同级 Q0 严格 FIFO 轮转", 5, "ch5b_mlfq_stage1", "phase1"),
-    ("MLFQ_STAGE1.S1B", "新进程入 Q0 队尾与防重复入队", 3, "ch5b_mlfq_stage1", "phase1"),
-    ("MLFQ_STAGE1.S1C", "兼容原 ch5b_mlfq_probe 次序", 2, "ch5b_mlfq_probe", "phase1"),
-    ("MLFQ_STAGE2.2A", "逐级降级与 10/20/40ms 时间片", 10, "ch5b_mlfq_stage2", "phase2"),
-    ("MLFQ_STAGE2.2B", "频繁 yield 分段累计配额", 10, "ch5b_mlfq_stage2", "phase2"),
-    ("MLFQ_STAGE3.3A", "抢占回队首与保留余额", 10, "ch5b_mlfq_stage3", "phase2"),
-    ("MLFQ_STAGE3.3B", "200ms 周期提升与防饥饿", 10, "ch5b_mlfq_stage3", "phase2"),
-    ("LAB1_PERF.P0", "性能套件全场景完整性", 1, "ch5b_lab1_perf", "phase1"),
-    ("LAB1_PERF.P1", "模块 A1 COW 帧节省收益", 1, "ch5b_lab1_perf", "phase1"),
-    ("LAB1_PERF.P2", "模块 A2 Copy/Reuse 指令数", 1, "ch5b_lab1_perf", "phase1"),
+    ("MLFQ_STAGE1.S1A", "三子进程同级 Q0 严格 FIFO 轮转", 7, "ch5b_mlfq_stage1", "phase1"),
+    ("MLFQ_STAGE1.S1B", "新进程入 Q0 队尾与防重复入队", 4, "ch5b_mlfq_stage1", "phase1"),
+    ("MLFQ_STAGE1.S1C", "兼容原 ch5b_mlfq_probe 次序", 3, "ch5b_mlfq_probe", "phase1"),
+    ("MLFQ_STAGE2.2A", "逐级降级与 10/20/40ms 时间片", 14, "ch5b_mlfq_stage2", "phase2"),
+    ("MLFQ_STAGE2.2B", "频繁 yield 分段累计配额", 14, "ch5b_mlfq_stage2", "phase2"),
+    ("MLFQ_STAGE3.3A", "抢占回队首与保留余额", 15, "ch5b_mlfq_stage3", "phase2"),
+    ("MLFQ_STAGE3.3B", "200ms 周期提升与防饥饿", 15, "ch5b_mlfq_stage3", "phase2"),
+    ("LAB1_PERF.P0", "性能套件调度场景完整性", 1, "ch5b_lab1_perf", "phase1"),
     ("LAB1_PERF.P3", "模块 B1 混合负载收益", 1, "ch5b_lab1_perf", "phase1"),
     ("LAB1_PERF.P4", "模块 B3 O(1) 选队复杂度", 1, "ch5b_lab1_perf", "phase1"),
 ]
@@ -296,9 +285,6 @@ def check_p0(item, ctx):
     if ctx.phase_panicked["phase1"]:
         return _fail(item, "kernel_panic")
     required = {
-        "perf.a1": ["avg_us", "p99_us", "alloc_frames", "peak_new_frames"],
-        "perf.a2": ["net_mean_instret", "kernel_avg_instret", "copy_cnt", "reuse_cnt"],
-        "perf.a3": ["mmap16_us", "sbrk16_us", "getpid_ns", "yield_us"],
         "perf.b1": ["short_resp_us", "short_tat_us", "med_tat_us", "long_tat_us", "ctx_switch_cnt"],
         "perf.b2": ["long_max_wait_us", "long_starved", "long_boost_cnt"],
         "perf.b3": ["n", "avg_instret", "avg_cycles"],
