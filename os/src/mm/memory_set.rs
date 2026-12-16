@@ -37,7 +37,7 @@ pub struct MemorySet {
     page_table: PageTable,
     areas: Vec<MapArea>,
     // 单独记录匿名页，支持局部解除映射和 fork 后独立回收。
-    anonymous_pages: BTreeMap<VirtPageNum, Arc<FrameTracker>>,
+    anonymous_pages: BTreeMap<VirtPageNum, FrameTracker>,
 }
 
 const USER_ADDRESS_END: usize = 1 << 38;
@@ -76,7 +76,7 @@ impl MemorySet {
         if len.div_ceil(PAGE_SIZE) > available_frames() || self.overlaps_mapping(pages) {
             return false;
         }
-        let flags = PTEFlags::from_bits_truncate((prot as u16) << 1) | PTEFlags::U;
+        let flags = PTEFlags::from_bits_truncate((prot as u8) << 1) | PTEFlags::U;
         for page in pages {
             if self.try_map_anonymous_page(page, flags).is_none() {
                 // 回收本次已分配的页面，保留原有映射。
@@ -119,7 +119,7 @@ impl MemorySet {
         if !self.page_table.try_map(page, ppn, flags) {
             return None;
         }
-        self.anonymous_pages.insert(page, Arc::new(frame));
+        self.anonymous_pages.insert(page, frame);
         Some(ppn)
     }
 
@@ -314,165 +314,55 @@ impl MemorySet {
             elf.header.pt2.entry_point() as usize,
         )
     }
-    /// 构建子地址空间。所有分配成功后才收回父映射的写权限。
-    #[cfg_attr(cow_mode_eager, allow(dead_code))]
-    pub(crate) fn fork_cow(&mut self) -> Option<Self> {
-        let mut child = Self {
-            page_table: PageTable::try_new()?,
-            areas: Vec::new(),
-            anonymous_pages: BTreeMap::new(),
-        };
-        if !child.page_table.try_map(
-            VirtAddr::from(TRAMPOLINE).into(),
-            PhysAddr::from(strampoline as usize).into(),
-            PTEFlags::R | PTEFlags::X,
-        ) {
-            return None;
-        }
-        let mut protect_parent = Vec::new();
-        for area in &self.areas {
-            let mut new_area = MapArea::from_another(area);
-            for (&vpn, frame) in &area.data_frames {
-                let pte = self.page_table.translate(vpn)?;
-                let flags = pte.flags();
-                let child_frame = if flags.contains(PTEFlags::U) {
-                    Arc::clone(frame)
-                } else {
-                    // TrapContext 必须独立，否则子进程的返回值会覆盖父进程。
-                    let private = frame_alloc()?;
-                    private.ppn.get_bytes_array().copy_from_slice(frame.ppn.get_bytes_array());
-                    Arc::new(private)
-                };
-                let child_flags = fork_flags(flags);
-                if !child.page_table.try_map(vpn, child_frame.ppn, child_flags) {
-                    return None;
-                }
-                if flags != child_flags {
-                    protect_parent.push((vpn, frame.ppn, child_flags));
-                }
-                new_area.data_frames.insert(vpn, child_frame);
-            }
-            child.areas.push(new_area);
-        }
-        for (&vpn, frame) in &self.anonymous_pages {
-            let flags = self.page_table.translate(vpn)?.flags();
-            let child_flags = fork_flags(flags);
-            if !child.page_table.try_map(vpn, frame.ppn, child_flags) {
-                return None;
-            }
-            if flags != child_flags {
-                protect_parent.push((vpn, frame.ppn, child_flags));
-            }
-            child.anonymous_pages.insert(vpn, Arc::clone(frame));
-        }
-        for (vpn, ppn, flags) in protect_parent {
-            self.page_table.replace_leaf(vpn, ppn, flags);
-        }
-        Some(child)
-    }
-
-    /// 立即复制（Eager）构建子地址空间：`COW_MODE=eager` 对照组使用。
-    ///
-    /// 每一页都立即分配新物理帧并整页拷贝，物理帧开销与页数成正比，
-    /// 因此 `C1A` / `C1B` 在该模式下必然 FAIL。
-    #[cfg_attr(not(cow_mode_eager), allow(dead_code))]
-    pub(crate) fn fork_eager(&mut self) -> Option<Self> {
-        let mut child = Self {
-            page_table: PageTable::try_new()?,
-            areas: Vec::new(),
-            anonymous_pages: BTreeMap::new(),
-        };
-        if !child.page_table.try_map(
-            VirtAddr::from(TRAMPOLINE).into(),
-            PhysAddr::from(strampoline as usize).into(),
-            PTEFlags::R | PTEFlags::X,
-        ) {
-            return None;
-        }
-        for area in &self.areas {
-            let mut new_area = MapArea::from_another(area);
-            for (&vpn, frame) in &area.data_frames {
-                let flags = self.page_table.translate(vpn)?.flags();
-                let private = frame_alloc()?;
-                private
-                    .ppn
+    /// Create a new address space by copy code&data from a exited process's address space.
+    pub fn from_existed_user(user_space: &Self) -> Self {
+        let mut memory_set = Self::new_bare();
+        // map trampoline
+        memory_set.map_trampoline();
+        // copy data sections/trap_context/user_stack
+        for area in user_space.areas.iter() {
+            let new_area = MapArea::from_another(area);
+            memory_set.push(new_area, None);
+            // copy data from another space
+            for vpn in area.vpn_range {
+                let src_ppn = user_space.translate(vpn).unwrap().ppn();
+                let dst_ppn = memory_set.translate(vpn).unwrap().ppn();
+                dst_ppn
                     .get_bytes_array()
-                    .copy_from_slice(frame.ppn.get_bytes_array());
-                let child_frame = Arc::new(private);
-                if !child.page_table.try_map(vpn, child_frame.ppn, flags) {
-                    return None;
-                }
-                new_area.data_frames.insert(vpn, child_frame);
+                    .copy_from_slice(src_ppn.get_bytes_array());
             }
-            child.areas.push(new_area);
         }
-        for (&vpn, frame) in &self.anonymous_pages {
-            let flags = self.page_table.translate(vpn)?.flags();
-            let private = frame_alloc()?;
-            private
-                .ppn
-                .get_bytes_array()
+        let permissions = PTEFlags::R | PTEFlags::W | PTEFlags::X | PTEFlags::U;
+        for (&page, frame) in &user_space.anonymous_pages {
+            let flags = user_space.translate(page).unwrap().flags() & permissions;
+            let ppn = memory_set.try_map_anonymous_page(page, flags).unwrap();
+            ppn.get_bytes_array()
                 .copy_from_slice(frame.ppn.get_bytes_array());
-            let child_frame = Arc::new(private);
-            if !child.page_table.try_map(vpn, child_frame.ppn, flags) {
-                return None;
-            }
-            child.anonymous_pages.insert(vpn, child_frame);
         }
-        Some(child)
+        memory_set
     }
-
-    /// 用户写缺页仅处理 COW 标记的页，并保留原指令地址。
-    pub(crate) fn resolve_cow_fault(&mut self, addr: usize) -> bool {
-        if addr >= USER_ADDRESS_END {
-            return false;
-        }
-        let vpn = VirtAddr::from(addr).floor();
-        if !self.page_table.translate(vpn).is_some_and(|pte| pte.flags().contains(PTEFlags::COW)) {
-            return false;
-        }
-        self.ensure_user_writable(vpn).is_some()
-    }
-
-    fn ensure_user_writable(&mut self, vpn: VirtPageNum) -> Option<PhysPageNum> {
-        let pte = self.page_table.translate(vpn)?;
-        let flags = pte.flags();
-        if !flags.contains(PTEFlags::V | PTEFlags::U) {
-            return None;
-        }
-        if flags.contains(PTEFlags::W) {
-            return Some(pte.ppn());
-        }
-        if !flags.contains(PTEFlags::COW) {
-            return None;
-        }
-        let frame = match self.anonymous_pages.get_mut(&vpn) {
-            Some(frame) => frame,
-            None => self.areas.iter_mut().find_map(|area| area.data_frames.get_mut(&vpn))?,
-        };
-        if Arc::strong_count(frame) > 1 {
-            let private = frame_alloc()?;
-            private.ppn.get_bytes_array().copy_from_slice(frame.ppn.get_bytes_array());
-            *frame = Arc::new(private);
-        }
-        self.page_table.replace_leaf(vpn, frame.ppn, (flags - PTEFlags::COW) | PTEFlags::W);
-        Some(frame.ppn)
-    }
-
-    /// 先验证整段目标并解析 COW，再写入字节，避免部分写回。
+    /// 把内核缓冲区写回用户地址空间（允许跨页）。
+    ///
+    /// 这是**唯一**的内核→用户写回入口：`sys_read` / `sys_waitpid` /
+    /// `sys_get_time` 都必须走这里。实现 COW 后只需让本函数在写页前完成
+    /// 写时分离，即可让所有内核写回路径同时具备 COW 语义。
     pub(crate) fn copy_to_user(&mut self, start: usize, bytes: &[u8]) -> bool {
-        let Some(end) = start.checked_add(bytes.len()) else { return false; };
-        if start == 0 || end > USER_ADDRESS_END {
+        let Some(end) = start.checked_add(bytes.len()) else {
+            return false;
+        };
+        if start == 0 || end > TRAP_CONTEXT_BASE {
             return false;
         }
         let mut addr = start;
         let mut chunks = Vec::new();
         while addr < end {
             let va = VirtAddr::from(addr);
-            let Some(ppn) = self.ensure_user_writable(va.floor()) else { return false; };
+            let Some(pte) = self.translate(va.floor()) else {
+                return false;
+            };
             let offset = va.page_offset();
             let len = (end - addr).min(PAGE_SIZE - offset);
-            chunks.push((ppn, offset, len));
+            chunks.push((pte.ppn(), offset, len));
             addr += len;
         }
         let mut src = bytes;
@@ -482,6 +372,7 @@ impl MemorySet {
         }
         true
     }
+
     /// Change page table by writing satp CSR Register.
     pub fn activate(&self) {
         let satp = self.page_table.token();
@@ -540,7 +431,7 @@ impl MemorySet {
 /// map area structure, controls a contiguous piece of virtual memory
 pub struct MapArea {
     vpn_range: VPNRange,
-    data_frames: BTreeMap<VirtPageNum, Arc<FrameTracker>>,
+    data_frames: BTreeMap<VirtPageNum, FrameTracker>,
     map_type: MapType,
     map_perm: MapPermission,
 }
@@ -578,17 +469,17 @@ impl MapArea {
             MapType::Framed => {
                 let frame = frame_alloc().unwrap();
                 ppn = frame.ppn;
-                self.data_frames.insert(vpn, Arc::new(frame));
+                self.data_frames.insert(vpn, frame);
             }
         }
-        let pte_flags = PTEFlags::from_bits(self.map_perm.bits.into()).unwrap();
+        let pte_flags = PTEFlags::from_bits(self.map_perm.bits).unwrap();
         page_table.map(vpn, ppn, pte_flags);
     }
     pub fn unmap_one(&mut self, page_table: &mut PageTable, vpn: VirtPageNum) {
-        page_table.unmap(vpn);
         if self.map_type == MapType::Framed {
             self.data_frames.remove(&vpn);
         }
+        page_table.unmap(vpn);
     }
     pub fn map(&mut self, page_table: &mut PageTable) {
         for vpn in self.vpn_range {
@@ -635,16 +526,6 @@ impl MapArea {
             }
             current_vpn.step();
         }
-    }
-}
-
-/// 私有可写页转为 COW，共享映射保留原权限。
-#[cfg_attr(cow_mode_eager, allow(dead_code))]
-fn fork_flags(flags: PTEFlags) -> PTEFlags {
-    if flags.contains(PTEFlags::U | PTEFlags::W) && !flags.contains(PTEFlags::SHARED) {
-        (flags - PTEFlags::W) | PTEFlags::COW
-    } else {
-        flags
     }
 }
 

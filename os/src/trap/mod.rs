@@ -75,20 +75,8 @@ pub fn trap_handler() -> ! {
             cx = current_trap_cx();
             cx.x[10] = result as usize;
         }
-        Trap::Exception(Exception::StorePageFault) => {
-            // [AhaCore-EVAL] 勿删：包裹 COW 修复，按帧增量与指令数旁路分类统计。
-            let repaired = crate::eval::observe_cow_fault(|| {
-                crate::task::current_task()
-                    .unwrap()
-                    .inner_exclusive_access()
-                    .memory_set
-                    .resolve_cow_fault(stval)
-            });
-            if !repaired {
-                exit_current_and_run_next(-2);
-            }
-        }
         Trap::Exception(Exception::StoreFault)
+        | Trap::Exception(Exception::StorePageFault)
         | Trap::Exception(Exception::InstructionFault)
         | Trap::Exception(Exception::InstructionPageFault)
         | Trap::Exception(Exception::LoadFault)
