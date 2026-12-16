@@ -76,6 +76,8 @@ const SYSCALL_MEM_STAT: usize = 412;
 const SYSCALL_IPC_METRICS: usize = 413;
 const SYSCALL_SHM_MAP: usize = 480;
 
+const SYSCALL_VM_STAT: usize = 481;
+
 mod fs;
 mod process;
 mod thread;
@@ -88,6 +90,7 @@ use thread::*;
 pub fn syscall(syscall_id: usize, args: [usize; 3]) -> isize {
     current_task().unwrap().begin_syscall(syscall_id);
     let result = match syscall_id {
+        SYSCALL_VM_STAT => crate::task::current_process().inner_exclusive_access().memory_set.vm_stat(args[0]),
         SYSCALL_WAITPID_STAT => eval::sys_waitpid_stat(args[0] as isize, args[1], args[2]),
         SYSCALL_SCHED_METRICS => eval::sys_sched_metrics(args[0], args[1], args[2]),
         SYSCALL_MEM_STAT => eval::sys_mem_stat(args[0], args[1], args[2]),
