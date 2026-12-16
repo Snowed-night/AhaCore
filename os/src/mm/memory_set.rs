@@ -66,6 +66,15 @@ impl MemorySet {
         self.page_table.token()
     }
 
+    // Lab2 题目基线立即分配匿名页。接入零页和 Clock 后分别统计私有驻留页和换页事件。
+    pub(crate) fn vm_stat(&self, key: usize) -> isize {
+        match key {
+            0 => self.anonymous_pages.len() as isize,
+            1..=4 => 0,
+            _ => -1,
+        }
+    }
+
     pub(crate) fn mmap(&mut self, start: usize, len: usize, prot: usize) -> bool {
         if prot == 0 || prot & !0b111 != 0 {
             return false;

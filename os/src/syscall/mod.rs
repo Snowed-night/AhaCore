@@ -38,6 +38,8 @@ const SYSCALL_WAITPID: usize = 260;
 /// spawn syscall
 const SYSCALL_SPAWN: usize = 400;
 
+const SYSCALL_VM_STAT: usize = 481;
+
 mod fs;
 mod process;
 
@@ -50,6 +52,7 @@ use process::*;
 /// handle syscall exception with `syscall_id` and other arguments
 pub fn syscall(syscall_id: usize, args: [usize; 3]) -> isize {
     match syscall_id {
+        SYSCALL_VM_STAT => crate::task::current_task().unwrap().inner_exclusive_access().memory_set.vm_stat(args[0]),
         // [AhaCore-EVAL] 勿删：内核写回路径的 COW 分离在只读包装层旁路观测，
         // 不侵入学生实现的 `MemorySet::copy_to_user`。
         SYSCALL_READ => observe_kwrite_cow(|| sys_read(args[0], args[1] as *const u8, args[2])),
