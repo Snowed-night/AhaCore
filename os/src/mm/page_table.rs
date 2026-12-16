@@ -263,7 +263,6 @@ pub(crate) fn read_user_bytes(token: usize, start: usize, mut data: &mut [u8]) -
     while !data.is_empty() {
         let va = VirtAddr::from(addr);
         let Some(pte) = readable_page(&table, addr) else { return false; };
-        if !pte.flags().contains(PTEFlags::V | PTEFlags::U | PTEFlags::R) { return false; }
         let page = pte.ppn().get_bytes_array();
         let offset = va.page_offset();
         let count = data.len().min(page.len() - offset);
@@ -286,7 +285,9 @@ fn readable_page(table: &PageTable, addr: usize) -> Option<PageTableEntry> {
             !inner.memory_set.resolve_fault(addr, PTEFlags::R) { return None; }
     }
     let pte = table.translate(vpn)?;
-    if !pte.flags().contains(PTEFlags::V | PTEFlags::U | PTEFlags::R) { return None; }
+    if !pte.flags().contains(PTEFlags::V | PTEFlags::U | PTEFlags::R) {
+        return None;
+    }
     if !pte.flags().contains(PTEFlags::A) {
         *table.find_pte(vpn)? = PageTableEntry::new(pte.ppn(), pte.flags() | PTEFlags::A);
     }
@@ -308,13 +309,6 @@ pub fn read_user_cstr(token: usize, ptr: *const u8, max_len: usize) -> Option<St
             return None;
         }
         let pte = readable_page(&page_table, addr)?;
-        if !pte
-            .flags()
-            .contains(PTEFlags::V | PTEFlags::U | PTEFlags::R)
-        {
-            return None;
-        }
-
         let page = pte.ppn().get_bytes_array();
         let offset = va.page_offset();
         let len = (page.len() - offset).min(max_len - bytes.len());
