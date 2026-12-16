@@ -4,6 +4,11 @@ use std::fs::{read_dir, File};
 use std::io::{Result, Write};
 
 fn main() {
+    println!("cargo:rerun-if-env-changed=VM_POLICY");
+    println!("cargo:rustc-check-cfg=cfg(vm_fifo)");
+    if std::env::var("VM_POLICY").as_deref() == Ok("fifo") {
+        println!("cargo:rustc-cfg=vm_fifo");
+    }
     configure("FS_CACHE", "fs_cache", &["fifo", "lru"]);
     configure("FS_WAL", "fs_wal", &["off", "on"]);
     println!("cargo:rerun-if-env-changed=FS_LINKS");
