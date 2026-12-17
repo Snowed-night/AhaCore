@@ -41,7 +41,8 @@ pub(super) fn runner_config(ptr: usize, size: usize) -> isize {
 fn uname(ptr: usize) -> isize {
     let mut data = [0u8; 390];
     for (i, s) in [
-        "AhaCore",
+        // 只向 Linux ABI 进程报告兼容接口，release 字段保留 AhaCore 版本。
+        "Linux",
         "qemu-virt",
         concat!("4.15.0-AhaCore-", env!("CARGO_PKG_VERSION")),
         "RV64 OSComp build",
@@ -69,8 +70,10 @@ pub(crate) fn wall() -> usize {
 }
 fn clock_us(id: usize) -> Option<usize> {
     match id as i32 {
-        0 | 5 => Some(wall()),
-        1 | 4 | 6 | 7 => Some(get_time_us()),
+        // ALARM 查询与对应的实时时钟、启动时钟共用时间源。
+        // 当前平台没有挂起状态，启动时间与单调时间同步推进。
+        0 | 5 | 8 => Some(wall()),
+        1 | 4 | 6 | 7 | 9 => Some(get_time_us()),
         2 | 3 => {
             let t = current_process().inner_exclusive_access().ticks;
             Some(t[0] + t[1])
@@ -216,7 +219,8 @@ fn set_timer(kind: usize, new: usize, old: usize) -> isize {
 }
 
 fn nanosleep(clock: usize, flags: usize, req: usize, rem: usize) -> isize {
-    if matches!(clock, 3 | 4 | 5 | 6) {
+    // 读取 ALARM 时钟不要求唤醒硬件。休眠接口不能承诺从挂起状态唤醒。
+    if matches!(clock as i32, 3..=6 | 8 | 9) {
         return -95;
     }
     let Some(now) = clock_us(clock) else {
