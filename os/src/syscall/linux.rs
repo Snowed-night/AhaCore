@@ -32,11 +32,19 @@ pub(super) fn runner_config(ptr: usize, size: usize) -> isize {
     if cfg.len() > size {
         return -7;
     }
-    if put(ptr, cfg) == 0 {
-        cfg.len() as isize
-    } else {
-        -14
+    if put(ptr, cfg) != 0 {
+        return -14;
     }
+    // 可选诊断参数，在运行器第一次 fork 前为整批来宾设置相同的限额。
+    if let Some(data) = crate::loader::asset("@rlimit-as") {
+        let Ok(bytes) = data.try_into() else {
+            return -22;
+        };
+        let limit = usize::from_le_bytes(bytes);
+        current_process().inner_exclusive_access().as_limit = [limit; 2];
+        println!("@@RLIMIT_AS {}", limit);
+    }
+    cfg.len() as isize
 }
 fn uname(ptr: usize) -> isize {
     let mut data = [0u8; 390];
@@ -508,11 +516,17 @@ pub(super) fn dispatch(id: usize, a: [usize; 6]) -> isize {
             if x != 0 && x != sys_getpid() as usize {
                 return -3;
             }
-            if y == 4 {
-                // 子进程继承 core 文件大小限制。
-                // 异常退出时按软限制写入，等待状态由实际转储结果决定。
+            if matches!(y, 4 | 7 | 9) {
+                // RLIMIT_CORE、RLIMIT_NOFILE 和 RLIMIT_AS 由同一进程的线程共享。
                 let p = current_process();
-                let old = p.inner_exclusive_access().core_limit;
+                let old = {
+                    let inner = p.inner_exclusive_access();
+                    match y {
+                        4 => inner.core_limit,
+                        7 => inner.nofile,
+                        _ => inner.as_limit,
+                    }
+                };
                 if z != 0 {
                     let Some([soft, hard]) = get::<2>(z) else {
                         return -14;
@@ -523,24 +537,12 @@ pub(super) fn dispatch(id: usize, a: [usize; 6]) -> isize {
                     if hard > old[1] {
                         return -1;
                     }
-                    p.inner_exclusive_access().core_limit = [soft, hard];
-                }
-                return if u == 0 { 0 } else { words(u, &old) };
-            }
-            if y == 7 {
-                let p = current_process();
-                let old = p.inner_exclusive_access().nofile;
-                if z != 0 {
-                    let Some([soft, hard]) = get::<2>(z) else {
-                        return -14;
-                    };
-                    if soft > hard {
-                        return -22;
+                    let mut inner = p.inner_exclusive_access();
+                    match y {
+                        4 => inner.core_limit = [soft, hard],
+                        7 => inner.nofile = [soft, hard],
+                        _ => inner.as_limit = [soft, hard],
                     }
-                    if hard > old[1] {
-                        return -1;
-                    }
-                    p.inner_exclusive_access().nofile = [soft, hard];
                 }
                 return if u == 0 { 0 } else { words(u, &old) };
             }
@@ -549,7 +551,7 @@ pub(super) fn dispatch(id: usize, a: [usize; 6]) -> isize {
             if y > 15 {
                 return -22;
             }
-            if !matches!(y, 3 | 9) {
+            if y != 3 {
                 let max = match y {
                     8 | 13 | 14 => 0,
                     _ => usize::MAX,
@@ -569,9 +571,6 @@ pub(super) fn dispatch(id: usize, a: [usize; 6]) -> isize {
             }
             let old = current_process().inner_exclusive_access().stack_size;
             if z != 0 {
-                if y != 3 {
-                    return -1;
-                }
                 let Some([soft, hard]) = get::<2>(z) else {
                     return -14;
                 };
@@ -580,14 +579,8 @@ pub(super) fn dispatch(id: usize, a: [usize; 6]) -> isize {
                 }
                 current_process().inner_exclusive_access().stack_size = soft;
             }
-            let max = match y {
-                3 => 2097152,
-                7 => 1024,
-                9 => crate::config::MEMORY_END - 0x80000000,
-                _ => return -22,
-            };
             if u != 0 {
-                words(u, &[if y == 3 { old } else { max }, max])
+                words(u, &[old, 2097152])
             } else {
                 0
             }

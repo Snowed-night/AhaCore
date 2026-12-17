@@ -55,7 +55,7 @@ pub fn sys_exec(path: *const u8, argv: usize, env: usize) -> isize {
     };
     if !linux {
         if let Some(data) = get_app_data_by_name(name.as_str()) {
-            return if current_process().exec(data, None) {
+            return if current_process().exec(data, None).is_ok() {
                 0
             } else {
                 -1

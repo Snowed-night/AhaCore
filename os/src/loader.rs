@@ -224,11 +224,7 @@ pub(crate) fn exec_linux(path: &str, argv: usize, env: usize) -> Result<(), isiz
             env,
             interp,
         };
-        return if crate::task::current_process().exec(elf, Some(img)) {
-            Ok(())
-        } else {
-            Err(-8)
-        };
+        return crate::task::current_process().exec(elf, Some(img));
     }
     Err(-40)
 }

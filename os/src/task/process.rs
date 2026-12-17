@@ -26,6 +26,7 @@ pub(crate) struct ProcessInner {
     pub(crate) credentials: crate::syscall::linux_identity::Credentials,
     pub(crate) core_limit: [usize; 2],
     pub(crate) nofile: [usize; 2],
+    pub(crate) as_limit: [usize; 2],
     pub(crate) linux_abi: bool,
     pub(crate) cloexec: alloc::collections::BTreeSet<usize>,
     pub(crate) ticks: [usize; 4],
@@ -78,6 +79,7 @@ impl ProcessControlBlock {
                     umask: 0o022,
                     credentials: Default::default(),
                     nofile: [1024; 2],
+                    as_limit: [usize::MAX; 2],
                     core_limit: [0, usize::MAX],
                     linux_abi: false,
                     cloexec: Default::default(),
@@ -190,6 +192,7 @@ impl ProcessControlBlock {
             child_inner.umask = inner.umask;
             child_inner.credentials = inner.credentials.clone();
             child_inner.nofile = inner.nofile;
+            child_inner.as_limit = inner.as_limit;
             child_inner.core_limit = inner.core_limit;
             child_inner.linux_abi = inner.linux_abi;
             child_inner.cloexec = inner.cloexec.clone();
@@ -207,9 +210,13 @@ impl ProcessControlBlock {
     }
 
     /// Replace the address space of a single-threaded process.
-    pub(crate) fn exec(&self, elf: &[u8], image: Option<crate::loader::LinuxImage>) -> bool {
+    pub(crate) fn exec(
+        &self,
+        elf: &[u8],
+        image: Option<crate::loader::LinuxImage>,
+    ) -> Result<(), isize> {
         if self.inner_exclusive_access().threads.len() != 1 {
-            return false;
+            return Err(-8);
         }
         let linux = image.is_some();
         let (space, sp, entry, heap) = match &image {
@@ -220,16 +227,20 @@ impl ProcessControlBlock {
                     let gid = inner.credentials.gid;
                     (inner.stack_size, [uid.real, uid.effective, gid.real, gid.effective])
                 };
-                let Some(info) = MemorySet::from_linux_elf(
+                let info = MemorySet::from_linux_elf(
                     elf,
                     args.interp,
                     &args.argv,
                     &args.env,
                     stack_size,
                     ids,
-                ) else {
-                    return false;
-                };
+                )
+                .ok_or(-8isize)?;
+                // 只核算将要替换的新映像。超限时保留旧程序和打开的文件。
+                let limit = self.inner_exclusive_access().as_limit[0];
+                if info.0.linux_user_pages() > limit / PAGE_SIZE {
+                    return Err(-12);
+                }
                 info
             }
             None => {
@@ -273,7 +284,7 @@ impl ProcessControlBlock {
         drop(inner);
         drop(closing);
         main.init_user(entry, sp, 0);
-        true
+        Ok(())
     }
 
     pub(crate) fn attach_child(self: &Arc<Self>, child: &Arc<Self>) {
@@ -342,6 +353,14 @@ impl ProcessControlBlock {
         }
         let start = VirtAddr(inner.heap_bottom);
         let end = VirtAddr(next);
+        if inner.linux_abi && size > 0 {
+            let extra = end.ceil().0 - VirtAddr(old).ceil().0;
+            if extra > 0
+                && inner.memory_set.linux_user_pages() + extra > inner.as_limit[0] / PAGE_SIZE
+            {
+                return None;
+            }
+        }
         let ok = if size < 0 {
             inner.memory_set.shrink_to(start, end)
         } else {
