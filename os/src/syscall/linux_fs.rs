@@ -716,6 +716,7 @@ struct Stat {
     links: u32,
     rdev: usize,
     size: usize,
+    blocks: usize,
 }
 
 impl Stat {
@@ -737,6 +738,7 @@ impl Stat {
             links,
             rdev: 0,
             size,
+            blocks: fs.allocated_blocks(inode).map_err(io_error)?,
         })
     }
     fn from_source(fs: &DurableFs, source: &Source) -> Res<Self> {
@@ -756,6 +758,7 @@ impl Stat {
                 links: 1,
                 rdev: 0,
                 size: bytes.len(),
+                blocks: bytes.len().div_ceil(512),
             }),
             Source::TaskDirectory(pid, _) => Ok(Self {
                 dev: 5,
@@ -764,6 +767,7 @@ impl Stat {
                 links: 2,
                 rdev: 0,
                 size: 0,
+                blocks: 0,
             }),
             Source::Snapshot(ino, _) => Ok(Self {
                 dev: 5,
@@ -772,6 +776,7 @@ impl Stat {
                 links: 1,
                 rdev: 0,
                 size: 0,
+                blocks: 0,
             }),
             Source::Device(minor) => Ok(Self {
                 dev: 3,
@@ -780,6 +785,7 @@ impl Stat {
                 links: 1,
                 rdev: if *minor == 135 { 0xa87 } else { 0x100 + minor },
                 size: 0,
+                blocks: 0,
             }),
         }
     }
@@ -803,6 +809,7 @@ impl Stat {
             links: 1,
             rdev,
             size: 0,
+            blocks: 0,
         })
     }
     fn access(&self, cred: &Credentials, want: u32) -> Res<()> {
@@ -842,7 +849,7 @@ impl Stat {
     }
     fn store(&self, ptr: usize, extended: bool) -> Res<usize> {
         let mut out = [0u8; 256];
-        let blocks = self.size.div_ceil(512);
+        let blocks = self.blocks;
         let mut mask = 0x71fu32;
         if self.dev == 1 {
             if let Some(meta) = attrs((self.ino - 1) as u32) {

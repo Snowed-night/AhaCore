@@ -208,3 +208,62 @@ impl DurableFs {
         Ok(())
     }
 }
+
+impl DurableFs {
+    /// 从 offset 起查找数据或空洞。文件末尾为隐式空洞，起点越过末尾则无结果。
+    pub fn seek_extent(
+        &self,
+        id: u32,
+        offset: usize,
+        data: bool,
+    ) -> Result<Option<usize>, IoError> {
+        self.read_view(|view| {
+            let node = self.inode(view, id)?;
+            if node.kind != super::REGULAR {
+                return Err(IoError::Invalid);
+            }
+            if offset >= node.size {
+                return Ok(None);
+            }
+            let mut pos = offset;
+            while pos < node.size {
+                let (block, next) = self.mapping(view, &node, pos / BLOCK_SZ)?;
+                if (block != 0) == data {
+                    return Ok(Some(pos));
+                }
+                pos = next * BLOCK_SZ;
+            }
+            Ok((!data).then_some(node.size))
+        })
+    }
+
+    fn count_tree(&self, view: &Changes, id: u32, depth: u32) -> Result<usize, IoError> {
+        if id == 0 {
+            return Ok(0);
+        }
+        self.check_data(id)?;
+        let mut count = 1;
+        if depth != 0 {
+            let table = self.read_block(view, id)?;
+            for i in 0..POINTERS {
+                count += self.count_tree(view, get(&table, i * 4), depth - 1)?;
+            }
+        }
+        Ok(count)
+    }
+
+    /// 返回 inode 实际占用的数据块和索引块总数。空洞不计入 st_blocks。
+    pub fn allocated_blocks(&self, id: u32) -> Result<usize, IoError> {
+        self.read_view(|view| {
+            let node = self.inode(view, id)?;
+            let mut blocks = 0;
+            for &direct in &node.blocks[..DIRECT] {
+                blocks += self.count_tree(view, direct, 0)?;
+            }
+            blocks += self.count_tree(view, node.blocks[DIRECT], 1)?;
+            let depth = if node.triple { 3 } else { 2 };
+            blocks += self.count_tree(view, node.blocks[DIRECT + 1], depth)?;
+            Ok(blocks)
+        })
+    }
+}

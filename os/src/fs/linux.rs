@@ -159,12 +159,21 @@ impl LinuxFile {
         }
         self.cursor.write(|pos| {
             if whence == 3 || whence == 4 {
-                // DurableFs 扩展文件时会分配中间的数据块并清零。
-                let len = self.len()?;
-                if offset < 0 || offset as usize >= len {
-                    return Err(-6);
-                }
-                *pos = if whence == 3 { offset as usize } else { len };
+                let offset = usize::try_from(offset).map_err(|_| -6isize)?;
+                let data = whence == 3;
+                *pos = if let Source::Disk { inode, .. } = self.source {
+                    storage()?
+                        .read(|fs| fs.seek_extent(inode, offset, data))
+                        .map_err(io_error)?
+                        .ok_or(-6isize)?
+                } else {
+                    // 只读资源由连续的字节数组提供，末尾为唯一空洞。
+                    let len = self.len()?;
+                    if offset >= len {
+                        return Err(-6);
+                    }
+                    if data { offset } else { len }
+                };
                 return Ok(*pos);
             }
             let base = match whence {
@@ -252,9 +261,7 @@ impl LinuxFile {
             if self.flags() & O_APPEND != 0 {
                 *offset = size;
             }
-            if *offset > size {
-                fs.truncate(inode, *offset).map_err(io_error)?;
-            }
+            // 跨过 EOF 时，空洞、目标数据和文件长度在同一笔日志中提交。
             let n = fs.write_at(inode, *offset, src).map_err(io_error)?;
             if n > 0 {
                 modified(inode);

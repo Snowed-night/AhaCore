@@ -187,3 +187,45 @@ fn sparse_last_addressable_block_rejects_overflow_without_allocation() {
     fs.truncate(id, 0).unwrap();
     assert_eq!(fs.space().unwrap().1, free);
 }
+
+#[test]
+fn seek_distinguishes_explicit_zeros_holes_and_the_implicit_end() {
+    let disk = fixture(Fixture::Empty);
+    let fs = DurableFs::mount(disk.clone()).unwrap();
+    let id = fs.create(0, "seek", false).unwrap();
+    let free = fs.space().unwrap().1;
+    assert_eq!(fs.seek_extent(id, 0, true), Ok(None));
+    assert_eq!(fs.seek_extent(id, 0, false), Ok(None));
+    let size = 30 * BLOCK_SZ;
+    fs.truncate(id, size).unwrap();
+    assert_eq!(fs.seek_extent(id, 0, true), Ok(None));
+    assert_eq!(fs.seek_extent(id, 123, false), Ok(Some(123)));
+    for offset in [0, 10 * BLOCK_SZ, 20 * BLOCK_SZ, size - 128] {
+        fs.write_at(id, offset, &[0; 12]).unwrap();
+    }
+    drop(fs);
+    let fs = DurableFs::mount(disk.reboot()).unwrap();
+    // 四个数据块及一个一级索引块。
+    assert_eq!(fs.allocated_blocks(id), Ok(5));
+    assert_eq!(free - fs.space().unwrap().1, 5);
+    for block in [0, 10, 20] {
+        let offset = block * BLOCK_SZ + 4;
+        let hole = (block + 1) * BLOCK_SZ;
+        assert_eq!(fs.seek_extent(id, offset, true), Ok(Some(offset)));
+        assert_eq!(fs.seek_extent(id, offset, false), Ok(Some(hole)));
+        assert_eq!(fs.seek_extent(id, hole + 128, false), Ok(Some(hole + 128)));
+        let next = (block + 10).min(29) * BLOCK_SZ;
+        assert_eq!(fs.seek_extent(id, hole, true), Ok(Some(next)));
+        assert_eq!(fs.seek_extent(id, next - 1, true), Ok(Some(next)));
+    }
+    assert_eq!(fs.seek_extent(id, size - 128, false), Ok(Some(size)));
+    assert_eq!(fs.seek_extent(id, size, false), Ok(None));
+    assert_eq!(fs.seek_extent(id, size, true), Ok(None));
+    fs.truncate(id, 0).unwrap();
+    assert_eq!(fs.allocated_blocks(id), Ok(0));
+    let off = 64 * 1024 * 1024;
+    fs.write_at(id, off + 3, b"a").unwrap();
+    assert_eq!(fs.seek_extent(id, 1, true), Ok(Some(off)));
+    assert_eq!(fs.seek_extent(id, off, false), Ok(Some(off + 4)));
+    assert_eq!(fs.allocated_blocks(id), Ok(4));
+}
