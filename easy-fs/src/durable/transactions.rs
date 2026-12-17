@@ -29,6 +29,10 @@ pub(super) struct Changes {
 }
 
 impl Changes {
+    pub(super) fn remaining(&self) -> usize {
+        LOG_CAPACITY - self.writes.len()
+    }
+
     fn snapshot(group: &WriteGroup, for_write: bool) -> Self {
         Self {
             epoch: group.epoch,

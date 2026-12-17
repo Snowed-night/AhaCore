@@ -3,6 +3,10 @@ use crate::journal::{get, put};
 use crate::{Block, BlockIo, IoError, Journal, BLOCK_SZ};
 use alloc::{collections::VecDeque, sync::Arc};
 use spin::Mutex;
+use core::sync::atomic::{AtomicU32, Ordering};
+
+mod index;
+use index::MAX_SIZE;
 
 mod transactions;
 use transactions::{Changes, WriteGroup};
@@ -17,6 +21,8 @@ const DIRECT: usize = 28;
 const POINTERS: usize = BLOCK_SZ / 4;
 const BITMAP_BITS: u32 = BLOCK_SZ as u32 * 8;
 const CACHE_CAPACITY: usize = 16;
+// 类型字节的高位表示最后一个槽指向三级索引。旧 inode 不置位。
+const TRIPLE: u8 = 0x80;
 
 struct Layout {
     inode_map_blocks: u32,
@@ -54,6 +60,7 @@ struct Inode {
     size: usize,
     blocks: [u32; DIRECT + 2],
     kind: u8,
+    triple: bool,
     links: u32,
 }
 
@@ -62,6 +69,7 @@ pub struct DurableFs {
     dev: Arc<dyn BlockIo>,
     layout: Layout,
     journal: Journal,
+    data_map_hint: AtomicU32,
     open_inodes: Mutex<LinkState>,
     cache: Mutex<VecDeque<(u32, Block)>>,
     writers: Mutex<WriteGroup>,
@@ -83,6 +91,7 @@ impl DurableFs {
         journal.recover(&*dev)?;
         let mut fs = Self {
             dev, layout, journal, cache: Mutex::new(VecDeque::new()),
+            data_map_hint: AtomicU32::new(0),
             writers: Mutex::new(WriteGroup::default()), yield_task: core::hint::spin_loop,
             open_inodes: Mutex::new(LinkState::default()),
         };
@@ -106,11 +115,12 @@ impl DurableFs {
         let size = get(&block, pos) as usize;
         let blocks = core::array::from_fn(|i| get(&block, pos + 4 + i * 4));
         let meta = get(&block, pos + 124);
-        let kind = meta as u8;
+        let triple = meta as u8 & TRIPLE != 0;
+        let kind = meta as u8 & !TRIPLE;
         if !matches!(kind, REGULAR | DIRECTORY | SYMLINK) { return Err(IoError::Invalid); }
         // 旧镜像的类型字只有 0 和 1，高 24 位为零，对应一个名字。
         let links = ((meta >> 8) + 1) & 0x00ff_ffff;
-        Ok(Inode { size, blocks, kind, links })
+        Ok(Inode { size, blocks, kind, triple, links })
     }
 
     fn put_inode(&self, changes: &mut Changes, id: u32, inode: &Inode) -> Result<(), IoError> {
@@ -120,20 +130,28 @@ impl DurableFs {
         for (i, ptr) in inode.blocks.iter().enumerate() {
             put(&mut block, pos + 4 + i * 4, *ptr);
         }
-        put(&mut block, pos + 124, (inode.links.wrapping_sub(1) << 8) | u32::from(inode.kind));
+        let kind = inode.kind | if inode.triple { TRIPLE } else { 0 };
+        put(&mut block, pos + 124, (inode.links.wrapping_sub(1) << 8) | u32::from(kind));
         self.stage(changes, block_id, block)
     }
 
     fn alloc_bit(&self, changes: &mut Changes, base: u32, limit: u32) -> Result<u32, IoError> {
-        for i in 0..limit.div_ceil(BITMAP_BITS) {
+        // 从上次成功分配的位图块开始，绕回后仍会搜索全部位图。
+        // 提示不参与正确性判断，分配和冲突检查仍由事务处理。
+        let count = limit.div_ceil(BITMAP_BITS);
+        let data = base == self.layout.data_map_start;
+        let first = if data { self.data_map_hint.load(Ordering::Relaxed) } else { 0 };
+        for step in 0..count {
+            let i = (first + step) % count;
             let mut bitmap = self.read_block(changes, base + i)?;
             for (byte, entry) in bitmap.iter_mut().enumerate() {
                 if *entry == u8::MAX { continue; }
                 let bit = entry.trailing_ones();
                 let id = i * BITMAP_BITS + byte as u32 * 8 + bit;
-                if id >= limit { return Err(IoError::NoSpace); }
+                if id >= limit { break; }
                 *entry |= 1 << bit;
                 self.stage(changes, base + i, bitmap)?;
+                if data { self.data_map_hint.store(i, Ordering::Relaxed); }
                 return Ok(id);
             }
         }
@@ -147,57 +165,6 @@ impl DurableFs {
         Ok(id)
     }
 
-    fn data_id(&self, changes: &Changes, inode: &Inode, index: usize) -> Result<u32, IoError> {
-        let id = if index < DIRECT {
-            inode.blocks[index]
-        } else if index < DIRECT + POINTERS {
-            get(&self.read_block(changes, inode.blocks[DIRECT])?, (index - DIRECT) * 4)
-        } else {
-            let index = index - DIRECT - POINTERS;
-            if index >= POINTERS * POINTERS { return Err(IoError::Invalid); }
-            let outer = self.read_block(changes, inode.blocks[DIRECT + 1])?;
-            let inner = self.read_block(changes, get(&outer, index / POINTERS * 4))?;
-            get(&inner, index % POINTERS * 4)
-        };
-        if id < self.layout.data_start || id >= self.layout.end { return Err(IoError::Invalid); }
-        Ok(id)
-    }
-
-    fn ensure_pointer(&self, changes: &mut Changes, id: &mut u32) -> Result<(), IoError> {
-        if *id == 0 { *id = self.alloc_data(changes)?; }
-        Ok(())
-    }
-
-    fn add_data(&self, changes: &mut Changes, inode: &mut Inode, index: usize) -> Result<(), IoError> {
-        if index < DIRECT {
-            return self.ensure_pointer(changes, &mut inode.blocks[index]);
-        }
-        let mut index = index - DIRECT;
-        let indirect = if index < POINTERS {
-            self.ensure_pointer(changes, &mut inode.blocks[DIRECT])?;
-            inode.blocks[DIRECT]
-        } else {
-            index -= POINTERS;
-            if index >= POINTERS * POINTERS { return Err(IoError::NoSpace); }
-            self.ensure_pointer(changes, &mut inode.blocks[DIRECT + 1])?;
-            let outer_id = inode.blocks[DIRECT + 1];
-            let mut outer = self.read_block(changes, outer_id)?;
-            let offset = index / POINTERS * 4;
-            let mut inner_id = get(&outer, offset);
-            self.ensure_pointer(changes, &mut inner_id)?;
-            put(&mut outer, offset, inner_id);
-            self.stage(changes, outer_id, outer)?;
-            inner_id
-        };
-        // 层级指针块只在首次使用时分配，数据指针由块号定位。
-        let mut pointers = self.read_block(changes, indirect)?;
-        let offset = index % POINTERS * 4;
-        let mut data = get(&pointers, offset);
-        self.ensure_pointer(changes, &mut data)?;
-        put(&mut pointers, offset, data);
-        self.stage(changes, indirect, pointers)
-    }
-
     fn read_inode(&self, changes: &Changes, inode: &Inode, offset: usize, dst: &mut [u8]) -> Result<usize, IoError> {
         let max = dst.len().min(inode.size.saturating_sub(offset));
         let mut done = 0;
@@ -205,26 +172,30 @@ impl DurableFs {
             let pos = offset + done;
             let start = pos % BLOCK_SZ;
             let count = (max - done).min(BLOCK_SZ - start);
-            let block = self.read_block(changes, self.data_id(changes, inode, pos / BLOCK_SZ)?)?;
-            dst[done..done + count].copy_from_slice(&block[start..start + count]);
+            let id = self.data_id(changes, inode, pos / BLOCK_SZ)?;
+            if id == 0 && inode.kind == REGULAR {
+                dst[done..done + count].fill(0);
+            } else {
+                let block = self.read_block(changes, id)?;
+                dst[done..done + count].copy_from_slice(&block[start..start + count]);
+            }
             done += count;
         }
         Ok(done)
     }
 
     fn write_inode(&self, changes: &mut Changes, inode: &mut Inode, offset: usize, src: &[u8]) -> Result<(), IoError> {
-        if offset > inode.size { return Err(IoError::Invalid); }
+        if src.is_empty() { return Ok(()); }
+        if offset > inode.size && inode.kind != REGULAR { return Err(IoError::Invalid); }
         let end = offset.checked_add(src.len()).ok_or(IoError::NoSpace)?;
-        if end > (DIRECT + POINTERS + POINTERS * POINTERS) * BLOCK_SZ { return Err(IoError::NoSpace); }
-        for index in inode.size.div_ceil(BLOCK_SZ)..end.div_ceil(BLOCK_SZ) {
-            self.add_data(changes, inode, index)?;
-        }
+        if end > MAX_SIZE { return Err(IoError::NoSpace); }
+        if offset > inode.size { self.zero_tail(changes, inode)?; }
         let mut done = 0;
         while done < src.len() {
             let pos = offset + done;
             let start = pos % BLOCK_SZ;
             let count = (src.len() - done).min(BLOCK_SZ - start);
-            let id = self.data_id(changes, inode, pos / BLOCK_SZ)?;
+            let id = self.ensure_data(changes, inode, pos / BLOCK_SZ)?;
             let mut block = self.read_block(changes, id)?;
             block[start..start + count].copy_from_slice(&src[done..done + count]);
             self.stage(changes, id, block)?;
@@ -249,6 +220,7 @@ impl DurableFs {
         self.transaction(|changes| {
             let mut inode = self.inode(changes, id)?;
             if inode.kind != REGULAR { return Err(IoError::Invalid); }
+            if src.is_empty() { return Ok(0); }
             self.write_inode(changes, &mut inode, offset, src)?;
             self.put_inode(changes, id, &inode)?;
             Ok(src.len())
@@ -297,6 +269,7 @@ mod tests {
             },
             journal: Journal::new(128),
             cache: Mutex::new(VecDeque::new()),
+            data_map_hint: AtomicU32::new(0),
             writers: Mutex::new(WriteGroup::default()),
             open_inodes: Mutex::new(LinkState::default()),
             yield_task: core::hint::spin_loop,

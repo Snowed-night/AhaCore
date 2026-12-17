@@ -3,6 +3,7 @@ use crate::fs::{
     linux::{attrs, change, created, modified, now},
     File,
 };
+use super::linux_identity::{current, Credentials};
 use alloc::sync::Arc;
 
 pub(crate) fn mapping_file(fd: usize, writable: bool) -> Result<Arc<dyn File>, isize> {
@@ -81,18 +82,32 @@ fn normalize(base: &str, path: &str) -> String {
     result
 }
 
-pub(crate) fn absolute(path: &str) -> Option<String> {
-    if path.is_empty() {
-        return None;
-    }
-    if path.starts_with('/') {
-        return Some(normalize("", path));
+// 国赛输入区可以没有对应的磁盘目录项，但已存在的上级目录仍需允许搜索。
+// 在规范化之前检查，避免提前消去 "受限目录/.."。
+pub(crate) fn check_search(path: &str) -> Res<()> {
+    let cred = current();
+    if cred.uid.fs == 0 {
+        return Ok(());
     }
     let cwd = current_process().inner_exclusive_access().cwd;
-    storage()
-        .ok()?
+    match storage()?.read(|fs| lookup(fs, cwd, path, true, &cred)) {
+        Ok(_) | Err(-2) => Ok(()),
+        Err(error) => Err(error),
+    }
+}
+
+pub(crate) fn absolute(path: &str) -> Res<String> {
+    if path.is_empty() {
+        return Err(-2);
+    }
+    check_search(path)?;
+    if path.starts_with('/') {
+        return Ok(normalize("", path));
+    }
+    let cwd = current_process().inner_exclusive_access().cwd;
+    storage()?
         .read(|fs| fs.directory_path(cwd))
-        .ok()
+        .map_err(missing)
         .map(|base| normalize(&base, path))
 }
 
@@ -101,11 +116,13 @@ pub(crate) fn absolute(path: &str) -> Option<String> {
 pub(crate) fn executable(path: &str) -> Res<(Vec<u8>, Arc<(u32, Arc<()>)>)> {
     let cwd = current_process().inner_exclusive_access().cwd;
     storage()?.read(|fs| {
-        let inode = lookup(fs, cwd, path, true)?;
+        let cred = current();
+        let inode = lookup(fs, cwd, path, true, &cred)?;
         let stat = Stat::disk(fs, inode)?;
-        if stat.mode & 0o170000 != 0o100000 || stat.mode & 0o111 == 0 {
+        if stat.mode & 0o170000 != 0o100000 {
             return Err(-13);
         }
+        stat.access(&cred, 1)?;
         let mut data = Vec::new();
         data.try_reserve_exact(stat.size).map_err(|_| -12isize)?;
         data.resize(stat.size, 0);
@@ -132,8 +149,10 @@ fn missing(e: IoError) -> isize {
     }
 }
 
-fn lookup(fs: &DurableFs, base: u32, path: &str, follow: bool) -> Res<u32> {
-    match fs.lookup_detailed(base, path, follow).map_err(missing)? {
+fn lookup(fs: &DurableFs, base: u32, path: &str, follow: bool, cred: &Credentials) -> Res<u32> {
+    let result = fs.lookup_checked(base, path, follow, |dir| cred.directory(dir, 1));
+    match result.map_err(missing)? {
+        Lookup::Denied => Err(-13),
         Lookup::Node(id) => Ok(id),
         Lookup::Missing => Err(-2),
         Lookup::NotDirectory => Err(-20),
@@ -190,12 +209,13 @@ fn shm_name(stored: String) -> String {
     stored
 }
 struct At {
+    cred: Credentials,
     base: u32,
     path: String,
 }
 
 impl At {
-    fn new(fd: usize, path: String) -> Res<Self> {
+    fn new(fd: usize, path: String, cred: Credentials) -> Res<Self> {
         if path.is_empty() {
             return Err(-2);
         }
@@ -217,11 +237,11 @@ impl At {
         } else {
             path
         };
-        Ok(Self { base, path })
+        Ok(Self { cred, base, path })
     }
 
     fn user(fd: usize, addr: usize) -> Res<Self> {
-        Self::new(fd, user_str(addr)?)
+        Self::new(fd, user_str(addr)?, current())
     }
 
     fn full(&self, fs: &DurableFs) -> Res<String> {
@@ -235,11 +255,14 @@ impl At {
         let path = self.path.trim_end_matches('/');
         let (id, leaf) = match path.rsplit_once('/') {
             Some(("", name)) => (0, name),
-            Some((parent, name)) => (lookup(fs, self.base, parent, true)?, name),
+            Some((parent, name)) => (lookup(fs, self.base, parent, true, &self.cred)?, name),
             None => (self.base, path),
         };
         if !fs.is_dir(id).map_err(io_error)? {
             return Err(-20);
+        }
+        if !self.cred.directory(id, 1) {
+            return Err(-13);
         }
         if leaf.is_empty() {
             return Err(-16);
@@ -250,8 +273,22 @@ impl At {
         Ok((id, leaf))
     }
 
+    // 黏滞目录中的条目仅允许目录属主、条目属主或 root 删除或替换。
+    fn may_remove(&self, dir: u32, inode: u32) -> Res<()> {
+        let uid = self.cred.uid.fs;
+        if uid != 0 {
+            let parent = attrs(dir).unwrap_or_default();
+            if parent.mode.unwrap_or(0) & 0o1000 != 0
+                && uid != parent.uid && uid != attrs(inode).unwrap_or_default().uid
+            {
+                return Err(-1);
+            }
+        }
+        Ok(())
+    }
+
     fn node(&self, fs: &DurableFs, follow: bool) -> Res<u32> {
-        lookup(fs, self.base, &self.path, follow)
+        lookup(fs, self.base, &self.path, follow, &self.cred)
     }
 
     fn source(&self, fs: &DurableFs, follow: bool) -> Res<Source> {
@@ -378,12 +415,18 @@ impl At {
                             .map_or(0, |p| p.getpid());
                         let name = inner.exec_path.rsplit('/').next().unwrap_or("");
                         let threads = inner.running_threads();
+                        let uid = inner.credentials.uid;
+                        let gid = inner.credentials.gid;
                         Source::Snapshot(4,alloc::format!(
-                            "Name:\t{name}\nTgid:\t{pid}\nPid:\t{pid}\nPPid:\t{ppid}\nUid:\t0\t0\t0\t0\nGid:\t0\t0\t0\t0\nThreads:\t{threads}\n"
+                            "Name:\t{name}\nTgid:\t{pid}\nPid:\t{pid}\nPPid:\t{ppid}\nUid:\t{}\t{}\t{}\t{}\nGid:\t{}\t{}\t{}\t{}\nThreads:\t{threads}\n",
+                            uid.real, uid.effective, uid.saved, uid.fs,
+                            gid.real, gid.effective, gid.saved, gid.fs
                         ).into_bytes())
                     }
-                    "/etc/passwd" => Source::Snapshot(5, b"root:x:0:0:root:/:/bin/sh\n".to_vec()),
-                    "/etc/group" => Source::Snapshot(6, b"root:x:0:\n".to_vec()),
+                    // 独立测试环境自带的只读本地账户表，不读取宿主机账户或改写国赛镜像。
+                    "/etc/passwd" => Source::Snapshot(5,
+                        b"root:x:0:0:root:/:/bin/sh\nnobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin\n".to_vec()),
+                    "/etc/group" => Source::Snapshot(6, b"root:x:0:\nnogroup:x:65534:\n".to_vec()),
                     "/dev/rtc" | "/dev/rtc0" | "/dev/misc/rtc" => Source::Device(135),
                     "/dev/null" => Source::Device(3),
                     "/dev/zero" => Source::Device(5),
@@ -440,13 +483,17 @@ fn openat(dir: usize, addr: usize, flags: usize, mode: usize) -> Res<usize> {
     let create = flags & O_CREAT != 0;
     let exclusive = create && flags & O_EXCL != 0;
     let resolve = |fs: &DurableFs| -> Res<Source> {
+        let mut new = false;
         let source = match path.source(fs, flags & O_NOFOLLOW == 0 && !exclusive) {
             Ok(_) if exclusive => return Err(-17),
             Ok(source) => source,
             Err(-2) if create && flags & O_DIRECTORY == 0 => {
                 path.parent(fs)?;
-                let inode = fs.open_or_create(path.base, &path.path).map_err(missing)?;
+                let inode = fs.open_or_create_checked(path.base, &path.path, |parent| {
+                    path.cred.directory(parent, 3)
+                }).map_err(missing)?.ok_or(-13isize)?;
                 created(inode, mode);
+                new = true;
                 Source::Disk {
                     inode,
                     _pin: fs.pin_file(inode).map_err(io_error)?,
@@ -465,6 +512,16 @@ fn openat(dir: usize, addr: usize, flags: usize, mode: usize) -> Res<usize> {
         }
         if kind != 4 && flags & O_DIRECTORY != 0 {
             return Err(-20);
+        }
+        // 创建者取得这次打开的权限，后续打开再受 mode 和 umask 限制。
+        if !new && flags & O_PATH == 0 && path.cred.uid.fs != 0 {
+            if let Source::Disk { inode, .. } = source {
+                let mut want = [4, 2, 6][flags & 3];
+                if flags & O_TRUNC != 0 {
+                    want |= 2;
+                }
+                Stat::disk(fs, inode)?.access(&path.cred, want)?;
+            }
         }
         if flags & (3 | O_TRUNC) != 0 {
             if kind == 4 {
@@ -659,6 +716,7 @@ struct Stat {
     links: u32,
     rdev: usize,
     size: usize,
+    blocks: usize,
 }
 
 impl Stat {
@@ -680,6 +738,7 @@ impl Stat {
             links,
             rdev: 0,
             size,
+            blocks: fs.allocated_blocks(inode).map_err(io_error)?,
         })
     }
     fn from_source(fs: &DurableFs, source: &Source) -> Res<Self> {
@@ -699,6 +758,7 @@ impl Stat {
                 links: 1,
                 rdev: 0,
                 size: bytes.len(),
+                blocks: bytes.len().div_ceil(512),
             }),
             Source::TaskDirectory(pid, _) => Ok(Self {
                 dev: 5,
@@ -707,6 +767,7 @@ impl Stat {
                 links: 2,
                 rdev: 0,
                 size: 0,
+                blocks: 0,
             }),
             Source::Snapshot(ino, _) => Ok(Self {
                 dev: 5,
@@ -715,6 +776,7 @@ impl Stat {
                 links: 1,
                 rdev: 0,
                 size: 0,
+                blocks: 0,
             }),
             Source::Device(minor) => Ok(Self {
                 dev: 3,
@@ -723,6 +785,7 @@ impl Stat {
                 links: 1,
                 rdev: if *minor == 135 { 0xa87 } else { 0x100 + minor },
                 size: 0,
+                blocks: 0,
             }),
         }
     }
@@ -746,9 +809,30 @@ impl Stat {
             links: 1,
             rdev,
             size: 0,
+            blocks: 0,
         })
     }
+    fn access(&self, cred: &Credentials, want: u32) -> Res<()> {
+        if self.dev == 1 {
+            if !cred.permits((self.ino - 1) as u32, self.mode, want) {
+                return Err(-13);
+            }
+        } else {
+            if want & 2 != 0 && matches!(self.dev, 2 | 5) {
+                return Err(-30);
+            }
+            if want & 1 != 0 && self.mode & 0o111 == 0 {
+                return Err(-13);
+            }
+        }
+        Ok(())
+    }
+
     fn at(fd: usize, ptr: usize, flags: usize) -> Res<Self> {
+        Self::at_as(fd, ptr, flags, current())
+    }
+
+    fn at_as(fd: usize, ptr: usize, flags: usize, cred: Credentials) -> Res<Self> {
         let path = user_str(ptr)?;
         if path.is_empty() && flags & 0x1000 != 0 {
             if fd as i32 != -100 {
@@ -757,7 +841,7 @@ impl Stat {
             let cwd = directory(fd)?;
             return storage()?.read(|fs| Self::disk(fs, cwd));
         }
-        let at = At::new(fd, path)?;
+        let at = At::new(fd, path, cred)?;
         storage()?.read(|fs| {
             let source = at.source(fs, flags & 0x100 == 0)?;
             Self::from_source(fs, &source)
@@ -765,7 +849,7 @@ impl Stat {
     }
     fn store(&self, ptr: usize, extended: bool) -> Res<usize> {
         let mut out = [0u8; 256];
-        let blocks = self.size.div_ceil(512);
+        let blocks = self.blocks;
         let mut mask = 0x71fu32;
         if self.dev == 1 {
             if let Some(meta) = attrs((self.ino - 1) as u32) {
@@ -853,7 +937,7 @@ fn readlink(fd: usize, path: usize, addr: usize, len: usize) -> Res<usize> {
         put(addr, &target[..n])?;
         return Ok(n);
     }
-    let path = At::new(fd, path)?;
+    let path = At::new(fd, path, current())?;
     let target = if let Some(value) = path.path.strip_prefix("/proc/self/fd/") {
         let slot = value.parse::<usize>().map_err(|_| -2isize)?;
         let file = get(slot).map_err(|_| -2isize)?;
@@ -921,6 +1005,9 @@ fn mutate(id: usize, a: [usize; 6]) -> Res<usize> {
             }
         }
         let (parent, leaf) = path.parent(fs)?;
+        if id != 37 && !path.cred.directory(parent, 2) {
+            return Err(-13);
+        }
         match id {
             33 | 34 | 36 => {
                 if id == 33 {
@@ -948,6 +1035,7 @@ fn mutate(id: usize, a: [usize; 6]) -> Res<usize> {
                     return Err(-22);
                 }
                 let inode = path.node(fs, false)?;
+                path.may_remove(parent, inode)?;
                 if fs.is_dir(inode).map_err(io_error)? {
                     if b == 0 {
                         return Err(-21);
@@ -966,10 +1054,16 @@ fn mutate(id: usize, a: [usize; 6]) -> Res<usize> {
             _ => {
                 let target = second.as_ref().ok_or(-22isize)?;
                 let (to, name) = target.parent(fs)?;
+                if !target.cred.directory(to, 2) {
+                    return Err(-13);
+                }
                 if id == 276 && d & !1 != 0 || id == 37 && d & !0x400 != 0 {
                     return Err(-22);
                 }
                 let inode = path.node(fs, false)?;
+                if id != 37 {
+                    path.may_remove(parent, inode)?;
+                }
                 if let Ok(existing) = target.source(fs, false) {
                     if id == 37 || (id == 276 && d & 1 != 0) {
                         return Err(-17);
@@ -977,6 +1071,7 @@ fn mutate(id: usize, a: [usize; 6]) -> Res<usize> {
                     let Source::Disk { inode: other, .. } = existing else {
                         return Err(-30);
                     };
+                    target.may_remove(to, other)?;
                     let dest_dir = fs.is_dir(other).map_err(io_error)?;
                     if fs.is_dir(inode).map_err(io_error)? != dest_dir {
                         return Err(if dest_dir { -21 } else { -20 });
@@ -1192,12 +1287,24 @@ fn chown(id: usize, fd: usize, a: usize, b: usize, c: usize, d: usize) -> Res<us
         }
         (Stat::at(fd, a, d)?, b as u32, c as u32)
     } else {
+        if get(fd)?.flags() & O_PATH != 0 {
+            return Err(-9);
+        }
         (Stat::fd(fd)?, a as u32, b as u32)
     };
     if stat.dev != 1 {
         return Err(-30);
     }
-    change((stat.ino - 1) as u32, |meta| {
+    let node = (stat.ino - 1) as u32;
+    let cred = current();
+    let old = attrs(node).unwrap_or_default();
+    if cred.uid.fs != 0 && (old.uid != cred.uid.fs
+        || (uid != u32::MAX && uid != old.uid)
+        || (gid != u32::MAX && gid != old.gid && !cred.in_group(gid)))
+    {
+        return Err(-1);
+    }
+    change(node, |meta| {
         if uid != u32::MAX {
             meta.uid = uid;
         }
@@ -1291,6 +1398,7 @@ fn setattr(id: usize, fd: usize, path: usize, arg: usize, flags: usize) -> Res<u
     }
     let t = now();
     let mut set = [Some(t); 2];
+    let mut both_now = true;
     if id == 88 {
         if arg != 0 {
             let mut raw = [0u8; 32];
@@ -1300,6 +1408,7 @@ fn setattr(id: usize, fd: usize, path: usize, arg: usize, flags: usize) -> Res<u
             for (spec, bytes) in set.iter_mut().zip(raw.chunks_exact(16)) {
                 let s = usize::from_le_bytes(bytes[..8].try_into().unwrap());
                 let ns = usize::from_le_bytes(bytes[8..].try_into().unwrap());
+                both_now &= ns == 0x3fff_ffff;
                 *spec = match ns {
                     0x3fff_ffff => Some(t),
                     0x3fff_fffe => None,
@@ -1313,6 +1422,9 @@ fn setattr(id: usize, fd: usize, path: usize, arg: usize, flags: usize) -> Res<u
         }
     }
     let stat = if id == 52 || (id == 88 && path == 0) {
+        if get(fd)?.flags() & O_PATH != 0 {
+            return Err(-9);
+        }
         Stat::fd(fd)?
     } else {
         Stat::at(fd, path, flags)?
@@ -1321,6 +1433,14 @@ fn setattr(id: usize, fd: usize, path: usize, arg: usize, flags: usize) -> Res<u
         return Err(-30);
     }
     let node = (stat.ino - 1) as u32;
+    let cred = current();
+    let owner = attrs(node).unwrap_or_default();
+    if cred.uid.fs != 0 && cred.uid.fs != owner.uid {
+        if id != 88 || !both_now {
+            return Err(-1);
+        }
+        stat.access(&cred, 2)?;
+    }
     if id == 88 {
         change(node, |meta| {
             for (dest, time) in meta.times.iter_mut().zip(set) {
@@ -1331,7 +1451,10 @@ fn setattr(id: usize, fd: usize, path: usize, arg: usize, flags: usize) -> Res<u
             meta.times[2] = t;
         });
     } else {
-        let mode = if id == 52 { path } else { arg };
+        let mut mode = if id == 52 { path } else { arg };
+        if cred.uid.fs != 0 && !cred.in_group(owner.gid) {
+            mode &= !0o2000;
+        }
         change(node, |meta| {
             meta.mode = Some((mode & 0o7777) as u32);
             meta.times[2] = t;
@@ -1365,7 +1488,11 @@ fn invoke(id: usize, a: [usize; 6]) -> Res<usize> {
             let file;
             let inode = if id == 45 {
                 let path = At::user(CWD, x)?;
-                storage()?.read(|fs| path.node(fs, true))?
+                storage()?.read(|fs| {
+                    let inode = path.node(fs, true)?;
+                    Stat::disk(fs, inode)?.access(&path.cred, 2)?;
+                    Ok::<_, isize>(inode)
+                })?
             } else {
                 file = get(x)?;
                 if file.flags() & 3 == 0 {
@@ -1386,15 +1513,12 @@ fn invoke(id: usize, a: [usize; 6]) -> Res<usize> {
             if z & !7 != 0 || (id == 439 && w & !0x1300 != 0) {
                 return Err(-22);
             }
-            let s = Stat::at(x, y, if id == 439 { w } else { 0 })?;
-            // 单用户环境的有效 uid 为零。
-            // 执行普通文件仍要求至少一个执行位，目录单独处理。
-            if z & 1 != 0 && s.mode & 0o170000 != 0o040000 && s.mode & 0o111 == 0 {
-                return Err(-13);
-            }
-            if z & 2 != 0 && matches!(s.dev, 2 | 5) {
-                return Err(-30);
-            }
+            let flags = if id == 439 { w } else { 0 };
+            // access 默认使用实际身份。AT_EACCESS 则按有效身份搜索路径和检查末级对象。
+            let mut cred = current();
+            cred.uid.fs = if flags & 0x200 != 0 { cred.uid.effective } else { cred.uid.real };
+            cred.gid.fs = if flags & 0x200 != 0 { cred.gid.effective } else { cred.gid.real };
+            Stat::at_as(x, y, flags, cred.clone())?.access(&cred, z as u32)?;
             Ok(0)
         }
         49 | 50 => {
@@ -1410,6 +1534,9 @@ fn invoke(id: usize, a: [usize; 6]) -> Res<usize> {
             } else {
                 directory(x)?
             };
+            if !current().directory(dir, 1) {
+                return Err(-13);
+            }
             current_process().inner_exclusive_access().cwd = dir;
             Ok(0)
         }

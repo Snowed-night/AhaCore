@@ -1,6 +1,6 @@
 use super::{
     entry, get, Changes, DurableFs, Inode, IoError, BITMAP_BITS, BLOCK_SZ, DIRECT, DIRENT_SIZE,
-    POINTERS,
+    MAX_SIZE,
 };
 use alloc::{
     collections::{BTreeMap, BTreeSet, VecDeque},
@@ -23,6 +23,7 @@ enum PathEnd {
     Missing(u32, String),
     NotDirectory,
     TooManyLinks,
+    Denied,
 }
 
 #[derive(Default)]
@@ -81,6 +82,7 @@ impl DurableFs {
         cwd: u32,
         path: &str,
         follow_last: bool,
+        mut search: impl FnMut(u32) -> bool,
     ) -> Result<PathEnd, IoError> {
         if path.is_empty() {
             return Err(IoError::Invalid);
@@ -96,6 +98,10 @@ impl DurableFs {
         while let Some(name) = parts.pop_front() {
             if self.inode(changes, dir)?.kind != DIRECTORY {
                 return Ok(PathEnd::NotDirectory);
+            }
+            // 先检查当前目录，再查目录项。符号链接展开后的分量也走同一路径。
+            if !search(dir) {
+                return Ok(PathEnd::Denied);
             }
             if name == "." || (name == ".." && dir == 0) {
                 continue;
@@ -145,19 +151,33 @@ impl DurableFs {
         path: &str,
         follow_last: bool,
     ) -> Result<u32, IoError> {
-        match self.path_end(changes, cwd, path, follow_last)? {
+        match self.path_end(changes, cwd, path, follow_last, |_| true)? {
             PathEnd::Existing(id) => Ok(id),
-            PathEnd::Missing(_, _) | PathEnd::NotDirectory | PathEnd::TooManyLinks => Err(IoError::Invalid),
+            PathEnd::Missing(_, _) | PathEnd::NotDirectory | PathEnd::TooManyLinks | PathEnd::Denied => Err(IoError::Invalid),
         }
     }
 
     /// 按 CREATE 打开；若末级符号链接的目标尚不存在，在目标所在目录创建。
     pub fn open_or_create(&self, cwd: u32, path: &str) -> Result<u32, IoError> {
+        self.open_or_create_checked(cwd, path, |_| true)?.ok_or(IoError::Invalid)
+    }
+
+    /// 在实际创建位置检查写权限。末级符号链接可能把新文件定位到另一目录。
+    /// 已存在的文件不要求父目录可写。返回 None 表示拒绝创建。
+    pub fn open_or_create_checked(
+        &self,
+        cwd: u32,
+        path: &str,
+        writable: impl Fn(u32) -> bool,
+    ) -> Result<Option<u32>, IoError> {
         self.reap_closed()?;
-        self.transaction(|changes| match self.path_end(changes, cwd, path, true)? {
-            PathEnd::Existing(id) => Ok(id),
-            PathEnd::Missing(parent, leaf) => self.make_node(changes, parent, &leaf, REGULAR, &[]),
-            PathEnd::NotDirectory | PathEnd::TooManyLinks => Err(IoError::Invalid),
+        self.transaction(|changes| match self.path_end(changes, cwd, path, true, |_| true)? {
+            PathEnd::Existing(id) => Ok(Some(id)),
+            PathEnd::Missing(parent, _) if !writable(parent) => Ok(None),
+            PathEnd::Missing(parent, leaf) => {
+                self.make_node(changes, parent, &leaf, REGULAR, &[]).map(Some)
+            }
+            PathEnd::NotDirectory | PathEnd::TooManyLinks | PathEnd::Denied => Err(IoError::Invalid),
         })
     }
 
@@ -204,6 +224,7 @@ impl DurableFs {
             size: 0,
             blocks: [0; DIRECT + 2],
             kind,
+            triple: false,
             links: 1,
         };
         if kind == DIRECTORY {
@@ -316,7 +337,7 @@ impl DurableFs {
         self.stage(changes, block, map)
     }
 
-    fn free_data(&self, changes: &mut Changes, id: u32) -> Result<(), IoError> {
+    pub(super) fn free_data(&self, changes: &mut Changes, id: u32) -> Result<(), IoError> {
         if id < self.layout.data_start || id >= self.layout.end {
             return Err(IoError::Invalid);
         }
@@ -327,7 +348,7 @@ impl DurableFs {
         )
     }
 
-    // 每次最多回收八个数据块，限制单事务中可能修改的位图块数。
+    // 复用截断逻辑逐批回收。中途重启时可从最后提交的长度继续。
     fn reclaim(&self, id: u32) -> Result<(), IoError> {
         loop {
             let finished = self.transaction(|changes| {
@@ -335,30 +356,13 @@ impl DurableFs {
                 if inode.links != 0 {
                     return Err(IoError::Invalid);
                 }
-                let blocks = inode.size.div_ceil(BLOCK_SZ);
-                let remaining = blocks.saturating_sub(8);
-                for index in (remaining..blocks).rev() {
-                    self.free_data(changes, self.data_id(changes, &inode, index)?)?;
-                    if index == DIRECT {
-                        self.free_data(changes, inode.blocks[DIRECT])?;
-                    } else if index >= DIRECT + POINTERS {
-                        let inner_index = index - DIRECT - POINTERS;
-                        if inner_index % POINTERS == 0 {
-                            let outer = self.read_block(changes, inode.blocks[DIRECT + 1])?;
-                            self.free_data(changes, get(&outer, inner_index / POINTERS * 4))?;
-                            if inner_index == 0 {
-                                self.free_data(changes, inode.blocks[DIRECT + 1])?;
-                            }
-                        }
-                    }
-                }
-                if remaining == 0 {
+                self.resize_inode(changes, &mut inode, 0)?;
+                if inode.size == 0 {
                     self.free_bit(changes, 1, id)?;
                 } else {
-                    inode.size = remaining * BLOCK_SZ;
                     self.put_inode(changes, id, &inode)?;
                 }
-                Ok(remaining == 0)
+                Ok(inode.size == 0)
             })?;
             if finished {
                 return Ok(());

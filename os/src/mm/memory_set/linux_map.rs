@@ -20,6 +20,41 @@ fn protection(prot: usize) -> PTEFlags {
 }
 
 impl MemorySet {
+    /// Linux 的装载段、栈、文件及匿名映射共用同一份虚页索引。
+    /// 堆由 MapArea 管理，单独计入。内核陷入上下文不占用户额度。
+    pub(crate) fn linux_user_pages(&self) -> usize {
+        self.anonymous_pages.len()
+            + self
+                .areas
+                .iter()
+                .filter(|area| area.map_perm.contains(MapPermission::U))
+                .map(|area| area.vpn_range.get_end().0 - area.vpn_range.get_start().0)
+                .sum::<usize>()
+    }
+
+    /// 只限制净增长。原址覆盖、移动和缩小映射不重复收取旧页额度。
+    pub(crate) fn linux_check_mapping(
+        &self,
+        addr: usize,
+        len: usize,
+        released: usize,
+        limit: usize,
+    ) -> Result<(), isize> {
+        if limit == usize::MAX {
+            return Ok(());
+        }
+        let pages = anonymous_page_range(addr, len).ok_or(ENOMEM)?;
+        let replaced = self
+            .anonymous_pages
+            .range(pages.get_start()..pages.get_end())
+            .count();
+        let extra = (len / PAGE_SIZE).saturating_sub(replaced + released / PAGE_SIZE);
+        if extra > 0 && self.linux_user_pages() + extra > limit / PAGE_SIZE {
+            return Err(ENOMEM);
+        }
+        Ok(())
+    }
+
     fn area_intersects(&self, pages: VPNRange) -> bool {
         self.areas.iter().any(|area| {
             let r = area.vpn_range;
@@ -319,6 +354,7 @@ impl MemorySet {
         len: usize,
         flags: usize,
         target: usize,
+        limit: usize,
     ) -> Result<usize, isize> {
         let pages = anonymous_page_range(addr, old).ok_or(EINVAL)?;
         if self.area_intersects(pages) {
@@ -370,6 +406,8 @@ impl MemorySet {
             dest = self.linux_map_addr(0, len, false, false)?;
         }
 
+        let released = if dest == addr { 0 } else { old };
+        self.linux_check_mapping(dest, len, released, limit)?;
         let extra = len.saturating_sub(old) / PAGE_SIZE;
         if extra > available_frames() {
             return Err(ENOMEM);
@@ -453,6 +491,26 @@ impl MemorySet {
         } else {
             self.zero_page.clone()
         }
+    }
+
+    /// 枚举驻留的私有可写用户页，COW 页按原权限处理。
+    /// 不保存内核页、共享映射、未分离的零页或用户不可读的页。
+    pub(crate) fn core_pages(&self) -> impl Iterator<Item = (usize, bool)> + '_ {
+        self.anonymous_pages
+            .iter()
+            .chain(self.areas.iter().flat_map(|area| area.data_frames.iter()))
+            .filter_map(move |(&vpn, page)| {
+                let flags = self.page_table.translate(vpn)?.flags();
+                if !flags.contains(PTEFlags::V | PTEFlags::U | PTEFlags::R)
+                    || !flags.intersects(PTEFlags::W | PTEFlags::COW)
+                    || flags.contains(PTEFlags::SHARED)
+                    || self.write_only.contains(&vpn)
+                    || self.zero_page.as_ref().is_some_and(|zero| zero.ppn == page.ppn)
+                {
+                    return None;
+                }
+                Some((vpn.0 * PAGE_SIZE, flags.contains(PTEFlags::X)))
+            })
     }
 
     pub(crate) fn linux_mincore(&self, addr: usize, len: usize) -> Result<Vec<u8>, isize> {

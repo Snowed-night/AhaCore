@@ -36,4 +36,6 @@ pub enum Lookup {
     NotDirectory,
     /// 跟随符号链接的次数超过上限。
     TooManyLinks,
+    /// 目录不允许搜索。
+    Denied,
 }

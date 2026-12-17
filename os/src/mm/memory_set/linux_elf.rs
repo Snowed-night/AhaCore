@@ -25,6 +25,7 @@ impl MemorySet {
         argv: &[String],
         env: &[String],
         stack_size: usize,
+        ids: [u32; 4],
     ) -> Option<(Self, usize, usize, usize)> {
         if stack_size == 0 || stack_size > MAX_STACK {
             return None;
@@ -93,7 +94,7 @@ impl MemorySet {
             MapType::Framed,
             MapPermission::U | MapPermission::R | MapPermission::W,
         ));
-        let sp = mem.initial_stack(&main, base, argv, env, stack_bottom)?;
+        let sp = mem.initial_stack(&main, base, argv, env, stack_bottom, ids)?;
         Some((mem, sp, pc, brk))
     }
 
@@ -200,6 +201,7 @@ impl MemorySet {
         argv: &[String],
         env: &[String],
         stack_bottom: usize,
+        ids: [u32; 4],
     ) -> Option<usize> {
         if argv.len().checked_add(env.len())? > 16384 {
             return None;
@@ -247,19 +249,19 @@ impl MemorySet {
             9,
             main.entry,
             11,
-            0,
+            ids[0] as usize,
             12,
-            0,
+            ids[1] as usize,
             13,
-            0,
+            ids[2] as usize,
             14,
-            0, // UID, EUID, GID, EGID
+            ids[3] as usize, // UID, EUID, GID, EGID
             16,
             0x112d, // RV64 IMAFDC, encoded by ISA letter
             17,
             crate::timer::TICKS_PER_SEC,
             23,
-            0,
+            usize::from(ids[0] != ids[1] || ids[2] != ids[3]), // AT_SECURE
             25,
             random,
             31,
