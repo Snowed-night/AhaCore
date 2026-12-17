@@ -73,11 +73,21 @@ impl Ids {
     }
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub(crate) struct Credentials {
     pub(crate) uid: Ids,
     pub(crate) gid: Ids,
     groups: Arc<[u32]>,
+}
+
+impl Default for Credentials {
+    fn default() -> Self {
+        Self {
+            uid: Ids::default(),
+            gid: Ids::default(),
+            groups: Arc::from(&[][..]),
+        }
+    }
 }
 
 pub(crate) fn current() -> Credentials {
