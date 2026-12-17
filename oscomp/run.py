@@ -129,6 +129,8 @@ def pack(out, group, items, unix_data=False, supply=None, exec_scripts=(), as_mi
                     paths[f"/{lib}/" + q.name] = q
             if p.is_file():
                 paths[f"/{lib}/" + str(p.relative_to(base))] = p
+    if items[0]["id"] == "diagnostic" and "probe_elf" in items[0]:
+        paths["/probe"] = Path(items[0]["probe_elf"])
     if supply:
         if group != "libctest-glibc":
             raise ValueError("glibc LibcTest only")
@@ -196,6 +198,7 @@ def main():
     ap.add_argument("name")
     ap.add_argument("ids", nargs="*")
     ap.add_argument("--timeout", type=float, default=10)
+    ap.add_argument("--probe", action="store_true", help="单跑额外的 RV64 接口断言，不进入成绩")
     ap.add_argument("--diag", nargs=argparse.REMAINDER)
     ap.add_argument("--kernel", default=here / "target/kernel-rv")
     ap.add_argument("--direct", action="store_true")
@@ -211,10 +214,16 @@ def main():
         ap.error("--as-mib 必须是可用 64 位字节数表示的正整数")
     m = json.loads(Path("manifest.json").read_text())[args.group]
     items = [x for x in m if not args.ids or x["id"] in args.ids]
+    if args.probe:
+        if args.diag or args.script or args.ids or args.direct:
+            ap.error("独立接口断言不能与测例混跑")
+        args.diag = ["/probe"]
     if args.diag:
         items = [
             dict(id="diagnostic", cwd=m[0]["cwd"], command=" ".join(args.diag), argv=args.diag)
         ]
+    if args.probe:
+        items[0]["probe_elf"] = str(here / "target/probe")
     if args.script:
         suite, lib = args.group.rsplit("-", 1)
         if suite not in [
@@ -314,6 +323,10 @@ def main():
     info = json.loads((out / "run.json").read_text())
     if info["qemu_exit"] and not info.get("timeout"):
         raise SystemExit(f"QEMU exited {info['qemu_exit']}: {out}/serial.log")
+    if args.probe:
+        lines = (out / "serial.log").read_bytes().splitlines()
+        if f"@@END {args.group} diagnostic 0".encode() not in lines:
+            raise SystemExit(f"独立接口检查失败 {out}/serial.log")
     if args.as_mib is not None:
         marker = f"@@RLIMIT_AS {args.as_mib << 20}".encode()
         with (out / "serial.log").open("rb") as log:
