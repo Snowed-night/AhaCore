@@ -95,14 +95,18 @@ pub(crate) fn change(inode: u32, f: impl FnOnce(&mut Attributes)) {
 }
 
 pub(crate) fn created(inode: u32, mode: usize) {
-    let mask = current_process().inner_exclusive_access().umask;
+    let (mask, uid, gid) = {
+        let process = current_process();
+        let inner = process.inner_exclusive_access();
+        (inner.umask, inner.credentials.uid.fs, inner.credentials.gid.fs)
+    };
     let mode = (mode & !mask & 0o7777) as u32;
     change(inode, |meta| {
         meta.times = [now(); 3];
         meta.mode = Some(mode);
         meta.fifo = false;
-        meta.uid = 0;
-        meta.gid = 0;
+        meta.uid = uid;
+        meta.gid = gid;
     });
 }
 

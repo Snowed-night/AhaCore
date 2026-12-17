@@ -23,6 +23,7 @@ enum PathEnd {
     Missing(u32, String),
     NotDirectory,
     TooManyLinks,
+    Denied,
 }
 
 #[derive(Default)]
@@ -81,6 +82,7 @@ impl DurableFs {
         cwd: u32,
         path: &str,
         follow_last: bool,
+        mut search: impl FnMut(u32) -> bool,
     ) -> Result<PathEnd, IoError> {
         if path.is_empty() {
             return Err(IoError::Invalid);
@@ -96,6 +98,10 @@ impl DurableFs {
         while let Some(name) = parts.pop_front() {
             if self.inode(changes, dir)?.kind != DIRECTORY {
                 return Ok(PathEnd::NotDirectory);
+            }
+            // 先检查当前目录，再查目录项。符号链接展开后的分量也走同一路径。
+            if !search(dir) {
+                return Ok(PathEnd::Denied);
             }
             if name == "." || (name == ".." && dir == 0) {
                 continue;
@@ -145,19 +151,33 @@ impl DurableFs {
         path: &str,
         follow_last: bool,
     ) -> Result<u32, IoError> {
-        match self.path_end(changes, cwd, path, follow_last)? {
+        match self.path_end(changes, cwd, path, follow_last, |_| true)? {
             PathEnd::Existing(id) => Ok(id),
-            PathEnd::Missing(_, _) | PathEnd::NotDirectory | PathEnd::TooManyLinks => Err(IoError::Invalid),
+            PathEnd::Missing(_, _) | PathEnd::NotDirectory | PathEnd::TooManyLinks | PathEnd::Denied => Err(IoError::Invalid),
         }
     }
 
     /// 按 CREATE 打开；若末级符号链接的目标尚不存在，在目标所在目录创建。
     pub fn open_or_create(&self, cwd: u32, path: &str) -> Result<u32, IoError> {
+        self.open_or_create_checked(cwd, path, |_| true)?.ok_or(IoError::Invalid)
+    }
+
+    /// 在实际创建位置检查写权限。末级符号链接可能把新文件定位到另一目录。
+    /// 已存在的文件不要求父目录可写。返回 None 表示拒绝创建。
+    pub fn open_or_create_checked(
+        &self,
+        cwd: u32,
+        path: &str,
+        writable: impl Fn(u32) -> bool,
+    ) -> Result<Option<u32>, IoError> {
         self.reap_closed()?;
-        self.transaction(|changes| match self.path_end(changes, cwd, path, true)? {
-            PathEnd::Existing(id) => Ok(id),
-            PathEnd::Missing(parent, leaf) => self.make_node(changes, parent, &leaf, REGULAR, &[]),
-            PathEnd::NotDirectory | PathEnd::TooManyLinks => Err(IoError::Invalid),
+        self.transaction(|changes| match self.path_end(changes, cwd, path, true, |_| true)? {
+            PathEnd::Existing(id) => Ok(Some(id)),
+            PathEnd::Missing(parent, _) if !writable(parent) => Ok(None),
+            PathEnd::Missing(parent, leaf) => {
+                self.make_node(changes, parent, &leaf, REGULAR, &[]).map(Some)
+            }
+            PathEnd::NotDirectory | PathEnd::TooManyLinks | PathEnd::Denied => Err(IoError::Invalid),
         })
     }
 

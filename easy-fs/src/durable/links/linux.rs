@@ -18,9 +18,21 @@ impl DurableFs {
         path: &str,
         follow_last: bool,
     ) -> Result<crate::Lookup, IoError> {
+        self.lookup_checked(cwd, path, follow_last, |_| true)
+    }
+
+    /// 按解析顺序询问每一级目录的搜索权限，保留首个错误原因。
+    pub fn lookup_checked(
+        &self,
+        cwd: u32,
+        path: &str,
+        follow_last: bool,
+        mut search: impl FnMut(u32) -> bool,
+    ) -> Result<crate::Lookup, IoError> {
         use crate::Lookup;
         self.read_view(|view| {
-            Ok(match self.path_end(view, cwd, path, follow_last)? {
+            Ok(match self.path_end(view, cwd, path, follow_last, &mut search)? {
+                PathEnd::Denied => Lookup::Denied,
                 PathEnd::Existing(id) => Lookup::Node(id),
                 PathEnd::Missing(_, _) => Lookup::Missing,
                 PathEnd::NotDirectory => Lookup::NotDirectory,

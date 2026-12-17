@@ -90,6 +90,7 @@ const SYSCALL_VM_STAT: usize = 481;
 mod fs;
 pub(crate) mod linux;
 pub(crate) mod linux_fs;
+pub(crate) mod linux_identity;
 pub(crate) mod linux_mm;
 pub(crate) mod linux_thread;
 mod process;

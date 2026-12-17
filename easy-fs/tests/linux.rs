@@ -88,3 +88,24 @@ fn distinguish_path_errors_while_preserving_native_lookup() {
         Ok(Lookup::Node(_))
     ));
 }
+
+#[test]
+fn directory_search_also_guards_symlink_targets_and_missing_names() {
+    use easy_fs::Lookup;
+    let fs = DurableFs::mount(fixture(Fixture::Empty)).unwrap();
+    let dir = fs.create(0, "private", true).unwrap();
+    let file = fs.create(dir, "data", false).unwrap();
+    fs.symlink("/private/data", 0, "alias").unwrap();
+    fs.symlink("/private/new", 0, "dangling").unwrap();
+    for path in ["private/data", "private/missing", "private/../alias", "alias"] {
+        assert_eq!(fs.lookup_checked(0, path, true, |id| id != dir), Ok(Lookup::Denied));
+    }
+    assert!(matches!(
+        fs.lookup_checked(0, "alias", false, |id| id != dir),
+        Ok(Lookup::Node(_))
+    ));
+    assert_eq!(fs.lookup_checked(dir, "./data", true, |id| id != dir), Ok(Lookup::Denied));
+    assert_eq!(fs.open_or_create_checked(0, "dangling", |id| id != dir), Ok(None));
+    assert_eq!(fs.lookup_detailed(dir, "new", true), Ok(Lookup::Missing));
+    assert_eq!(fs.lookup(0, "alias"), Ok(file));
+}

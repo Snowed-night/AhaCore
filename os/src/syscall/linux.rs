@@ -479,7 +479,7 @@ pub(super) fn dispatch(id: usize, a: [usize; 6]) -> isize {
         172 => sys_getpid(),
         178 => super::linux_thread::tid() as isize,
         173 => linux_getppid(),
-        174..=177 => 0, // one user, uid=gid=0
+        143..=152 | 158 | 159 | 174..=177 => super::linux_identity::dispatch(id, x, y, z),
         179 => {
             let mut data = [0usize; 14];
             data[0] = get_time_us() / 1000000;

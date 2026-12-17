@@ -23,6 +23,7 @@ pub(crate) struct ProcessInner {
     pub(crate) pgid: usize,
     pub(crate) sid: usize,
     pub(crate) umask: usize,
+    pub(crate) credentials: crate::syscall::linux_identity::Credentials,
     pub(crate) core_limit: [usize; 2],
     pub(crate) nofile: [usize; 2],
     pub(crate) linux_abi: bool,
@@ -74,6 +75,7 @@ impl ProcessControlBlock {
                     pgid: 1,
                     sid: 1,
                     umask: 0o022,
+                    credentials: Default::default(),
                     nofile: [1024; 2],
                     core_limit: [0, usize::MAX],
                     linux_abi: false,
@@ -184,6 +186,7 @@ impl ProcessControlBlock {
             child_inner.pgid = inner.pgid;
             child_inner.sid = inner.sid;
             child_inner.umask = inner.umask;
+            child_inner.credentials = inner.credentials.clone();
             child_inner.nofile = inner.nofile;
             child_inner.core_limit = inner.core_limit;
             child_inner.linux_abi = inner.linux_abi;
@@ -209,12 +212,19 @@ impl ProcessControlBlock {
         let linux = image.is_some();
         let (space, sp, entry, heap) = match &image {
             Some(args) => {
+                let (stack_size, ids) = {
+                    let inner = self.inner_exclusive_access();
+                    let uid = inner.credentials.uid;
+                    let gid = inner.credentials.gid;
+                    (inner.stack_size, [uid.real, uid.effective, gid.real, gid.effective])
+                };
                 let Some(info) = MemorySet::from_linux_elf(
                     elf,
                     args.interp,
                     &args.argv,
                     &args.env,
-                    self.inner_exclusive_access().stack_size,
+                    stack_size,
+                    ids,
                 ) else {
                     return false;
                 };
@@ -234,6 +244,9 @@ impl ProcessControlBlock {
         }
         let mut inner = self.inner_exclusive_access();
         inner.linux_abi = linux;
+        if linux {
+            inner.credentials.on_exec();
+        }
         inner.text_pin = image.as_ref().and_then(|a| a.executable.clone());
         inner.exec_path = image.map(|args| args.path).unwrap_or_default();
         inner.memory_set = space;
