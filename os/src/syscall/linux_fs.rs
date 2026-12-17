@@ -82,18 +82,32 @@ fn normalize(base: &str, path: &str) -> String {
     result
 }
 
-pub(crate) fn absolute(path: &str) -> Option<String> {
-    if path.is_empty() {
-        return None;
-    }
-    if path.starts_with('/') {
-        return Some(normalize("", path));
+// 国赛输入区可以没有对应的磁盘目录项，但已存在的上级目录仍需允许搜索。
+// 在规范化之前检查，避免提前消去 "受限目录/.."。
+pub(crate) fn check_search(path: &str) -> Res<()> {
+    let cred = current();
+    if cred.uid.fs == 0 {
+        return Ok(());
     }
     let cwd = current_process().inner_exclusive_access().cwd;
-    storage()
-        .ok()?
+    match storage()?.read(|fs| lookup(fs, cwd, path, true, &cred)) {
+        Ok(_) | Err(-2) => Ok(()),
+        Err(error) => Err(error),
+    }
+}
+
+pub(crate) fn absolute(path: &str) -> Res<String> {
+    if path.is_empty() {
+        return Err(-2);
+    }
+    check_search(path)?;
+    if path.starts_with('/') {
+        return Ok(normalize("", path));
+    }
+    let cwd = current_process().inner_exclusive_access().cwd;
+    storage()?
         .read(|fs| fs.directory_path(cwd))
-        .ok()
+        .map_err(missing)
         .map(|base| normalize(&base, path))
 }
 
@@ -257,6 +271,20 @@ impl At {
             return Err(-36);
         }
         Ok((id, leaf))
+    }
+
+    // 黏滞目录中的条目仅允许目录属主、条目属主或 root 删除或替换。
+    fn may_remove(&self, dir: u32, inode: u32) -> Res<()> {
+        let uid = self.cred.uid.fs;
+        if uid != 0 {
+            let parent = attrs(dir).unwrap_or_default();
+            if parent.mode.unwrap_or(0) & 0o1000 != 0
+                && uid != parent.uid && uid != attrs(inode).unwrap_or_default().uid
+            {
+                return Err(-1);
+            }
+        }
+        Ok(())
     }
 
     fn node(&self, fs: &DurableFs, follow: bool) -> Res<u32> {
@@ -1000,6 +1028,7 @@ fn mutate(id: usize, a: [usize; 6]) -> Res<usize> {
                     return Err(-22);
                 }
                 let inode = path.node(fs, false)?;
+                path.may_remove(parent, inode)?;
                 if fs.is_dir(inode).map_err(io_error)? {
                     if b == 0 {
                         return Err(-21);
@@ -1025,6 +1054,9 @@ fn mutate(id: usize, a: [usize; 6]) -> Res<usize> {
                     return Err(-22);
                 }
                 let inode = path.node(fs, false)?;
+                if id != 37 {
+                    path.may_remove(parent, inode)?;
+                }
                 if let Ok(existing) = target.source(fs, false) {
                     if id == 37 || (id == 276 && d & 1 != 0) {
                         return Err(-17);
@@ -1032,6 +1064,7 @@ fn mutate(id: usize, a: [usize; 6]) -> Res<usize> {
                     let Source::Disk { inode: other, .. } = existing else {
                         return Err(-30);
                     };
+                    target.may_remove(to, other)?;
                     let dest_dir = fs.is_dir(other).map_err(io_error)?;
                     if fs.is_dir(inode).map_err(io_error)? != dest_dir {
                         return Err(if dest_dir { -21 } else { -20 });
@@ -1247,6 +1280,9 @@ fn chown(id: usize, fd: usize, a: usize, b: usize, c: usize, d: usize) -> Res<us
         }
         (Stat::at(fd, a, d)?, b as u32, c as u32)
     } else {
+        if get(fd)?.flags() & O_PATH != 0 {
+            return Err(-9);
+        }
         (Stat::fd(fd)?, a as u32, b as u32)
     };
     if stat.dev != 1 {
@@ -1379,6 +1415,9 @@ fn setattr(id: usize, fd: usize, path: usize, arg: usize, flags: usize) -> Res<u
         }
     }
     let stat = if id == 52 || (id == 88 && path == 0) {
+        if get(fd)?.flags() & O_PATH != 0 {
+            return Err(-9);
+        }
         Stat::fd(fd)?
     } else {
         Stat::at(fd, path, flags)?

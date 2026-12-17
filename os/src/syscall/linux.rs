@@ -639,6 +639,22 @@ fn send(pid: usize, sig: usize) -> isize {
     let Some(p) = target else {
         return -3;
     };
+    // 信号 0 也需要检查权限。SIGCONT 允许来自同一会话的进程。
+    let (sender, sid) = {
+        let inner = me.inner_exclusive_access();
+        (inner.credentials.uid, inner.sid)
+    };
+    if sender.effective != 0 && me.getpid() != p.getpid() {
+        let inner = p.inner_exclusive_access();
+        let receiver = inner.credentials.uid;
+        if !(sig == 18 && sid == inner.sid)
+            && ![sender.real, sender.effective].iter().any(|&uid| {
+                uid == receiver.real || uid == receiver.saved
+            })
+        {
+            return -1;
+        }
+    }
     if sig == 0 {
         return 0;
     }

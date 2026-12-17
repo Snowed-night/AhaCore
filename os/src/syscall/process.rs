@@ -65,8 +65,9 @@ pub fn sys_exec(path: *const u8, argv: usize, env: usize) -> isize {
             return -1;
         }
     }
-    let Some(path) = super::linux_fs::absolute(&name) else {
-        return -2;
+    let path = match super::linux_fs::absolute(&name) {
+        Ok(path) => path,
+        Err(e) => return e,
     };
     if option_env!("OSCOMP_TRACE").is_some() {
         println!("[exec] {}", path);
