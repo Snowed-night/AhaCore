@@ -216,84 +216,21 @@ impl DurableFs {
 }
 
 impl DurableFs {
-    // 缩小文件时清除已回收的数据块指针。
-    // 否则下次扩展时可能访问已经分给其他文件的块。
-    fn remove_last_block(
-        &self,
-        change: &mut Changes,
-        node: &mut Inode,
-        index: usize,
-    ) -> Result<(), IoError> {
-        use crate::journal::put;
-        let data = self.data_id(change, node, index)?;
-        self.free_data(change, data)?;
-        if index < DIRECT {
-            node.blocks[index] = 0;
-            return Ok(());
-        }
-        let index = index - DIRECT;
-        let (indirect, pos) = if index < POINTERS {
-            (node.blocks[DIRECT], index)
-        } else {
-            let outer_id = node.blocks[DIRECT + 1];
-            let mut outer = self.read_block(change, outer_id)?;
-            let j = index - POINTERS;
-            let inner = get(&outer, j / POINTERS * 4);
-            if j % POINTERS == 0 {
-                if j == 0 {
-                    self.free_data(change, outer_id)?;
-                    node.blocks[DIRECT + 1] = 0;
-                } else {
-                    put(&mut outer, j / POINTERS * 4, 0);
-                    self.stage(change, outer_id, outer)?;
-                }
-            }
-            (inner, j % POINTERS)
-        };
-        if pos == 0 {
-            self.free_data(change, indirect)?;
-            if index == 0 {
-                node.blocks[DIRECT] = 0;
-            }
-        } else {
-            let mut table = self.read_block(change, indirect)?;
-            put(&mut table, pos * 4, 0);
-            self.stage(change, indirect, table)?;
-        }
-        Ok(())
-    }
-
     /// 分批提交长度调整，扩展的区域读作零。
     pub fn truncate(&self, id: u32, size: usize) -> Result<(), IoError> {
-        if size > (DIRECT + POINTERS + POINTERS * POINTERS) * BLOCK_SZ {
+        if size > MAX_SIZE {
             return Err(IoError::NoSpace);
         }
-        let zero = alloc::vec![0; BLOCK_SZ * 8];
         loop {
             let finished = self.transaction(|change| {
                 let mut node = self.inode(change, id)?;
                 if node.kind != REGULAR {
                     return Err(IoError::Invalid);
                 }
-                let old = node.size;
-                if size == old {
+                if size == node.size {
                     return Ok(true);
                 }
-                if size > old {
-                    let count = (size - old).min(zero.len());
-                    self.write_inode(change, &mut node, old, &zero[..count])?;
-                } else {
-                    let blocks = old.div_ceil(BLOCK_SZ);
-                    let keep = size.div_ceil(BLOCK_SZ).max(blocks.saturating_sub(8));
-                    for index in (keep..blocks).rev() {
-                        self.remove_last_block(change, &mut node, index)?;
-                    }
-                    node.size = if keep == size.div_ceil(BLOCK_SZ) {
-                        size
-                    } else {
-                        keep * BLOCK_SZ
-                    };
-                }
+                self.resize_inode(change, &mut node, size)?;
                 self.put_inode(change, id, &node)?;
                 Ok(node.size == size)
             })?;

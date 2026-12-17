@@ -1,6 +1,6 @@
 use super::{
     entry, get, Changes, DurableFs, Inode, IoError, BITMAP_BITS, BLOCK_SZ, DIRECT, DIRENT_SIZE,
-    POINTERS,
+    MAX_SIZE,
 };
 use alloc::{
     collections::{BTreeMap, BTreeSet, VecDeque},
@@ -224,6 +224,7 @@ impl DurableFs {
             size: 0,
             blocks: [0; DIRECT + 2],
             kind,
+            triple: false,
             links: 1,
         };
         if kind == DIRECTORY {
@@ -336,7 +337,7 @@ impl DurableFs {
         self.stage(changes, block, map)
     }
 
-    fn free_data(&self, changes: &mut Changes, id: u32) -> Result<(), IoError> {
+    pub(super) fn free_data(&self, changes: &mut Changes, id: u32) -> Result<(), IoError> {
         if id < self.layout.data_start || id >= self.layout.end {
             return Err(IoError::Invalid);
         }
@@ -347,7 +348,7 @@ impl DurableFs {
         )
     }
 
-    // 每次最多回收八个数据块，限制单事务中可能修改的位图块数。
+    // 复用截断逻辑逐批回收。中途重启时可从最后提交的长度继续。
     fn reclaim(&self, id: u32) -> Result<(), IoError> {
         loop {
             let finished = self.transaction(|changes| {
@@ -355,30 +356,13 @@ impl DurableFs {
                 if inode.links != 0 {
                     return Err(IoError::Invalid);
                 }
-                let blocks = inode.size.div_ceil(BLOCK_SZ);
-                let remaining = blocks.saturating_sub(8);
-                for index in (remaining..blocks).rev() {
-                    self.free_data(changes, self.data_id(changes, &inode, index)?)?;
-                    if index == DIRECT {
-                        self.free_data(changes, inode.blocks[DIRECT])?;
-                    } else if index >= DIRECT + POINTERS {
-                        let inner_index = index - DIRECT - POINTERS;
-                        if inner_index % POINTERS == 0 {
-                            let outer = self.read_block(changes, inode.blocks[DIRECT + 1])?;
-                            self.free_data(changes, get(&outer, inner_index / POINTERS * 4))?;
-                            if inner_index == 0 {
-                                self.free_data(changes, inode.blocks[DIRECT + 1])?;
-                            }
-                        }
-                    }
-                }
-                if remaining == 0 {
+                self.resize_inode(changes, &mut inode, 0)?;
+                if inode.size == 0 {
                     self.free_bit(changes, 1, id)?;
                 } else {
-                    inode.size = remaining * BLOCK_SZ;
                     self.put_inode(changes, id, &inode)?;
                 }
-                Ok(remaining == 0)
+                Ok(inode.size == 0)
             })?;
             if finished {
                 return Ok(());

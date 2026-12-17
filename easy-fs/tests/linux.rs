@@ -109,3 +109,81 @@ fn directory_search_also_guards_symlink_targets_and_missing_names() {
     assert_eq!(fs.lookup_detailed(dir, "new", true), Ok(Lookup::Missing));
     assert_eq!(fs.lookup(0, "alias"), Ok(file));
 }
+
+#[test]
+fn sparse_growth_uses_only_written_blocks_and_recovers_after_reboot() {
+    let disk = fixture(Fixture::Empty);
+    let fs = DurableFs::mount(disk.clone()).unwrap();
+    let id = fs.create(0, "sparse", false).unwrap();
+    let free = fs.space().unwrap().1;
+    let off = 64 * 1024 * 1024;
+    fs.truncate(id, 32 * BLOCK_SZ).unwrap();
+    assert_eq!(fs.space().unwrap().1, free);
+    fs.write_at(id, off + 7, b"tail").unwrap();
+    assert_eq!(fs.space().unwrap().1, free - 4);
+    fs.write_at(id, off + 10, &[]).unwrap();
+    fs.write_at(id, off + 100, &[]).unwrap();
+    assert_eq!(fs.metadata(id).unwrap().1, off + 11);
+    drop(fs);
+    let fs = DurableFs::mount(disk.reboot()).unwrap();
+    assert_read(&fs, id, off - 4, b"\0\0\0\0\0\0\0\0\0\0\0tail");
+    fs.truncate(id, off + 8).unwrap();
+    fs.truncate(id, off + 11).unwrap();
+    assert_read(&fs, id, off + 7, b"t\0\0\0");
+    fs.truncate(id, off - 1).unwrap();
+    assert_eq!(fs.space().unwrap().1, free);
+}
+
+#[test]
+fn sparse_promotion_commits_with_data_and_recovers_unlinked_trees() {
+    use easy_fs::IoError;
+    let old = (28 + 128 + 128 * 128) * BLOCK_SZ;
+    for (boundary, persisted, committed) in [(1, false, false), (2, true, true), (3, false, true)] {
+        let disk = fixture(Fixture::Empty);
+        let fs = DurableFs::mount(disk.clone()).unwrap();
+        let id = fs.create(0, "promote", false).unwrap();
+        let free = fs.space().unwrap().1;
+        fs.write_at(id, old - 4, b"keep").unwrap();
+        disk.fail_flush(boundary, persisted);
+        let result = fs.write_at(id, old, b"new!");
+        assert!(matches!(
+            result,
+            Err(IoError::Device | IoError::RecoveryRequired)
+        ));
+        drop(fs);
+        let disk = disk.reboot();
+        let fs = DurableFs::mount(disk.clone()).unwrap();
+        assert_read(&fs, id, old - 4, b"keep");
+        if committed {
+            assert_read(&fs, id, old, b"new!");
+            assert_eq!(fs.space().unwrap().1, free - 7);
+        } else {
+            assert_eq!(fs.metadata(id).unwrap().1, old);
+            assert_eq!(fs.space().unwrap().1, free - 3);
+        }
+        let pin = fs.pin_file(id).unwrap();
+        fs.unlink(0, "promote").unwrap();
+        drop(fs);
+        drop(pin);
+        let fs = DurableFs::mount(disk.reboot()).unwrap();
+        assert_eq!(fs.space().unwrap().1, free);
+    }
+}
+
+#[test]
+fn sparse_last_addressable_block_rejects_overflow_without_allocation() {
+    use easy_fs::IoError;
+    let disk = fixture(Fixture::Empty);
+    let fs = DurableFs::mount(disk).unwrap();
+    let id = fs.create(0, "end", false).unwrap();
+    let free = fs.space().unwrap().1;
+    let max = (28 + 128 + 128 * 128 * 128) * BLOCK_SZ;
+    assert_eq!(fs.truncate(id, max + 1), Err(IoError::NoSpace));
+    assert_eq!(fs.write_at(id, max - 1, b"ab"), Err(IoError::NoSpace));
+    assert_eq!(fs.metadata(id).unwrap().1, 0);
+    assert_eq!(fs.space().unwrap().1, free);
+    fs.write_at(id, max - 1, b"a").unwrap();
+    assert_read(&fs, id, max - 2, b"\0a");
+    fs.truncate(id, 0).unwrap();
+    assert_eq!(fs.space().unwrap().1, free);
+}
