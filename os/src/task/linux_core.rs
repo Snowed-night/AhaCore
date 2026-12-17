@@ -192,13 +192,26 @@ fn write_core(fs: &DurableFs, inode: u32, header: &[u8], loads: &[Load]) -> Opti
 }
 
 fn persist(cwd: u32, pid: usize, header: &[u8], loads: &[Load]) -> Option<()> {
+    // 不导出实际身份、有效身份、保存身份或文件访问身份不同的进程。
+    let cred = crate::syscall::linux_identity::current();
+    let uid = &cred.uid;
+    let gid = &cred.gid;
+    if [uid.real, uid.effective, uid.saved] != [uid.fs; 3]
+        || [gid.real, gid.effective, gid.saved] != [gid.fs; 3]
+    {
+        return None;
+    }
     // 文件系统写锁覆盖检查和发布。新 inode 防止旧文件尾部或已打开的旧描述符泄露数据。
     storage().ok()?.write(|fs| {
+        if !cred.directory(cwd, 3) {
+            return None;
+        }
         match fs.lookup_detailed(cwd, "core", false).ok()? {
             Lookup::Missing => {}
             Lookup::Node(id) => {
                 let meta = attrs(id)?;
                 if !matches!(fs.metadata(id).ok()?, (8, _, 1))
+                    || meta.uid != uid.fs
                     || meta.fifo
                     || meta.mode? & 0o200 == 0
                 {
