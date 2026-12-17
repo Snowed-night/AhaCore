@@ -43,7 +43,7 @@ def interp(b):
     return name if needed else ""
 
 
-def pack(out, group, items, unix_data=False, supply=None, exec_scripts=()):
+def pack(out, group, items, unix_data=False, supply=None, exec_scripts=(), as_mib=None):
     # 清单保存来宾路径、工作目录和原始参数，宿主机不解释 shell 命令。
     suite, lib = group.rsplit("-", 1)
     base = root / "image" / lib
@@ -178,6 +178,8 @@ def pack(out, group, items, unix_data=False, supply=None, exec_scripts=()):
             ).encode(),
         )
         add("@commands", "\n".join(commands).encode())
+        if as_mib is not None:
+            add("@rlimit-as", struct.pack("<Q", as_mib << 20))
         add("@random", os.urandom(1024 * 1024))
 
         assert f.tell() < 0x18000000
@@ -203,7 +205,10 @@ def main():
     ap.add_argument("--supply", choices=["unwind", "locale", "both"])
     ap.add_argument("--prepare-exec", action="store_true")
     ap.add_argument("--exec-script", action="append", default=[])
+    ap.add_argument("--as-mib", type=int, help="诊断用的每进程地址空间上限，单位 MiB")
     args = ap.parse_args()
+    if args.as_mib is not None and not 0 < args.as_mib < (1 << 44):
+        ap.error("--as-mib 必须是可用 64 位字节数表示的正整数")
     m = json.loads(Path("manifest.json").read_text())[args.group]
     items = [x for x in m if not args.ids or x["id"] in args.ids]
     if args.diag:
@@ -249,7 +254,7 @@ def main():
         ap.error("invalid run name")
     out = Path("results") / args.name
     out.mkdir(parents=True)
-    pack(out, args.group, items, args.unix_data, args.supply, args.exec_script)
+    pack(out, args.group, items, args.unix_data, args.supply, args.exec_script, args.as_mib)
     kernel = Path(args.kernel)
     kh = sha(kernel.read_bytes())
     (out / "selected.json").write_text(json.dumps(items, indent=2))
@@ -266,8 +271,10 @@ def main():
                 exec_scripts=args.exec_script,
                 supply=args.supply,
                 prepare_exec=args.prepare_exec,
+                as_mib=args.as_mib,
                 diagnostic=bool(
-                    args.supply
+                    args.as_mib is not None
+                    or args.supply
                     or args.prepare_exec
                     or args.diag
                     or args.direct
@@ -307,6 +314,11 @@ def main():
     info = json.loads((out / "run.json").read_text())
     if info["qemu_exit"] and not info.get("timeout"):
         raise SystemExit(f"QEMU exited {info['qemu_exit']}: {out}/serial.log")
+    if args.as_mib is not None:
+        marker = f"@@RLIMIT_AS {args.as_mib << 20}".encode()
+        with (out / "serial.log").open("rb") as log:
+            if not any(line.rstrip() == marker for line in log):
+                raise SystemExit(f"来宾未确认地址空间上限 {out}/serial.log")
     if args.script:
         from score import run_judge, sections
 

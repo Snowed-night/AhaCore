@@ -40,6 +40,8 @@ def boots(tag, kernel, disk, diagnostic):
         info = read(path / "run.json")
         if (info["kernel"], info["disk"]) != (kernel, disk):
             raise ValueError(f"内核或工作盘不一致 {path}")
+        if info.get("as_mib") is not None:
+            raise ValueError(f"地址空间限额诊断需单独统计 {path}")
         if diagnostic is not None and info["diagnostic"] != diagnostic:
             raise ValueError(f"原输入与补环境结果混用 {path}")
         paths.append(path)
