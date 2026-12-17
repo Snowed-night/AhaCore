@@ -138,11 +138,8 @@ pub(super) fn wait_child(
             let status = if !inner.linux_abi {
                 code
             } else if code < 0 {
-                match code {
-                    -2 => 11,
-                    -3 => 4,
-                    _ => -code & 127,
-                }
+                let dumped = inner.children[idx].inner_exclusive_access().core_dumped;
+                crate::task::linux_term_signal(code) | ((dumped as i32) << 7)
             } else {
                 (code & 0xff) << 8
             };

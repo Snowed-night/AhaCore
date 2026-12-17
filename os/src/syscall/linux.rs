@@ -510,7 +510,7 @@ pub(super) fn dispatch(id: usize, a: [usize; 6]) -> isize {
             }
             if y == 4 {
                 // 子进程继承 core 文件大小限制。
-                // 设置上限不会生成转储文件，也不会设置退出状态中的转储位。
+                // 异常退出时按软限制写入，等待状态由实际转储结果决定。
                 let p = current_process();
                 let old = p.inner_exclusive_access().core_limit;
                 if z != 0 {
@@ -545,7 +545,7 @@ pub(super) fn dispatch(id: usize, a: [usize; 6]) -> isize {
                 return if u == 0 { 0 } else { words(u, &old) };
             }
             // 当前内核没有单独统计的资源按无限额处理。
-            // 不提供 core 转储、实时调度或常驻内存配额。
+            // 不提供实时调度或常驻内存配额。
             if y > 15 {
                 return -22;
             }

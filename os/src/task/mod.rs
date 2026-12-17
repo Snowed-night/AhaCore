@@ -16,6 +16,7 @@
 //! might not be what you expect.
 mod context;
 mod id;
+mod linux_core;
 mod manager;
 mod mlfq;
 mod processor;
@@ -218,10 +219,26 @@ pub(crate) fn wakeup_task(task: Arc<TaskControlBlock>) -> bool {
     true
 }
 
+/// 将异常退出码和 Linux 默认动作的退出码转换为终止信号。
+pub(crate) fn linux_term_signal(code: i32) -> i32 {
+    match code {
+        -2 => 11, // 地址错误
+        -3 => 4,  // 非法指令
+        _ => code.wrapping_neg() & 127,
+    }
+}
+
 pub(crate) fn exit_current_and_run_next(exit_code: i32) -> ! {
     if current_process().inner_exclusive_access().linux_abi {
+        let leader = current_task().unwrap().tid == 0;
+        // 先保存信号现场，再清理用户线程和页表。写盘时当前任务仍可睡眠。
+        if leader && exit_code < 0 && linux_core::dump(linux_term_signal(exit_code)) {
+            current_process().inner_exclusive_access().core_dumped = true;
+        }
         crate::syscall::linux_thread::clear_tid();
-        if current_task().unwrap().tid==0 {crate::syscall::linux_mm::flush_all();}
+        if leader {
+            crate::syscall::linux_mm::flush_all();
+        }
     }
     let now = get_time_us();
     charge_current(now);

@@ -455,6 +455,26 @@ impl MemorySet {
         }
     }
 
+    /// 枚举驻留的私有可写用户页，COW 页按原权限处理。
+    /// 不保存内核页、共享映射、未分离的零页或用户不可读的页。
+    pub(crate) fn core_pages(&self) -> impl Iterator<Item = (usize, bool)> + '_ {
+        self.anonymous_pages
+            .iter()
+            .chain(self.areas.iter().flat_map(|area| area.data_frames.iter()))
+            .filter_map(move |(&vpn, page)| {
+                let flags = self.page_table.translate(vpn)?.flags();
+                if !flags.contains(PTEFlags::V | PTEFlags::U | PTEFlags::R)
+                    || !flags.intersects(PTEFlags::W | PTEFlags::COW)
+                    || flags.contains(PTEFlags::SHARED)
+                    || self.write_only.contains(&vpn)
+                    || self.zero_page.as_ref().is_some_and(|zero| zero.ppn == page.ppn)
+                {
+                    return None;
+                }
+                Some((vpn.0 * PAGE_SIZE, flags.contains(PTEFlags::X)))
+            })
+    }
+
     pub(crate) fn linux_mincore(&self, addr: usize, len: usize) -> Result<Vec<u8>, isize> {
         let n = self.linux_mapped(addr, len)?;
         let mut status = Vec::with_capacity(n);
