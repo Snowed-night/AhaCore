@@ -117,7 +117,12 @@ def pack(out, group, items, unix_data=False, supply=None, exec_scripts=(), as_mi
                 paths[f"/{lib}/basic/{p.name}"] = p
     if suite == "ltp":
         metadata = json.loads((base / "ltp/metadata/ltp.json").read_text())["tests"]
-        for row in items:
+        # 原脚本扫描整个 bin 目录。这里只装入选测清单及其助手，不冒充全量 LTP。
+        ltp_cases = items
+        if items[0]["id"] == "@script":
+            ltp_cases = json.loads((root / "manifest.json").read_text())[group]
+            paths["/bin/basename"] = base / "busybox"
+        for row in ltp_cases:
             p = (base / row["argv"][0]).resolve()
             for name in metadata.get(row["id"], {}).get("resource_files", []):
                 # 部分 LTP 元数据保留了宏名，辅助程序与测例放在同一目录。
@@ -226,7 +231,10 @@ def main():
         items[0]["probe_elf"] = str(here / "target/probe")
     if args.script:
         suite, lib = args.group.rsplit("-", 1)
+        if suite == "ltp" and args.ids:
+            ap.error("LTP 原脚本统一运行选测目录，不支持同时指定测例")
         if suite not in [
+            "ltp",
             "basic",
             "busybox",
             "lua",
