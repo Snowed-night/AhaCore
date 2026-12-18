@@ -43,6 +43,11 @@ def run_tests(cases, *, report_prefix=None, base=1, chapter=5, disk=None, rebuil
         "-bios", "bootloader/rustsbi-qemu.bin", "-device",
         "loader,file=os/target/riscv64gc-unknown-none-elf/release/os.bin,addr=0x80200000",
     ]
+    if os.environ.get("AHA_SWAP_IMAGE"):
+        args += [
+            "-drive", f"file={os.environ['AHA_SWAP_IMAGE']},format=raw,if=none,id=swap",
+            "-device", "virtio-blk-device,drive=swap,bus=virtio-mmio-bus.0",
+        ]
     if disk is not None:
         args += [
             "-global", "virtio-mmio.force-legacy=true",

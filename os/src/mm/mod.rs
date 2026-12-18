@@ -9,6 +9,9 @@ mod address;
 mod frame_allocator;
 mod heap_allocator;
 mod memory_set;
+mod clock;
+mod vm;
+pub(crate) mod swap;
 mod page_table;
 
 pub use address::{PhysAddr, PhysPageNum, VirtAddr, VirtPageNum};
@@ -20,11 +23,12 @@ pub use page_table::{
     read_user_cstr, translated_byte_buffer, translated_refmut, translated_str,
     PageTableEntry,
 };
-use page_table::{PTEFlags, PageTable};
+pub(crate) use page_table::{PTEFlags, PageTable};
 pub(crate) use page_table::read_user_bytes;
 /// initiate heap allocator, frame allocator and kernel space
 pub fn init() {
     heap_allocator::init_heap();
     frame_allocator::init_frame_allocator();
+    memory_set::anonymous::init_zero_page();
     KERNEL_SPACE.exclusive_access().activate();
 }

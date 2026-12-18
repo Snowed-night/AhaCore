@@ -64,3 +64,7 @@ rebuild_docker:
 
 fmt:
 	cd os ; cargo fmt; cd ..
+
+.PHONY: test-vm
+test-vm:
+	python3 UTtests/test_vm.py
