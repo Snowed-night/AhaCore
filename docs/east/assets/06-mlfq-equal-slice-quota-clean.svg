@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="260" viewBox="0 0 760 260" version="1.1">
+  <defs>
+    <style type="text/css">
+      .label {
+        font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Helvetica Neue", Arial, sans-serif;
+        fill: #1b2a38;
+      }
+      .queue-text {
+        font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Helvetica Neue", Arial, sans-serif;
+        font-size: 18px;
+        font-weight: 700;
+        fill: #1b2a38;
+      }
+      .cpu-text {
+        font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Helvetica Neue", Arial, sans-serif;
+        font-size: 17px;
+        font-weight: 700;
+        fill: #1b2a38;
+      }
+      .slice-text {
+        font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Helvetica Neue", Arial, sans-serif;
+        font-size: 13.5px;
+        font-weight: 500;
+        fill: #2c3e50;
+      }
+      .io-text {
+        font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Helvetica Neue", Arial, sans-serif;
+        font-size: 15.5px;
+        font-weight: 600;
+        fill: #1b2a38;
+      }
+      .queue-box {
+        fill: #eaf6f0;
+        stroke: #529b78;
+        stroke-width: 1.5;
+      }
+      .cpu-box {
+        fill: #edf2f6;
+        stroke: #6f8295;
+        stroke-width: 1.5;
+      }
+      .arrow-slate {
+        fill: none;
+        stroke: #465a6e;
+        stroke-width: 1.8;
+        stroke-linecap: butt;
+        stroke-linejoin: round;
+      }
+      .arrow-green {
+        fill: none;
+        stroke: #1f7a4c;
+        stroke-width: 2.2;
+        stroke-linecap: butt;
+        stroke-linejoin: round;
+      }
+    </style>
+
+    <marker id="head-slate" markerWidth="10" markerHeight="8" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M 0 0.8 L 8.5 4 L 0 7.2 Z" fill="#465a6e"/>
+    </marker>
+    <marker id="head-green" markerWidth="11" markerHeight="9" refX="8.5" refY="4.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M 0 0.8 L 9 4.5 L 0 8.2 Z" fill="#1f7a4c"/>
+    </marker>
+  </defs>
+
+  <!-- White Background -->
+  <rect x="0" y="0" width="760" height="260" fill="#ffffff"/>
+
+  <!-- New Task Entry -->
+  <text x="54" y="45" text-anchor="middle" dominant-baseline="central" class="io-text">新任务</text>
+  <line x1="88" y1="45" x2="189" y2="45" class="arrow-slate" marker-end="url(#head-slate)"/>
+
+  <!-- Row 0: Q0 -->
+  <rect x="192" y="24" width="148" height="42" rx="8" ry="8" class="queue-box"/>
+  <text x="266" y="45" text-anchor="middle" dominant-baseline="central" class="queue-text">Q0</text>
+
+  <line x1="340" y1="45" x2="483" y2="45" class="arrow-slate" marker-end="url(#head-slate)"/>
+  <text x="411" y="34" text-anchor="middle" class="slice-text">时间片 10 ms</text>
+
+  <rect x="486" y="24" width="104" height="42" rx="8" ry="8" class="cpu-box"/>
+  <text x="538" y="45" text-anchor="middle" dominant-baseline="central" class="cpu-text">CPU</text>
+
+  <line x1="590" y1="45" x2="673" y2="45" class="arrow-slate" marker-end="url(#head-slate)"/>
+  <text x="706" y="45" text-anchor="middle" dominant-baseline="central" class="io-text">完成</text>
+
+  <!-- Row 1: Q1 -->
+  <rect x="192" y="100" width="148" height="42" rx="8" ry="8" class="queue-box"/>
+  <text x="266" y="121" text-anchor="middle" dominant-baseline="central" class="queue-text">Q1</text>
+
+  <line x1="340" y1="121" x2="483" y2="121" class="arrow-slate" marker-end="url(#head-slate)"/>
+  <text x="411" y="110" text-anchor="middle" class="slice-text">时间片 20 ms</text>
+
+  <rect x="486" y="100" width="104" height="42" rx="8" ry="8" class="cpu-box"/>
+  <text x="538" y="121" text-anchor="middle" dominant-baseline="central" class="cpu-text">CPU</text>
+
+  <line x1="590" y1="121" x2="673" y2="121" class="arrow-slate" marker-end="url(#head-slate)"/>
+  <text x="706" y="121" text-anchor="middle" dominant-baseline="central" class="io-text">完成</text>
+
+  <!-- Row 2: Q2 -->
+  <rect x="192" y="176" width="148" height="42" rx="8" ry="8" class="queue-box"/>
+  <text x="266" y="197" text-anchor="middle" dominant-baseline="central" class="queue-text">Q2</text>
+
+  <line x1="340" y1="197" x2="483" y2="197" class="arrow-slate" marker-end="url(#head-slate)"/>
+  <text x="411" y="186" text-anchor="middle" class="slice-text">时间片 40 ms</text>
+
+  <rect x="486" y="176" width="104" height="42" rx="8" ry="8" class="cpu-box"/>
+  <text x="538" y="197" text-anchor="middle" dominant-baseline="central" class="cpu-text">CPU</text>
+
+  <line x1="590" y1="197" x2="673" y2="197" class="arrow-slate" marker-end="url(#head-slate)"/>
+  <text x="706" y="197" text-anchor="middle" dominant-baseline="central" class="io-text">完成</text>
+
+  <!-- Green Demotion & Return Arrows (no text) -->
+  <!-- Q0 CPU -> Q1 -->
+  <path d="M 538 66 L 538 83 L 150 83 L 150 121 L 188 121" class="arrow-green" marker-end="url(#head-green)"/>
+
+  <!-- Q1 CPU -> Q2 (upper left) -->
+  <path d="M 538 142 L 538 159 L 150 159 L 150 188 L 188 188" class="arrow-green" marker-end="url(#head-green)"/>
+
+  <!-- Q2 CPU -> Q2 (lower left) -->
+  <path d="M 538 218 L 538 240 L 150 240 L 150 206 L 188 206" class="arrow-green" marker-end="url(#head-green)"/>
+</svg>

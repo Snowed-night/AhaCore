@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="740" height="254" viewBox="0 0 740 254" version="1.1">
+  <defs>
+    <style type="text/css">
+      .panel-title { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", Arial, sans-serif; font-size: 13.5px; font-weight: 700; fill: #1b2a38; }
+      .node-title { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", Arial, sans-serif; font-size: 13px; font-weight: 700; fill: #1b2a38; }
+      .col-hdr { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", Arial, sans-serif; font-size: 12px; font-weight: 700; fill: #2c3e50; }
+      .tile-text { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", Arial, sans-serif; font-size: 13px; font-weight: 700; fill: #1b2a38; }
+      .green-txt { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", Arial, sans-serif; font-size: 11.5px; font-weight: 600; fill: #1f7a4c; }
+      .amber-txt { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", Arial, sans-serif; font-size: 11.5px; font-weight: 600; fill: #985828; }
+      .teal-txt { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", Arial, sans-serif; font-size: 11.5px; font-weight: 600; fill: #256780; }
+      .sub { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", Arial, sans-serif; font-size: 11.5px; fill: #465a6e; }
+      .panel { fill: #f7f9fb; stroke: #c5d1db; stroke-width: 1.4; }
+      .dir-box { fill: #eaf6f0; stroke: #529b78; stroke-width: 1.5; }
+      .cwd-box { fill: #e8f2f7; stroke: #256780; stroke-width: 1.6; }
+      .file-box { fill: #edf2f6; stroke: #6f8295; stroke-width: 1.5; }
+      .tile-base { fill: #edf2f6; stroke: #6f8295; stroke-width: 1.3; }
+      .tile-hit { fill: #eaf6f0; stroke: #1f7a4c; stroke-width: 1.8; }
+      .tile-new { fill: #e8f2f7; stroke: #256780; stroke-width: 1.6; }
+      .tile-warn { fill: #fdf3eb; stroke: #b86b35; stroke-width: 1.6; }
+      .arrow-slate { fill: none; stroke: #465a6e; stroke-width: 1.7; }
+      .arrow-green { fill: none; stroke: #1f7a4c; stroke-width: 1.8; }
+      .arrow-teal { fill: none; stroke: #256780; stroke-width: 1.8; }
+      .arrow-amber { fill: none; stroke: #b86b35; stroke-width: 1.7; stroke-dasharray: 4 3; }
+    </style>
+    <marker id="d-slate" markerWidth="9" markerHeight="7" refX="7.5" refY="3.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M 0 0.6 L 8 3.5 L 0 6.4 Z" fill="#465a6e"/>
+    </marker>
+    <marker id="d-green" markerWidth="9" markerHeight="7" refX="7.5" refY="3.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M 0 0.6 L 8 3.5 L 0 6.4 Z" fill="#1f7a4c"/>
+    </marker>
+    <marker id="d-teal" markerWidth="9" markerHeight="7" refX="7.5" refY="3.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M 0 0.6 L 8 3.5 L 0 6.4 Z" fill="#256780"/>
+    </marker>
+    <marker id="d-amber" markerWidth="9" markerHeight="7" refX="7.5" refY="3.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M 0 0.6 L 8 3.5 L 0 6.4 Z" fill="#b86b35"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="740" height="254" fill="#ffffff"/>
+
+  <!-- Left Panel: Directory Tree -->
+  <rect x="20" y="14" width="300" height="226" rx="10" ry="10" class="panel"/>
+  <text x="170" y="37" text-anchor="middle" class="panel-title">路径解析：./nested/../nested/record</text>
+
+  <rect x="122" y="48" width="96" height="30" rx="6" ry="6" class="dir-box"/>
+  <text x="170" y="67" text-anchor="middle" class="node-title">/ (0)</text>
+
+  <line x1="170" y1="78" x2="170" y2="95" class="arrow-slate" marker-end="url(#d-slate)"/>
+
+  <rect x="108" y="98" width="124" height="32" rx="6" ry="6" class="cwd-box"/>
+  <text x="170" y="118" text-anchor="middle" class="node-title">/data (cwd)</text>
+  <text x="98" y="118" text-anchor="end" class="teal-txt">起点 .</text>
+
+  <line x1="142" y1="130" x2="142" y2="152" class="arrow-teal" marker-end="url(#d-teal)"/>
+  <text x="134" y="145" text-anchor="end" class="teal-txt">①/③ nested</text>
+
+  <line x1="198" y1="155" x2="198" y2="133" class="arrow-amber" marker-end="url(#d-amber)"/>
+  <text x="206" y="145" text-anchor="start" class="amber-txt">② ..</text>
+
+  <rect x="108" y="155" width="124" height="30" rx="6" ry="6" class="dir-box"/>
+  <text x="170" y="174" text-anchor="middle" class="node-title">nested</text>
+
+  <line x1="170" y1="185" x2="170" y2="201" class="arrow-green" marker-end="url(#d-green)"/>
+  <text x="180" y="197" class="green-txt">④</text>
+
+  <rect x="108" y="204" width="124" height="28" rx="6" ry="6" class="file-box"/>
+  <text x="170" y="222" text-anchor="middle" class="node-title">record</text>
+
+  <!-- Right Panel: FIFO vs LRU -->
+  <rect x="340" y="14" width="380" height="226" rx="10" ry="10" class="panel"/>
+  <text x="530" y="37" text-anchor="middle" class="panel-title">FIFO vs LRU（容量 3，队首淘汰）</text>
+
+  <text x="384" y="61" text-anchor="middle" class="col-hdr">访问</text>
+  <text x="498" y="61" text-anchor="middle" class="col-hdr">FIFO</text>
+  <text x="644" y="61" text-anchor="middle" class="col-hdr">LRU</text>
+  <line x1="356" y1="68" x2="704" y2="68" stroke="#d5dfe7" stroke-width="1"/>
+
+  <!-- Row 1 -->
+  <text x="384" y="99" text-anchor="middle" class="node-title">10,11,12</text>
+
+  <rect x="440" y="80" width="34" height="28" rx="5" class="tile-base"/>
+  <text x="457" y="99" text-anchor="middle" class="tile-text">10</text>
+  <rect x="481" y="80" width="34" height="28" rx="5" class="tile-base"/>
+  <text x="498" y="99" text-anchor="middle" class="tile-text">11</text>
+  <rect x="522" y="80" width="34" height="28" rx="5" class="tile-base"/>
+  <text x="539" y="99" text-anchor="middle" class="tile-text">12</text>
+
+  <rect x="586" y="80" width="34" height="28" rx="5" class="tile-base"/>
+  <text x="603" y="99" text-anchor="middle" class="tile-text">10</text>
+  <rect x="627" y="80" width="34" height="28" rx="5" class="tile-base"/>
+  <text x="644" y="99" text-anchor="middle" class="tile-text">11</text>
+  <rect x="668" y="80" width="34" height="28" rx="5" class="tile-base"/>
+  <text x="685" y="99" text-anchor="middle" class="tile-text">12</text>
+
+  <!-- Row 2 -->
+  <text x="384" y="152" text-anchor="middle" class="node-title">再访 10</text>
+
+  <rect x="440" y="134" width="34" height="28" rx="5" class="tile-warn"/>
+  <text x="457" y="153" text-anchor="middle" class="tile-text">10</text>
+  <rect x="481" y="134" width="34" height="28" rx="5" class="tile-base"/>
+  <text x="498" y="153" text-anchor="middle" class="tile-text">11</text>
+  <rect x="522" y="134" width="34" height="28" rx="5" class="tile-base"/>
+  <text x="539" y="153" text-anchor="middle" class="tile-text">12</text>
+
+  <rect x="586" y="134" width="34" height="28" rx="5" class="tile-base"/>
+  <text x="603" y="153" text-anchor="middle" class="tile-text">11</text>
+  <rect x="627" y="134" width="34" height="28" rx="5" class="tile-base"/>
+  <text x="644" y="153" text-anchor="middle" class="tile-text">12</text>
+  <rect x="668" y="134" width="34" height="28" rx="5" class="tile-hit"/>
+  <text x="685" y="153" text-anchor="middle" class="tile-text">10</text>
+  <path d="M 603 130 Q 644 115 683 130" class="arrow-green" marker-end="url(#d-green)"/>
+
+  <!-- Row 3 -->
+  <text x="384" y="202" text-anchor="middle" class="node-title">访问 13</text>
+
+  <rect x="440" y="184" width="34" height="28" rx="5" class="tile-base"/>
+  <text x="457" y="203" text-anchor="middle" class="tile-text">11</text>
+  <rect x="481" y="184" width="34" height="28" rx="5" class="tile-base"/>
+  <text x="498" y="203" text-anchor="middle" class="tile-text">12</text>
+  <rect x="522" y="184" width="34" height="28" rx="5" class="tile-new"/>
+  <text x="539" y="203" text-anchor="middle" class="tile-text">13</text>
+  <text x="498" y="228" text-anchor="middle" class="amber-txt">汰出 10</text>
+
+  <rect x="586" y="184" width="34" height="28" rx="5" class="tile-base"/>
+  <text x="603" y="203" text-anchor="middle" class="tile-text">12</text>
+  <rect x="627" y="184" width="34" height="28" rx="5" class="tile-hit"/>
+  <text x="644" y="203" text-anchor="middle" class="tile-text">10</text>
+  <rect x="668" y="184" width="34" height="28" rx="5" class="tile-new"/>
+  <text x="685" y="203" text-anchor="middle" class="tile-text">13</text>
+  <text x="644" y="228" text-anchor="middle" class="green-txt">汰出 11</text>
+</svg>

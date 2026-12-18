@@ -1,0 +1,3 @@
+test perf_a_cache ... [METRIC] case=perf.a engine=host requests=18 cache_requests=36 capacity=16 dev_read_blocks=16 hits=20 hit_rate=0.555556 hot_data_reads=0 elapsed_us=175 data_ok=1
+test perf_a_cache_observation ... [METRIC] case=perf.a engine=host requests=18 cache_requests=36 capacity=16 dev_read_blocks=16 hits=20 hit_rate=0.555556 hot_data_reads=0 elapsed_us=175 data_ok=1
+test perf_b_wal ... [METRIC] case=perf.b engine=host dirty=2 dev_write_blocks=6 dev_flushes=4 journal_header_writes=1 header_clears=1 off_write_blocks=2 off_flushes=1 write_amplification=3.000000 elapsed_us=17 off_elapsed_us=1 elapsed_ratio=13.875000 data_ok=1

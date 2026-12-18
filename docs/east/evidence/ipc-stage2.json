@@ -1,0 +1,90 @@
+{
+  "branch": "lab3_answer",
+  "revision": "cf94243c409c554ed72eb6c051d578293232ad1a",
+  "command": "python3 UTtests/test_ipc.py --stage 2",
+  "auto_score": 25,
+  "auto_max": 25,
+  "items": [
+    {
+      "id": "IPC_STAGE2.P2A",
+      "name": "短写原子性",
+      "score": 9,
+      "max_score": 9,
+      "status": "PASS",
+      "metrics": {
+        "ch5b_ipc_stage2.1": [
+          {
+            "case": "ipc_stage2.p2a",
+            "topology": "thread",
+            "length": 63,
+            "records_per_run": 64,
+            "mixed_records": 0
+          },
+          {
+            "case": "ipc_stage2.p2a",
+            "topology": "process",
+            "length": 63,
+            "records_per_run": 64,
+            "mixed_records": 0
+          },
+          {
+            "case": "ipc_stage2.p2a",
+            "topology": "thread",
+            "length": 64,
+            "records_per_run": 64,
+            "mixed_records": 0
+          },
+          {
+            "case": "ipc_stage2.p2a",
+            "topology": "process",
+            "length": 64,
+            "records_per_run": 64,
+            "mixed_records": 0
+          },
+          {
+            "case": "ipc_stage2.p2a",
+            "long65_partial": 16
+          }
+        ]
+      }
+    },
+    {
+      "id": "IPC_STAGE2.P2B",
+      "name": "按需唤醒",
+      "score": 8,
+      "max_score": 8,
+      "status": "PASS",
+      "metrics": {
+        "ch5b_ipc_stage2.2": [
+          {
+            "case": "ipc_stage2.p2b",
+            "a_wake_at_16": 0,
+            "b_wake_at_16": 1,
+            "a_wake_after_64": 1,
+            "a_ret": 64,
+            "b_ret": 16,
+            "phase1_us": 1251
+          }
+        ]
+      }
+    },
+    {
+      "id": "IPC_STAGE2.P2C",
+      "name": "跨环复制与唤醒接力",
+      "score": 8,
+      "max_score": 8,
+      "status": "PASS",
+      "metrics": {
+        "ch5b_ipc_stage2.3": [
+          {
+            "case": "ipc_stage2.p2c",
+            "bytes": 65536,
+            "checksum_ok": 1,
+            "sender_crc32": "5f97ede2",
+            "receiver_crc32": "5f97ede2"
+          }
+        ]
+      }
+    }
+  ]
+}

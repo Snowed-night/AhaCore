@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="740" height="248" viewBox="0 0 740 248" version="1.1">
+  <defs>
+    <style type="text/css">
+      .panel-title { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", Arial, sans-serif; font-size: 14px; font-weight: 700; fill: #1b2a38; }
+      .box-title { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", Arial, sans-serif; font-size: 14px; font-weight: 700; fill: #1b2a38; }
+      .box-sub { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", Arial, sans-serif; font-size: 12px; fill: #33485c; }
+      .edge-green { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", Arial, sans-serif; font-size: 12px; font-weight: 600; fill: #1f7a4c; }
+      .edge-slate { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", Arial, sans-serif; font-size: 12px; font-weight: 600; fill: #465a6e; }
+      .edge-amber { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", Arial, sans-serif; font-size: 12px; font-weight: 600; fill: #985828; }
+      .pipe-txt { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", Arial, sans-serif; font-size: 12px; font-weight: 600; fill: #1b2a38; }
+      .panel { fill: #f7f9fb; stroke: #c5d1db; stroke-width: 1.4; }
+      .mem-panel { fill: #fbfcfd; stroke: #8aa0b4; stroke-width: 1.4; stroke-dasharray: 5 3; }
+      .shm-box { fill: #e8f2f7; stroke: #256780; stroke-width: 1.5; }
+      .priv-box { fill: #edf2f6; stroke: #6f8295; stroke-width: 1.5; }
+      .cow-box { fill: #fdf3eb; stroke: #b86b35; stroke-width: 1.5; }
+      .frame-shm { fill: #eaf6f0; stroke: #529b78; stroke-width: 1.6; }
+      .arrow-green { fill: none; stroke: #1f7a4c; stroke-width: 2.0; }
+      .arrow-slate { fill: none; stroke: #465a6e; stroke-width: 1.8; }
+      .arrow-amber { fill: none; stroke: #b86b35; stroke-width: 1.9; }
+      .arrow-teal { fill: none; stroke: #256780; stroke-width: 2.0; }
+    </style>
+    <marker id="h-green" markerWidth="10" markerHeight="8" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M 0 0.7 L 8.5 4 L 0 7.3 Z" fill="#1f7a4c"/>
+    </marker>
+    <marker id="h-slate" markerWidth="9" markerHeight="7" refX="7.5" refY="3.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M 0 0.6 L 8 3.5 L 0 6.4 Z" fill="#465a6e"/>
+    </marker>
+    <marker id="h-amber" markerWidth="9" markerHeight="7" refX="7.5" refY="3.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M 0 0.6 L 8 3.5 L 0 6.4 Z" fill="#b86b35"/>
+    </marker>
+    <marker id="h-teal" markerWidth="10" markerHeight="8" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M 0 0.7 L 8.5 4 L 0 7.3 Z" fill="#256780"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="740" height="248" fill="#ffffff"/>
+
+  <!-- Left: Parent -->
+  <rect x="20" y="16" width="166" height="162" rx="10" ry="10" class="panel"/>
+  <text x="103" y="39" text-anchor="middle" class="panel-title">父进程</text>
+
+  <rect x="34" y="52" width="138" height="44" rx="7" ry="7" class="shm-box"/>
+  <text x="103" y="79" text-anchor="middle" class="box-title">SHARED 页</text>
+
+  <rect x="34" y="114" width="138" height="44" rx="7" ry="7" class="priv-box"/>
+  <text x="103" y="141" text-anchor="middle" class="box-title">PRIVATE 页</text>
+
+  <!-- Center: Physical Frames -->
+  <rect x="266" y="16" width="208" height="162" rx="10" ry="10" class="mem-panel"/>
+  <text x="370" y="39" text-anchor="middle" class="panel-title">物理页帧</text>
+
+  <rect x="282" y="52" width="176" height="44" rx="7" ry="7" class="frame-shm"/>
+  <text x="370" y="71" text-anchor="middle" class="box-title">页帧 F1（共享）</text>
+  <text x="370" y="88" text-anchor="middle" class="box-sub">值：25 → 33</text>
+
+  <rect x="282" y="105" width="176" height="29" rx="6" ry="6" class="priv-box"/>
+  <text x="370" y="124" text-anchor="middle" class="box-sub">页帧 F2：11（父）</text>
+
+  <rect x="282" y="140" width="176" height="29" rx="6" ry="6" class="cow-box"/>
+  <text x="370" y="159" text-anchor="middle" class="box-sub">新页帧 F3：99（子）</text>
+
+  <!-- Right: Child -->
+  <rect x="554" y="16" width="166" height="162" rx="10" ry="10" class="panel"/>
+  <text x="637" y="39" text-anchor="middle" class="panel-title">子进程</text>
+
+  <rect x="568" y="52" width="138" height="44" rx="7" ry="7" class="shm-box"/>
+  <text x="637" y="79" text-anchor="middle" class="box-title">SHARED 页</text>
+
+  <rect x="568" y="114" width="138" height="44" rx="7" ry="7" class="cow-box"/>
+  <text x="637" y="141" text-anchor="middle" class="box-title">PRIVATE 页</text>
+
+  <!-- Mapping Arrows -->
+  <line x1="172" y1="74" x2="279" y2="74" class="arrow-green" marker-end="url(#h-green)"/>
+  <text x="225" y="66" text-anchor="middle" class="edge-green">共用可写</text>
+
+  <line x1="568" y1="74" x2="461" y2="74" class="arrow-green" marker-end="url(#h-green)"/>
+  <text x="515" y="66" text-anchor="middle" class="edge-green">共用可写</text>
+
+  <path d="M 172 136 L 224 136 L 224 120 L 279 120" class="arrow-slate" marker-end="url(#h-slate)"/>
+  <text x="224" y="112" text-anchor="middle" class="edge-slate">保留</text>
+
+  <path d="M 568 136 L 516 136 L 516 154 L 461 154" class="arrow-amber" marker-end="url(#h-amber)"/>
+  <text x="516" y="128" text-anchor="middle" class="edge-amber">COW 分离</text>
+
+  <!-- Bottom Sync Pipes -->
+  <line x1="103" y1="178" x2="103" y2="226" stroke="#c5d1db" stroke-width="1.4"/>
+  <line x1="637" y1="178" x2="637" y2="226" stroke="#c5d1db" stroke-width="1.4"/>
+
+  <line x1="103" y1="199" x2="634" y2="199" class="arrow-teal" marker-end="url(#h-teal)"/>
+  <rect x="276" y="187" width="188" height="22" rx="5" fill="#e8f2f7" stroke="#256780" stroke-width="1"/>
+  <text x="370" y="202" text-anchor="middle" class="pipe-txt">message 管道（通知可读）</text>
+
+  <line x1="637" y1="226" x2="106" y2="226" class="arrow-amber" marker-end="url(#h-amber)"/>
+  <rect x="276" y="214" width="188" height="22" rx="5" fill="#fdf3eb" stroke="#b86b35" stroke-width="1"/>
+  <text x="370" y="229" text-anchor="middle" class="pipe-txt">reply 管道（回复已改）</text>
+</svg>

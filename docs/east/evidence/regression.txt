@@ -1,0 +1,148 @@
+[main]
+ch5b_usertest: PASS
+ch5b_mmap_regression: PASS
+ch5_usertest: PASS
+ch5b_gettime_crosspage: PASS
+ch5b_spawn_ptr_probe: PASS
+ch5b_exec_heap_probe: PASS
+
+[time]
+ch5b_gettime_crosspage: PASS
+
+[lab2-clock]
+ch5b_vm: PASS
+VM_TRACE chances=65 hot_reloads=0
+
+[lab2-fifo]
+ch5b_vm: PASS
+VM_TRACE chances=0 hot_reloads=1
+
+[lab2-cow]
+ch5b_cow_probe: PASS
+ch5b_usertest: PASS
+ch5b_gettime_crosspage: PASS
+ch5b_mmap_regression: PASS
+ch5b_spawn_ptr_probe: PASS
+ch5b_exec_heap_probe: PASS
+ch5b_cow_suite: PASS
+
+[lab1]
+ch5b_mlfq_probe: PASS
+任务 1 同级轮转通过
+任务 2 累计用时与降级通过
+任务 3 抢占与周期性提升通过
+
+[clock]
+ch5b_vm: PASS
+VM_TRACE chances=65 hot_reloads=0
+
+[fifo]
+ch5b_vm: PASS
+VM_TRACE chances=0 hot_reloads=1
+
+[cow]
+ch5b_cow_probe: PASS
+ch5b_usertest: PASS
+ch5b_gettime_crosspage: PASS
+ch5b_mmap_regression: PASS
+ch5b_spawn_ptr_probe: PASS
+ch5b_exec_heap_probe: PASS
+
+[ipc]
+ch5b_ipc_probe: PASS
+ch5b_pipe_atomic: PASS
+ch7b_pipe_large_test: PASS
+ch8b_threads_arg: PASS
+ch8b_test_condvar: PASS
+ch5b_cow_probe: PASS
+
+[fs]
+ch5b_fs_write: PASS
+ch5b_fs_extensions: PASS
+ch5b_fs_read: PASS
+ch5b_fs_extensions_read: PASS
+
+[io]
+I/O mode: (notifications, requests) {'A': (257, 257), 'B': (257, 257), 'C': (145, 257)}
+
+[host]
+test durable::tests::cache_hit_protects_oldest_inserted_block_from_eviction ... ok
+test readers_see_committed_bytes_and_writers_see_the_group ... ok
+test two_files_allocating_from_the_same_bitmap_retry_conflicting_snapshots ... ok
+test oversized_group_splits_before_log_capacity_and_restarts_cleanly ... ok
+test two_files_report_the_same_result_and_recover_as_one_transaction ... ok
+test j3a_commit_boundaries ... ok
+test restart_at_each_flush_preserves_one_complete_version ... ok
+test j3b_recovery_and_validation ... ok
+test j3c_recovery_fence ... ok
+test l2c_transaction_cache ... ok
+test l2a_lru_eviction ... ok
+test perf_b_wal ... ok
+test perf_a_cache_observation ... ok
+test perf_a_cache ... ok
+test links_share_contents_and_resolve_relative_to_their_own_directory ... ok
+test open_file_survives_last_unlink_and_final_close_or_restart_reclaims_all_levels ... ok
+test speculative_error_is_retried_on_demand_and_eof_is_respected ... ok
+test sequential_reads_prefetch_the_next_logical_block ... ok
+test jumps_and_independent_readers_do_not_trigger_prefetch ... ok
+test d1a_paths ... ok
+test d1b_rejected_paths ... ok
+test d1c_persisted_layout ... ok
+
+[dev-vm]
+ch5b_vm: PASS
+VM_TRACE chances=65 hot_reloads=0
+
+[dev-fifo]
+ch5b_vm: PASS
+VM_TRACE chances=0 hot_reloads=1
+
+[dev-cow]
+ch5b_cow_probe: PASS
+ch5b_usertest: PASS
+ch5b_gettime_crosspage: PASS
+ch5b_mmap_regression: PASS
+ch5b_spawn_ptr_probe: PASS
+ch5b_exec_heap_probe: PASS
+
+[dev-ipc]
+ch5b_ipc_probe: PASS
+ch5b_pipe_atomic: PASS
+ch7b_pipe_large_test: PASS
+ch8b_threads_arg: PASS
+ch8b_test_condvar: PASS
+ch5b_cow_probe: PASS
+
+[dev-fs]
+ch5b_fs_write: PASS
+ch5b_fs_read: PASS
+
+[dev-io]
+ch5b_fs_write: PASS
+ch5b_fs_write: PASS
+ch5b_fs_write: PASS
+ch5b_fs_parallel: PASS
+ch5b_fs_fault: PASS
+I/O mode: (notifications, requests) {'A': (65, 65), 'B': (65, 65), 'C': (37, 65)}
+
+[lab1_answer]
+ch5b_mlfq_probe: PASS
+任务 1 同级轮转通过
+任务 2 累计用时与降级通过
+任务 3 抢占与周期性提升通过
+ch5b_mlfq_stage1: PASS
+ch5b_mlfq_stage2: PASS
+ch5b_mlfq_stage3: PASS
+
+[lab3_answer]
+ch5b_ipc_probe: PASS
+ch7b_pipe_large_test: PASS
+ch8b_threads_arg: PASS
+ch8b_test_condvar: PASS
+ch5b_cow_probe: PASS
+
+[lab4_answer]
+ch5b_fs_write: PASS
+ch5b_fs_read: PASS
+ch5b_fs_extensions: PASS
+ch5b_fs_extensions_read: PASS
