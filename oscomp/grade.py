@@ -1,4 +1,4 @@
-"""从同一内核的来宾日志生成本地覆盖分和判分器明细。保留原输入与补环境两套结果。"""
+"""从同一内核的来宾日志生成执行计数和判分器明细。保留原输入与补环境两套结果。"""
 
 import argparse
 import csv
@@ -40,6 +40,8 @@ def boots(tag, kernel, disk, diagnostic):
         info = read(path / "run.json")
         if (info["kernel"], info["disk"]) != (kernel, disk):
             raise ValueError(f"内核或工作盘不一致 {path}")
+        if info.get("as_mib") is not None:
+            raise ValueError(f"地址空间限额诊断需单独统计 {path}")
         if diagnostic is not None and info["diagnostic"] != diagnostic:
             raise ValueError(f"原输入与补环境结果混用 {path}")
         paths.append(path)
@@ -266,7 +268,7 @@ def report(out, kernel, summaries, standard, extra):
     )
     table(
         out / "逐项成绩.csv",
-        "组|库|序号|测例|命令|专项排除类|原输入状态|原输入得分|检查点|退出|原输入日志|首个异常|补环境单跑|补环境检查点|补环境日志|补环境异常|补环境方案得分|此前尝试|LTP通过|LTP失败|LTP中断|LTP跳过|LTP警告",
+        "组|库|序号|测例|命令|关联功能|原输入状态|原输入得分|检查点|退出|原输入日志|首个异常|补环境单跑|补环境检查点|补环境日志|补环境异常|补环境方案得分|此前尝试|LTP通过|LTP失败|LTP中断|LTP跳过|LTP警告",
         rows,
     )
     table(
@@ -280,27 +282,12 @@ def report(out, kernel, summaries, standard, extra):
         "supplement_tests": len(extra),
     }
     for label, data in [("standard", standard), ("with_supplement", combined)]:
-        totals[label] = {}
-        for name, excluded in [
-            ("all", ()),
-            ("without_socket", ("Socket",)),
-            ("without_socket_mount", ("Socket", "挂载")),
-        ]:
-            selected = [
-                item
-                for (group, ident), item in data.items()
-                if scope(group.split("-")[0], ident) not in excluded
-            ]
-            total = len(selected)
-            earned = sum(valid(item) for item in selected)
-            functional = [x for x in selected if x["status"] == "full" and valid(x)]
-            totals[label][name] = dict(
-                earned=earned,
-                total=total,
-                full=len(functional),
-                measured=earned - len(functional),
-                percent=round(100 * earned / total, 2),
-            )
+        # 这里只记录实际执行情况。网络和挂载等缺失能力仍在清单中。
+        earned = sum(valid(item) for item in data.values())
+        full = sum(item["status"] == "full" and valid(item) for item in data.values())
+        totals[label] = {
+            "all": dict(earned=earned, total=len(data), full=full, measured=earned - full)
+        }
     (out / "scores.json").write_text(json.dumps(totals, indent=2) + "\n")
     print(json.dumps(totals, indent=2))
 

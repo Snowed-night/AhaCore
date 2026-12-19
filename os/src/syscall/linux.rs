@@ -32,16 +32,25 @@ pub(super) fn runner_config(ptr: usize, size: usize) -> isize {
     if cfg.len() > size {
         return -7;
     }
-    if put(ptr, cfg) == 0 {
-        cfg.len() as isize
-    } else {
-        -14
+    if put(ptr, cfg) != 0 {
+        return -14;
     }
+    // 可选诊断参数，在运行器第一次 fork 前为整批来宾设置相同的限额。
+    if let Some(data) = crate::loader::asset("@rlimit-as") {
+        let Ok(bytes) = data.try_into() else {
+            return -22;
+        };
+        let limit = usize::from_le_bytes(bytes);
+        current_process().inner_exclusive_access().as_limit = [limit; 2];
+        println!("@@RLIMIT_AS {}", limit);
+    }
+    cfg.len() as isize
 }
 fn uname(ptr: usize) -> isize {
     let mut data = [0u8; 390];
     for (i, s) in [
-        "AhaCore",
+        // 只向 Linux ABI 进程报告兼容接口，release 字段保留 AhaCore 版本。
+        "Linux",
         "qemu-virt",
         concat!("4.15.0-AhaCore-", env!("CARGO_PKG_VERSION")),
         "RV64 OSComp build",
@@ -69,8 +78,10 @@ pub(crate) fn wall() -> usize {
 }
 fn clock_us(id: usize) -> Option<usize> {
     match id as i32 {
-        0 | 5 => Some(wall()),
-        1 | 4 | 6 | 7 => Some(get_time_us()),
+        // ALARM 查询与对应的实时时钟、启动时钟共用时间源。
+        // 当前平台没有挂起状态，启动时间与单调时间同步推进。
+        0 | 5 | 8 => Some(wall()),
+        1 | 4 | 6 | 7 | 9 => Some(get_time_us()),
         2 | 3 => {
             let t = current_process().inner_exclusive_access().ticks;
             Some(t[0] + t[1])
@@ -216,7 +227,8 @@ fn set_timer(kind: usize, new: usize, old: usize) -> isize {
 }
 
 fn nanosleep(clock: usize, flags: usize, req: usize, rem: usize) -> isize {
-    if matches!(clock, 3 | 4 | 5 | 6) {
+    // 读取 ALARM 时钟不要求唤醒硬件。休眠接口不能承诺从挂起状态唤醒。
+    if matches!(clock as i32, 3..=6 | 8 | 9) {
         return -95;
     }
     let Some(now) = clock_us(clock) else {
@@ -475,7 +487,7 @@ pub(super) fn dispatch(id: usize, a: [usize; 6]) -> isize {
         172 => sys_getpid(),
         178 => super::linux_thread::tid() as isize,
         173 => linux_getppid(),
-        174..=177 => 0, // one user, uid=gid=0
+        143..=152 | 158 | 159 | 174..=177 => super::linux_identity::dispatch(id, x, y, z),
         179 => {
             let mut data = [0usize; 14];
             data[0] = get_time_us() / 1000000;
@@ -504,11 +516,17 @@ pub(super) fn dispatch(id: usize, a: [usize; 6]) -> isize {
             if x != 0 && x != sys_getpid() as usize {
                 return -3;
             }
-            if y == 4 {
-                // 子进程继承 core 文件大小限制。
-                // 设置上限不会生成转储文件，也不会设置退出状态中的转储位。
+            if matches!(y, 4 | 7 | 9) {
+                // RLIMIT_CORE、RLIMIT_NOFILE 和 RLIMIT_AS 由同一进程的线程共享。
                 let p = current_process();
-                let old = p.inner_exclusive_access().core_limit;
+                let old = {
+                    let inner = p.inner_exclusive_access();
+                    match y {
+                        4 => inner.core_limit,
+                        7 => inner.nofile,
+                        _ => inner.as_limit,
+                    }
+                };
                 if z != 0 {
                     let Some([soft, hard]) = get::<2>(z) else {
                         return -14;
@@ -519,33 +537,21 @@ pub(super) fn dispatch(id: usize, a: [usize; 6]) -> isize {
                     if hard > old[1] {
                         return -1;
                     }
-                    p.inner_exclusive_access().core_limit = [soft, hard];
-                }
-                return if u == 0 { 0 } else { words(u, &old) };
-            }
-            if y == 7 {
-                let p = current_process();
-                let old = p.inner_exclusive_access().nofile;
-                if z != 0 {
-                    let Some([soft, hard]) = get::<2>(z) else {
-                        return -14;
-                    };
-                    if soft > hard {
-                        return -22;
+                    let mut inner = p.inner_exclusive_access();
+                    match y {
+                        4 => inner.core_limit = [soft, hard],
+                        7 => inner.nofile = [soft, hard],
+                        _ => inner.as_limit = [soft, hard],
                     }
-                    if hard > old[1] {
-                        return -1;
-                    }
-                    p.inner_exclusive_access().nofile = [soft, hard];
                 }
                 return if u == 0 { 0 } else { words(u, &old) };
             }
             // 当前内核没有单独统计的资源按无限额处理。
-            // 不提供 core 转储、实时调度或常驻内存配额。
+            // 不提供实时调度或常驻内存配额。
             if y > 15 {
                 return -22;
             }
-            if !matches!(y, 3 | 9) {
+            if y != 3 {
                 let max = match y {
                     8 | 13 | 14 => 0,
                     _ => usize::MAX,
@@ -565,9 +571,6 @@ pub(super) fn dispatch(id: usize, a: [usize; 6]) -> isize {
             }
             let old = current_process().inner_exclusive_access().stack_size;
             if z != 0 {
-                if y != 3 {
-                    return -1;
-                }
                 let Some([soft, hard]) = get::<2>(z) else {
                     return -14;
                 };
@@ -576,14 +579,8 @@ pub(super) fn dispatch(id: usize, a: [usize; 6]) -> isize {
                 }
                 current_process().inner_exclusive_access().stack_size = soft;
             }
-            let max = match y {
-                3 => 2097152,
-                7 => 1024,
-                9 => crate::config::MEMORY_END - 0x80000000,
-                _ => return -22,
-            };
             if u != 0 {
-                words(u, &[if y == 3 { old } else { max }, max])
+                words(u, &[old, 2097152])
             } else {
                 0
             }
@@ -635,6 +632,22 @@ fn send(pid: usize, sig: usize) -> isize {
     let Some(p) = target else {
         return -3;
     };
+    // 信号 0 也需要检查权限。SIGCONT 允许来自同一会话的进程。
+    let (sender, sid) = {
+        let inner = me.inner_exclusive_access();
+        (inner.credentials.uid, inner.sid)
+    };
+    if sender.effective != 0 && me.getpid() != p.getpid() {
+        let inner = p.inner_exclusive_access();
+        let receiver = inner.credentials.uid;
+        if !(sig == 18 && sid == inner.sid)
+            && ![sender.real, sender.effective].iter().any(|&uid| {
+                uid == receiver.real || uid == receiver.saved
+            })
+        {
+            return -1;
+        }
+    }
     if sig == 0 {
         return 0;
     }

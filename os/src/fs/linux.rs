@@ -95,14 +95,18 @@ pub(crate) fn change(inode: u32, f: impl FnOnce(&mut Attributes)) {
 }
 
 pub(crate) fn created(inode: u32, mode: usize) {
-    let mask = current_process().inner_exclusive_access().umask;
+    let (mask, uid, gid) = {
+        let process = current_process();
+        let inner = process.inner_exclusive_access();
+        (inner.umask, inner.credentials.uid.fs, inner.credentials.gid.fs)
+    };
     let mode = (mode & !mask & 0o7777) as u32;
     change(inode, |meta| {
         meta.times = [now(); 3];
         meta.mode = Some(mode);
         meta.fifo = false;
-        meta.uid = 0;
-        meta.gid = 0;
+        meta.uid = uid;
+        meta.gid = gid;
     });
 }
 
@@ -155,12 +159,21 @@ impl LinuxFile {
         }
         self.cursor.write(|pos| {
             if whence == 3 || whence == 4 {
-                // DurableFs 扩展文件时会分配中间的数据块并清零。
-                let len = self.len()?;
-                if offset < 0 || offset as usize >= len {
-                    return Err(-6);
-                }
-                *pos = if whence == 3 { offset as usize } else { len };
+                let offset = usize::try_from(offset).map_err(|_| -6isize)?;
+                let data = whence == 3;
+                *pos = if let Source::Disk { inode, .. } = self.source {
+                    storage()?
+                        .read(|fs| fs.seek_extent(inode, offset, data))
+                        .map_err(io_error)?
+                        .ok_or(-6isize)?
+                } else {
+                    // 只读资源由连续的字节数组提供，末尾为唯一空洞。
+                    let len = self.len()?;
+                    if offset >= len {
+                        return Err(-6);
+                    }
+                    if data { offset } else { len }
+                };
                 return Ok(*pos);
             }
             let base = match whence {
@@ -248,9 +261,7 @@ impl LinuxFile {
             if self.flags() & O_APPEND != 0 {
                 *offset = size;
             }
-            if *offset > size {
-                fs.truncate(inode, *offset).map_err(io_error)?;
-            }
+            // 跨过 EOF 时，空洞、目标数据和文件长度在同一笔日志中提交。
             let n = fs.write_at(inode, *offset, src).map_err(io_error)?;
             if n > 0 {
                 modified(inode);

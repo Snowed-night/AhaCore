@@ -55,7 +55,7 @@ pub fn sys_exec(path: *const u8, argv: usize, env: usize) -> isize {
     };
     if !linux {
         if let Some(data) = get_app_data_by_name(name.as_str()) {
-            return if current_process().exec(data, None) {
+            return if current_process().exec(data, None).is_ok() {
                 0
             } else {
                 -1
@@ -65,8 +65,9 @@ pub fn sys_exec(path: *const u8, argv: usize, env: usize) -> isize {
             return -1;
         }
     }
-    let Some(path) = super::linux_fs::absolute(&name) else {
-        return -2;
+    let path = match super::linux_fs::absolute(&name) {
+        Ok(path) => path,
+        Err(e) => return e,
     };
     if option_env!("OSCOMP_TRACE").is_some() {
         println!("[exec] {}", path);
@@ -138,11 +139,8 @@ pub(super) fn wait_child(
             let status = if !inner.linux_abi {
                 code
             } else if code < 0 {
-                match code {
-                    -2 => 11,
-                    -3 => 4,
-                    _ => -code & 127,
-                }
+                let dumped = inner.children[idx].inner_exclusive_access().core_dumped;
+                crate::task::linux_term_signal(code) | ((dumped as i32) << 7)
             } else {
                 (code & 0xff) << 8
             };

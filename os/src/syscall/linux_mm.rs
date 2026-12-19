@@ -96,17 +96,22 @@ fn mmap([hint, len, prot, flags, fd, offset]: [usize; 6]) -> Result<usize, isize
     if count > available_frames() {
         return Err(ENOMEM);
     }
-    if !shared && file.is_none() && flags & (0x2000 | 0x8000) == 0 {
+    {
         let mut inner = process.inner_exclusive_access();
-        if let Some(zero) = inner.memory_set.linux_zero() {
-            return inner.memory_set.linux_install(
-                addr,
-                prot,
-                false,
-                None,
-                0,
-                alloc::vec![zero;count],
-            );
+        inner
+            .memory_set
+            .linux_check_mapping(addr, len, 0, inner.as_limit[0])?;
+        if !shared && file.is_none() && flags & (0x2000 | 0x8000) == 0 {
+            if let Some(zero) = inner.memory_set.linux_zero() {
+                return inner.memory_set.linux_install(
+                    addr,
+                    prot,
+                    false,
+                    None,
+                    0,
+                    alloc::vec![zero; count],
+                );
+            }
         }
     }
     // exec 后重新打开文件时，仍需找到原有的共享物理页。
@@ -163,6 +168,10 @@ fn mmap([hint, len, prot, flags, fd, offset]: [usize; 6]) -> Result<usize, isize
         frames.push(frame);
     }
     let mut inner = process.inner_exclusive_access();
+    // 文件 I/O 可能阻塞，恢复时同进程其他线程可能已改变映射或限额。
+    inner
+        .memory_set
+        .linux_check_mapping(addr, len, 0, inner.as_limit[0])?;
     inner
         .memory_set
         .linux_install(addr, prot, shared, file, offset, frames)
@@ -231,10 +240,12 @@ fn remap([addr, old, len, flags, target, _]: [usize; 6]) -> Result<usize, isize>
     if flags & 2 != 0 {
         flush(target, len)?;
     }
-    current_process()
-        .inner_exclusive_access()
+    let process = current_process();
+    let mut inner = process.inner_exclusive_access();
+    let limit = inner.as_limit[0];
+    inner
         .memory_set
-        .linux_remap(addr, old, len, flags, target)
+        .linux_remap(addr, old, len, flags, target, limit)
 }
 
 fn lock(addr: usize, len: usize, flags: usize) -> Result<usize, isize> {
@@ -404,6 +415,9 @@ fn shmat(id: usize, addr: usize, flags: usize) -> Result<usize, isize> {
         prot |= 4;
     }
     let mut inner = process.inner_exclusive_access();
+    inner
+        .memory_set
+        .linux_check_mapping(start, len, 0, inner.as_limit[0])?;
     inner.memory_set.linux_shmat(start, prot, frames)
 }
 
