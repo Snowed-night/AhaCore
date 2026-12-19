@@ -10,26 +10,7 @@
 
 **AhaCore** 是一个基于 Rust 和 64 位 RISC-V 的教学型操作系统内核，也是一套以操作系统性能优化为主线的递进实验。名字取为 **Aha!**，是希望学生在实现内核时，获得恍然大悟的瞬间。
 
-项目从 LearningOS 的 `ch5` 内核起步。学生依次实现进程管理、内存管理、进程通信、文件系统与设备 I/O，再用对照测试观察每项机制改变了哪些行为。[rCore-Tutorial-Guide](https://learningos.cn/rCore-Tutorial-Guide/)
-
-## 华东区域赛 · OS 原理赛道
-
-[设计与开发过程](docs/east/design.md) · [参照版本与增量贡献](docs/east/sources.md) · [实测数据与复现](docs/east/testing.md) · [跨内核性能对比](docs/east/benchmarks/README.md) · [AI 辅助记录](docs/east/sources.md#ai) · [完整教学内核](https://github.com/Snowed-night/AhaCore/tree/lab5_answer)
-
-本仓库按完整实验设计组织。**`main` 保存基线内核与五份指导书，`lab5_answer` 包含完成全部实验后的内核。** 每个实验都有可启动的题目分支和独立参考实现。团队预先接入上游基础设施，学生实现核心算法并通过对照测试解释结果。
-
-| 实验负载 | 教学分支实测 |
-| --- | --- |
-| 主动让出、配额耗尽与高优先级抢占 | 同级轮转、累计用时与降级、抢占与提升三阶段检查均通过 |
-| 申请 1,024 页、读 512 页、写 1 页 | 私有驻留数据页从 0 变为 1，读阶段只共享零页 |
-| 64 页驻留阈值下重复访问热点页 | 指定序列中，FIFO 额外换入 1 次，Clock 为 0 次 |
-| 多线程、多进程分别写入 63 和 64 字节的管道记录 | 每组 64 条，4 组均未发现交错记录 |
-| 修改两个目标块并模拟断电 | 日志模式需要 6 次块写、4 次刷盘。恢复后保留完整旧版或新版 |
-| 同一批量写负载，共 257 个设备请求 | 合并通知后从 257 次降到 145 次，减少 43.58% |
-
-上述结果来自单核 QEMU 和文件系统主机测试。[RV64 国赛兼容性评测](docs/east/testing.md)另列增强分支的本地复算、运行条件与未通过范围。
-
-跨内核对比覆盖 rCore ch5、rCore ch9、xv6-riscv、Linux RV64 和 CosmOS。AhaCore 教学版和 rCore ch9 在同为 512 B 管道、用 4 KiB 请求传输 256 KiB 的条件下，吞吐量分别为 **44.55 和 28.61 MiB/s**。报告包含五个实验的算法对照、分组配置与原始日志。
+项目基于 LearningOS 的 [rCore-Tutorial](https://learningos.cn/rCore-Tutorial-Guide/) 第五章内核扩展。五个实验依次覆盖进程管理、内存管理、进程通信、文件系统和设备 I/O。
 
 ## 实验内容
 
@@ -41,9 +22,9 @@
 | Lab 4 文件系统 | 多级目录、混合索引、LRU、日志恢复、链接与预读 | [指导书](docs/east/lab4.md) | [题目](https://github.com/Snowed-night/AhaCore/tree/lab4) | [答案](https://github.com/Snowed-night/AhaCore/tree/lab4_answer) |
 | Lab 5 设备 I/O | 请求排队、同块读取合并、批量提交与通知合并 | [指导书](docs/east/lab5.md) | [题目](https://github.com/Snowed-night/AhaCore/tree/lab5) | [答案](https://github.com/Snowed-night/AhaCore/tree/lab5_answer) |
 
-每个实验的题目分支以前一实验的参考实现为基础。最终参考内核位于 `lab5_answer`，支持单核上的抢占式多线程调度、进程通信、同步互斥、事务文件系统及中断驱动 I/O。
+各实验在上一实验参考实现的基础上逐步扩展。完整教学内核位于 [lab5_answer](https://github.com/Snowed-night/AhaCore/tree/lab5_answer)。
 
-指导书中的 Rust 代码块采用简化签名和步骤式伪代码。切换分支前可在浏览器中打开指导书。若希望复核某一实验的增量，参阅[题目与答案差异表](docs/east/design.md)。
+[内核设计](docs/east/design.md) · [增量贡献](docs/east/sources.md) · [测试结果](docs/east/testing.md) · [跨内核性能对比](docs/east/benchmarks/README.md) · [AI 辅助记录](docs/east/sources.md#ai)
 
 ## 代码树
 
