@@ -1,6 +1,6 @@
 # 教学内核测试与 RV64 兼容性评测
 
-[项目首页](../../README.md) · [设计过程](design.md) · [回归输出摘录](evidence/regression.txt) · [缓存与日志计数](evidence/cache-wal.txt) · [RV64 分项数据](evidence/rv64.csv)
+[项目首页](../../README.md) · [设计过程](design.md) · [回归输出摘录](evidence/regression.txt) · [缓存与日志计数](evidence/cache-wal.txt) · [RV64 分项数据](evidence/rv64.csv) · [跨内核性能对比](benchmarks/README.md)
 
 ## 1. 教学内核实测
 

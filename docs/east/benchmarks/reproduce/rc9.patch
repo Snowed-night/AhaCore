@@ -1,0 +1,53 @@
+diff --git a/os/Cargo.toml b/os/Cargo.toml
+index fad87ec..6637b8e 100644
+--- a/os/Cargo.toml
++++ b/os/Cargo.toml
+@@ -13,8 +13,8 @@ buddy_system_allocator = "0.6"
+ bitflags = "1.2.1"
+ xmas-elf = "0.7.0"
+ volatile = "0.3"
+-virtio-drivers = { git = "https://github.com/rcore-os/virtio-drivers", rev = "4ee80e5" }
+-lose-net-stack = { git = "https://github.com/yfblock/lose-net-stack", rev = "db42380" }
++virtio-drivers = { path = "../../vdrv" }
++lose-net-stack = { path = "../../lose" }
+ easy-fs = { path = "../easy-fs" }
+ embedded-graphics = "0.7.1"
+ tinybmp = "0.3.1"
+diff --git a/os/src/fs/pipe.rs b/os/src/fs/pipe.rs
+index d10dc33..218e036 100644
+--- a/os/src/fs/pipe.rs
++++ b/os/src/fs/pipe.rs
+@@ -28,7 +28,7 @@ impl Pipe {
+     }
+ }
+ 
+-const RING_BUFFER_SIZE: usize = 32;
++const RING_BUFFER_SIZE: usize = 512;
+ 
+ #[derive(Copy, Clone, PartialEq)]
+ enum RingBufferStatus {
+diff --git a/os/src/main.rs b/os/src/main.rs
+index aa58a75..722a93c 100644
+--- a/os/src/main.rs
++++ b/os/src/main.rs
+@@ -84,6 +84,7 @@ pub fn rust_main(_hart_id: usize, dtb_pa: usize) -> ! {
+     fs::list_apps();
+     task::add_initproc();
+     *DEV_NON_BLOCKING_ACCESS.exclusive_access() = true;
++    unsafe { core::arch::asm!("csrsi scounteren, 2"); }
+     task::run_tasks();
+     panic!("Unreachable in rust_main!");
+ }
+diff --git a/os/src/task/processor.rs b/os/src/task/processor.rs
+index d887594..c96bec2 100644
+--- a/os/src/task/processor.rs
++++ b/os/src/task/processor.rs
+@@ -51,7 +51,7 @@ pub fn run_tasks() {
+                 __switch(idle_task_cx_ptr, next_task_cx_ptr);
+             }
+         } else {
+-            println!("no tasks available in run_tasks");
++            // Quiet idle loop for serial timing.
+         }
+     }
+ }

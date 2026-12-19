@@ -1,0 +1,3 @@
+# 将生成的表格保存为 LF。补丁中的空白和换行按原始差异保留。
+*.csv text eol=lf
+*.patch -text whitespace=-blank-at-eol

@@ -14,7 +14,7 @@
 
 ## 华东区域赛 · OS 原理赛道
 
-[设计与开发过程](docs/east/design.md) · [参照版本与增量贡献](docs/east/sources.md) · [实测数据与复现](docs/east/testing.md) · [AI 辅助记录](docs/east/sources.md#ai) · [完整教学内核](https://github.com/Snowed-night/AhaCore/tree/lab5_answer)
+[设计与开发过程](docs/east/design.md) · [参照版本与增量贡献](docs/east/sources.md) · [实测数据与复现](docs/east/testing.md) · [跨内核性能对比](docs/east/benchmarks/README.md) · [AI 辅助记录](docs/east/sources.md#ai) · [完整教学内核](https://github.com/Snowed-night/AhaCore/tree/lab5_answer)
 
 本仓库按完整实验设计组织。**`main` 保存基线内核与五份指导书，`lab5_answer` 包含完成全部实验后的内核。** 每个实验都有可启动的题目分支和独立参考实现。团队预先接入上游基础设施，学生实现核心算法并通过对照测试解释结果。
 
@@ -28,6 +28,8 @@
 | 同一批量写负载，共 257 个设备请求 | 合并通知后从 257 次降到 145 次，减少 43.58% |
 
 上述结果来自单核 QEMU 和文件系统主机测试。[RV64 国赛兼容性评测](docs/east/testing.md)另列增强分支的本地复算、运行条件与未通过范围。
+
+跨内核对比覆盖 rCore ch5、rCore ch9、xv6-riscv、Linux RV64 和 CosmOS。AhaCore 教学版和 rCore ch9 在同为 512 B 管道、用 4 KiB 请求传输 256 KiB 的条件下，吞吐量分别为 **44.55 和 28.61 MiB/s**。报告包含五个实验的算法对照、分组配置与原始日志。
 
 ## 实验内容
 

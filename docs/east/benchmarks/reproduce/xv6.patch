@@ -1,0 +1,12 @@
+diff --git a/kernel/start.c b/kernel/start.c
+index 62cce19..7ed513d 100644
+--- a/kernel/start.c
++++ b/kernel/start.c
+@@ -42,6 +42,7 @@ start()
+ 
+   // ask for clock interrupts.
+   timerinit();
++  asm volatile("csrsi scounteren, 2");
+ 
+   // keep each CPU's hartid in its tp register, for cpuid().
+   int id = r_mhartid();

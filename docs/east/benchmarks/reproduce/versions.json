@@ -1,0 +1,21 @@
+{
+  "aha": "a65837ef0c74e6f9e0e7393aff28f6d9c7ece419",
+  "mm": "e8cf5936b12646979063df9be5f64e3e8664de9f",
+  "fs": "87d5c905a080aeb58c61f1f117f3a93380122a3e",
+  "ipc": "cf94243c409c554ed72eb6c051d578293232ad1a",
+  "xv6": "fa2ddcb7ca87a77af579380a6eafd5aff163b44f",
+  "rc9": "209476f27359b47cd6534ebb91afc5d01692b429",
+  "rc5": "1480adce36ca2c85e2d1b20d2d6f5c2458203c2c",
+  "../aha-rv64-quartile": "fd025924c6e479a1888d83679384538259ba0ae2",
+  "CosmOS": "bbfbc172e5ef215a1ed9c0e963058e66b84c50d1",
+  "hashes": {
+    "Image": "6666d20333fbc37f4ed797cbce0e790abb73abba0c9a6ca8734e676dbbc05127",
+    "cosmos.img": "82a3ce4728e45308f70e018878bb276585ed38171380e5c876a1cb7fe450793e",
+    "out/empty.img": "d653e5f56275611d77214b424826c704000b7331d7ddee2053e6db8d5ab17890",
+    "out/cosmos.bin": "b2edab6d25e5ed4059430741df39ef618eb10c98fb67fda077175cc807ac3404",
+    "adapter/target/kernel-rv": "b3e4206cd0b16c0375e5b32fcb6b219b0c11bcab99b4b40c7f84e708056f8465",
+    "aha/bootloader/rustsbi-qemu.bin": "9986e71c41601d0d1fdc329c7eb789e25c1f7cb61ef8144f7aab0610e7e6f33c",
+    "rc9/bootloader/rustsbi-qemu.bin": "31f5d013f81421ed9fd33208dfa1c3796f9d72bd11c0f939566581ac2f3e97d3",
+    "out/standard.cpio": "a81dcf691534d86c686f898880d89ba68ef3a53d2232d5d666b072502adbbd76"
+  }
+}
