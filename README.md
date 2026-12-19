@@ -100,7 +100,7 @@ Lab4 的主机端测试通过 `cargo test --manifest-path easy-fs/Cargo.toml` �
 | `develop` | 内核功能集成与回归验证 |
 | `lab1` 至 `lab5` | 各实验的起始代码 |
 | `lab1_answer` 至 `lab5_answer` | 各实验的参考实现 |
-| `oscomp-rv64-lab5`、`oscomp-rv64-enhanced` | 独立的 Linux 兼容性评测版本，不参与学生实验 |
+| [`oscomp-rv64-lab5`](https://github.com/Snowed-night/AhaCore/tree/oscomp-rv64-lab5) | 基于 Lab 5 的 RV64 国赛适配内核，支持 Linux 兼容性评测 |
 
 ## 相关资源
 
