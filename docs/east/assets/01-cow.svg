@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="262" viewBox="0 0 840 262" role="img"><title>写时复制前后父子进程的页表项与物理块</title>
+<defs><marker id="arr" orient="auto" markerWidth="6" markerHeight="6" refX="5.8" refY="3"><path fill="#536c79" d="M0 0L6 3L0 6Z"/></marker></defs>
+<rect width="840" height="262" fill="white"/>
+<g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" text-anchor="middle" fill="#182f40"><text x="140" y="32" font-size="18" fill="#192f3f" font-weight="700">①  调用 fork() 前</text>
+<rect x="83.5" y="60" width="113" height="58" rx="6" fill="#f3f6f9" stroke="#91a6b2" stroke-width="1.6"/>
+<text x="140" y="84" font-size="16" fill="#223b4a" font-weight="700">父进程</text>
+<text x="140" y="106" font-size="14" fill="#4c6472" font-weight="400">可读写</text>
+<path fill="none" stroke="#536c79" stroke-width="1.8" d="M140 118 V132 L140 154 V165" marker-end="url(#arr)"/>
+<rect x="69" y="167" width="142" height="56" rx="6" fill="#eef9f6" stroke="#6ca299" stroke-width="1.6"/>
+<text x="140" y="188" font-size="15" fill="#086b61" font-weight="400">物理块甲</text>
+<text x="140" y="213" font-size="22" fill="#086b61" font-weight="700">7</text>
+<text x="140" y="248" font-size="14" fill="#4c6472" font-weight="400">父进程可直接写入</text>
+<path fill="none" stroke="#dae4e7" stroke-width="1" d="M280 18v224" />
+<text x="420" y="32" font-size="18" fill="#192f3f" font-weight="700">②  父子共用物理块</text>
+<rect x="300.5" y="60" width="113" height="58" rx="6" fill="#f3f6f9" stroke="#91a6b2" stroke-width="1.6"/>
+<text x="357" y="84" font-size="16" fill="#223b4a" font-weight="700">父进程</text>
+<text x="357" y="106" font-size="14" fill="#4c6472" font-weight="400">只读 · COW</text>
+<path fill="none" stroke="#536c79" stroke-width="1.8" d="M357 118 V132 L396 154 V165" marker-end="url(#arr)"/>
+<rect x="426.5" y="60" width="113" height="58" rx="6" fill="#f3f6f9" stroke="#91a6b2" stroke-width="1.6"/>
+<text x="483" y="84" font-size="16" fill="#223b4a" font-weight="700">子进程</text>
+<text x="483" y="106" font-size="14" fill="#4c6472" font-weight="400">只读 · COW</text>
+<path fill="none" stroke="#536c79" stroke-width="1.8" d="M483 118 V132 L444 154 V165" marker-end="url(#arr)"/>
+<rect x="349" y="167" width="142" height="56" rx="6" fill="#eef9f6" stroke="#6ca299" stroke-width="1.6"/>
+<text x="420" y="188" font-size="15" fill="#086b61" font-weight="400">物理块甲</text>
+<text x="420" y="213" font-size="22" fill="#086b61" font-weight="700">7</text>
+<text x="420" y="248" font-size="14" fill="#4c6472" font-weight="400">两份映射都受写保护</text>
+<path fill="none" stroke="#dae4e7" stroke-width="1" d="M560 18v224" />
+<text x="700" y="32" font-size="18" fill="#192f3f" font-weight="700">③  子进程写入 9 后</text>
+<rect x="580.5" y="60" width="113" height="58" rx="6" fill="#f3f6f9" stroke="#91a6b2" stroke-width="1.6"/>
+<text x="637" y="84" font-size="16" fill="#223b4a" font-weight="700">父进程</text>
+<text x="637" y="106" font-size="14" fill="#4c6472" font-weight="400">只读 · COW</text>
+<path fill="none" stroke="#536c79" stroke-width="1.8" d="M637 118 V132 L637 154 V165" marker-end="url(#arr)"/>
+<rect x="706.5" y="60" width="113" height="58" rx="6" fill="#f3f6f9" stroke="#91a6b2" stroke-width="1.6"/>
+<text x="763" y="84" font-size="16" fill="#223b4a" font-weight="700">子进程</text>
+<text x="763" y="106" font-size="14" fill="#4c6472" font-weight="400">可读写</text>
+<path fill="none" stroke="#536c79" stroke-width="1.8" d="M763 118 V132 L763 154 V165" marker-end="url(#arr)"/>
+<rect x="580.5" y="167" width="113" height="56" rx="6" fill="#eef9f6" stroke="#6ca299" stroke-width="1.6"/>
+<text x="637" y="188" font-size="15" fill="#086b61" font-weight="400">物理块甲</text>
+<text x="637" y="213" font-size="22" fill="#086b61" font-weight="700">7</text>
+<rect x="706.5" y="167" width="113" height="56" rx="6" fill="#fef5e9" stroke="#cc9046" stroke-width="1.6"/>
+<text x="763" y="188" font-size="15" fill="#975818" font-weight="400">物理块乙</text>
+<text x="763" y="213" font-size="22" fill="#975818" font-weight="700">9</text>
+<text x="700" y="248" font-size="14" fill="#4c6472" font-weight="400">父进程仍读到 7</text>
+</g></svg>
