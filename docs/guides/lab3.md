@@ -78,143 +78,157 @@ git submodule update --init
 
 ### 第 1 关　事件驱动等待
 
-**功能**　把子进程回收、线程回收和管道读写从轮询改为阻塞等待。目标退出、缓冲区可读写或对端关闭时再唤醒。
+#### 1.1 子进程与线程退出等待
 
-#### 1.1 阻塞式子进程与线程回收
-
-**修改文件**　`os/src/syscall/process.rs`、`os/src/syscall/thread.rs`
-
-退出唤醒已接好。补全 `sys_waitpid()` 和 `sys_waittid()` 的等待循环，移除返回 `-2` 的轮询分支。
+**修改文件** `syscall/process.rs`
 
 ```rust
-pub fn sys_waitpid(pid: isize, exit_code_ptr: *mut i32) -> isize {
-    // 1. 查匹配子进程（-1 匹配任意）；退出中或无匹配返回 -1。
-    // 2. 已退出先写回退出码，成功再移出 children 返回 PID。
-    // 3. 运行中则登记 wait_children，放借用与句柄后阻塞重查。
-}
-
-pub(crate) fn sys_waittid(tid: usize) -> isize {
-    // 1. 拒绝主线程、自身、无效线程及退出中进程（返回 -1）。
-    // 2. 已退出则取退出码并移除线程记录后返回。
-    // 3. 运行中按 tid 登记 wait_threads，放借用与句柄后阻塞重查。
+// 移除：子进程仍在运行时直接返回 -2。
+// 修改：按退出事件等待子进程。
+fn sys_waitpid(pid) {
+    1. 查找目标子进程。pid 为 -1 时匹配任意子进程。
+    2. 无匹配项或本进程正在退出时，返回 -1。
+    3. 已有退出结果时，先写回退出码，再移除子进程并返回 PID。
+    4. 否则登记到子进程退出等待队列 wait_children，释放 PCB 借用和句柄后阻塞，醒来后重查。
 }
 ```
 
-#### 1.2 阻塞式管道与关闭唤醒
+**修改文件** `syscall/thread.rs`
 
-**修改文件**　`os/src/fs/pipe.rs`
+```rust
+// 移除：线程仍在运行时直接返回 -2。
+// 修改：按退出事件等待线程。
+fn sys_waittid(tid) {
+    1. 目标为主线程（TID 为 0）、当前线程或无效线程，或本进程正在退出时，返回 -1。
+    2. 目标已退出待回收（Zombie）时，移除线程并返回退出码。
+    3. 否则登记到线程退出等待队列 wait_threads，释放 PCB 借用和句柄后阻塞，醒来后重查。
+}
+```
 
-`PipeState` 增 `readers`、`writers`（在 `make_pipe()` 初始化）。`WaitQueue` 数字键在写等待中表示所需空位，在退出等待中表示 PID/TID。
+#### 1.2 阻塞式管道
+
+**修改文件** `fs/pipe.rs`
 
 ```rust
 struct PipeState {
-    data: [u8; CAPACITY],
-    head: usize,      // 下一处读取位置
-    len: usize,       // 缓冲区中已有的字节数
-    read_open: bool,
-    write_open: bool,
-    readers: WaitQueue,
-    writers: WaitQueue,
+    readers, // 新增：读等待队列。
+    writers, // 新增：写等待队列。
 }
-```
 
-```rust
+fn make_pipe(); // 修改：初始化两个等待队列。
+
 impl File for Pipe {
-    fn read(&self, addr: usize, len: usize) -> isize {
-        // 1. 循环读到满或 EOF（空且写端已关）。
-        // 2. 否则登记读者、放借用后阻塞重查。
-        // 3. 先写回用户态再取走数据；失败先唤醒另一读者，返回已读数（0 则 -1）。
-        // 4. 读后唤醒写者；仍有数据再唤醒一名读者。
+    // 移除：空管道分支中的主动让出。
+    // 修改：按缓冲区状态阻塞读取。
+    fn read() {
+        1. 缓冲区为空且写端仍在时，登记读者、释放借用并阻塞。醒来后重查。
+        2. 写端关闭且缓冲区读尽时，返回已读长度。
+        3. 读出数据后唤醒写者。缓冲区仍有数据时继续唤醒读者。
+    }
+
+    // 移除：满管道分支中的主动让出。
+    // 修改：按缓冲区状态阻塞写入。
+    fn write() {
+        4. 读端关闭时返回已写长度，未写入时返回 -1。
+        5. 缓冲区满时登记写者、释放借用并阻塞。醒来后重查。
+        6. 写入数据后唤醒读者。
     }
 }
-```
 
-`write()` 满管道同样阻塞，未写入就失去读端返回 `-1`。
-
-```rust
 impl Drop for Pipe {
-    fn drop(&mut self) {
-        // 1. 最后一个引用释放时标记这侧端点已关闭。
-        // 2. 关读端唤醒全部写者，关写端唤醒全部读者。
-    }
+    fn drop(); // 修改：最后一个端点释放时标记关闭，唤醒对端所有等待者。
 }
 ```
 
-完成后移除 `os/src/main.rs` 中 `PIPE_MODE=block` 的 `compile_error!`，先跑 `test_ipc.py --stage 1`。
-
-**提示**　先登记再放借用后切换，醒来重查条件。
+检查等待者在目标退出、管道状态变化或对端关闭后恢复。登记和条件检查使用同一次状态借用，切换前释放借用。
 
 ### 第 2 关　原子短写与批量复制
 
-**功能**　不超过 64 字节的写请求一次写完。按空位唤醒能写入的线程，用切片成批复制管道数据。
+#### 2.1 原子短写
 
-#### 2.1 按需唤醒写者
+**修改文件** `fs/pipe.rs`
 
-**修改文件**　`os/src/task/wait.rs`
+```rust
+const ATOMIC_WRITE = 64; // 新增：原子短写上限，单位为字节。管道容量为 512 字节。
 
-在 `WaitQueue` 中增加 `wake_fitting()`，保留仍需等待的写者的相对顺序。
+// 修改：短记录一次提交。
+fn write() {
+    1. 确定最小可写空间 needed。请求长度不超过 64 字节时取整段长度，否则取 1 字节。
+    2. 空闲空间少于 needed 时登记并阻塞，醒来后重查。
+    3. 本轮写入长度取剩余待写长度和空闲空间的较小值。先将本段用户数据读入内核缓冲区，再提交到管道。
+    4. 写完后若有空位，调用 wake_fitting() 继续唤醒写者。
+}
+
+fn read(); // 修改：释放空间后调用 wake_fitting()。
+```
+
+**修改文件** `task/wait.rs`
 
 ```rust
 impl WaitQueue {
-    pub(crate) fn wake_fitting(&mut self, available: usize) {
-        // 1. 从队首扫描，清理失效或不再阻塞的表项。
-        // 2. 空位不够保留原位；移出并唤醒首个能写入的线程后停止。
-    }
+    fn wake_fitting(available); // 新增：按空闲字节数 available 唤醒首个满足条件的写者。
 }
 ```
 
-#### 2.2 原子短写与环形切片复制
+#### 2.2 批量复制
 
-**修改文件**　`os/src/fs/pipe.rs`
-
-增设 `ATOMIC_WRITE = 64`；跨环尾分两段复制，释放空位后调 `wake_fitting()`。
+**修改文件** `fs/pipe.rs`
 
 ```rust
+// 移除：read() 和 write() 中逐字节复制环形缓冲区的循环。
 impl File for Pipe {
-    fn write(&self, addr: usize, len: usize) -> isize {
-        // 1. 短写等整条放得下，长写有 1 字节空位即可。
-        // 2. 不足时登记所需空间，放借用后阻塞，醒来重查空位与读端。
-        // 3. 先读用户数据，成功从尾部写入（遇环尾从 0 续写）。
-        // 4. 更新长度并唤醒读者；写完按剩余空位唤醒写者。
-    }
+    fn read();  // 修改：从读位置 head 开始，用 copy_from_slice() 分两段复制，先到环尾，再从环头补齐。
+    // 修改：用已有数据长度 len 和管道容量 CAPACITY 求写位置 (head + len) % CAPACITY。
+    fn write(); // 从写位置开始分两段复制。
 }
+
+// 按用户页边界访问缓冲区。复制成功后更新 head 或 len。
+
 ```
 
-读写沿用 Lab2 的 `read_user_bytes()` / `copy_to_user()`。完成后移除 `os/src/main.rs` 中 `PIPE_COPY=slice` 的 `compile_error!`，保留旧实现对照（`grade_lab3.py --oj` 会清空两变量，默认须走新实现）。
-
-**提示**　复制失败时数据或空位仍在管道内，返回前先调 `readers.wake_one()` 或 `writers.wake_fitting()` 传递唤醒。
+用两个写者发送长度不超过 64 字节的记录，检查记录内部无交错。再用长度超过缓冲区容量的数据检查回绕与分段读取。
 
 ### 第 3 关　匿名共享内存
 
-**功能**　补全 `shm_map()`，使父子进程能通过同一组页帧交换数据。
+#### 3.1 建立映射
 
-#### 3.1 建立带 SHARED 标志的匿名映射
-
-**修改文件**　`os/src/mm/memory_set.rs`
-
-在 [map_anonymous()](https://github.com/Snowed-night/AhaCore/blob/35f6e52702e35975de1a8c1f607898ca31874b76/os/src/mm/memory_set.rs#L80) 上新增 `shm_map()`：拒绝零长度，设读写和 `SHARED`（`fork()` 前须已建页），不用全局零页也不入 Clock 队列。
+**修改文件** `mm/memory_set.rs`
 
 ```rust
-fn map_anonymous(&mut self, start: usize, len: usize, prot: usize, kind: PTEFlags) -> bool {
-    // 1. 校验地址、权限和重叠（未建页区间也算占用）。
-    // 2. 私有只登记区间；共享逐页建可写映射并保留页帧引用。
-    // 3. 共享页全建好再登记区间，中途失败撤销已建映射。
+// 新增：拒绝空映射，传入读写权限及共享页标志 SHARED。
+fn shm_map();
+
+// 修改：按映射类型标志 kind 区分私有页和共享页。
+fn map_anonymous(start, len, prot, kind) {
+    1. 检查地址范围、权限和映射冲突。
+    2. 私有映射只登记区间，首次访问时按需建页。
+    3. 共享映射逐页分配页帧，设置 SHARED，保留写权限，不加入 Clock 队列。
+    4. 任一页失败时撤销本次已建立的映射。全部成功后登记共享区间。
 }
 ```
 
-#### 3.2 补全共享内存系统调用
+**修改文件** `syscall/process.rs`
 
-**修改文件**　`os/src/syscall/process.rs`
+```rust
+// 修改：调用 MemorySet::shm_map()，成功返回 0，失败返回 -1。
+fn sys_shm_map(start, len);
+```
 
-[480 号系统调用](https://github.com/Snowed-night/AhaCore/blob/35f6e52702e35975de1a8c1f607898ca31874b76/os/src/syscall/mod.rs#L98) 已接到 [sys_shm_map()](https://github.com/Snowed-night/AhaCore/blob/35f6e52702e35975de1a8c1f607898ca31874b76/os/src/syscall/process.rs#L74)。保留分发与统计，调用 `MemorySet::shm_map()`，成功返回 0、失败返回 `-1`。
+#### 3.2 父子进程共享数据
 
-**提示**　仅单线程父进程可 `fork()`；[fork_flags()](https://github.com/Snowed-night/AhaCore/blob/35f6e52702e35975de1a8c1f607898ca31874b76/os/src/mm/memory_set.rs#L546) 已为 `SHARED` 页保留写权限。沿用 `munmap()`，一方解除不影响另一方，末引用释放才回收。
+用 `UTtests/user/ch5b_ipc_probe.rs` 验证父子进程读写。
 
-### 第 4 关　Linux 线程等待与进程通信（选做）
+1. `fork()` 前创建一个共享页、一个私有页和两条通知管道。
+2. 父进程写共享页，再通过第一条管道通知子进程。
+3. 子进程读取共享页，写入回复后通过第二条管道通知父进程。
+4. 子进程同时修改私有页。父进程看到共享页的回复，私有页仍保持原值。
+5. 子进程退出后，父进程继续读取共享页，最后调用 `munmap()`。
 
-**功能**　支持 `futex` 等待和唤醒、非阻塞管道、命名管道及 System V 共享内存。
+### 第 4 关　基于共享内存的消息队列（选做）
 
-**自测**　编写小程序分别检查 `futex` 的立即返回、唤醒和超时。观察空管道写入前后的就绪状态，再让两个进程连接同一共享段并交换数据。
+**问题**　例 2 中，父子进程轮流改写共享页。若多个子进程同时向父进程发送变长消息，怎样避免相互覆盖，并区分消息边界和发送者？
+
+**思路**　结合第 2 关的环形缓冲区和第 3 关的共享页，考虑让写者共用一条队列，或各自维护一条队列。若一个写者预留空间后被抢占，其他写者能否继续提交？读者如何避开尚未写完的消息？
 
 ## 五、实验测试
 
@@ -273,5 +287,3 @@ python3 UTtests/grade_lab3.py
 - [rCore-Tutorial-Guide 第八章：并发](https://learningos.cn/rCore-Tutorial-Guide/chapter8/index.html)
 
 本指导书基于 [rCore-Tutorial-Guide 第五章练习](https://learningos.cn/rCore-Tutorial-Guide/chapter5/4exercise.html)，并参考了 *周旭、刘真《计算机操作系统（第二版）》*。
-
-选做参考代码见 [oscomp-rv64-lab5 分支的 os/src 目录](https://github.com/Snowed-night/AhaCore/tree/oscomp-rv64-lab5/os/src)。
