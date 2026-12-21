@@ -23,7 +23,7 @@ KERNEL_ENTRY_PA := 0x80200000
 OBJDUMP := rust-objdump --arch-name=riscv64
 OBJCOPY := rust-objcopy --binary-architecture=riscv64
 
-# Lab 2 构建包含线程与 IPC 的第八章程序。
+# Lab 3 构建包含线程与 IPC 的第八章程序。
 CHAPTER ?= 8
 TEST ?= $(CHAPTER)
 BASE ?= 1

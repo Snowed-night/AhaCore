@@ -1,4 +1,4 @@
-"""在官方 lab2 起点编译一次轮询基线，采集绑核对照。"""
+"""在官方 lab3 起点编译一次轮询基线，采集绑核对照。"""
 
 import argparse
 import hashlib
@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import shutil
 
-from grade_lab2 import fingerprint, perf_key
+from grade_lab3 import fingerprint, perf_key
 from gradelib import parse_output
 from qemu import build_kernel, run_app
 
@@ -24,7 +24,7 @@ def main():
     if len(cpu_set["cores"]) != 1:
         parser.error("baseline must be bound to one physical core")
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    dst = args.out_dir / "baseline_lab2_poll.bin"
+    dst = args.out_dir / "baseline_lab3_poll.bin"
     if not args.kernel:
         for var in ("PIPE_MODE", "PIPE_COPY"):
             os.environ.pop(var, None)
@@ -39,7 +39,7 @@ def main():
         for selector, expected in [
             ("1", {("perf.a", "poll")}), ("3", {("perf.c", 512), ("perf.c", 4096)}),
         ]:
-            output, meta = run_app("ch5b_lab2_perf", kernel=dst.resolve(), case_key=selector, timeout=60)
+            output, meta = run_app("ch5b_lab3_perf", kernel=dst.resolve(), case_key=selector, timeout=60)
             log = args.out_dir / f"baseline-{rep + 1}-{selector}.log"
             log.write_text(output)
             metrics = parse_output(output).metrics
@@ -49,12 +49,12 @@ def main():
                 raise RuntimeError(f"invalid baseline evidence: {log}")
             rows.extend({**row, "rep": rep + 1} for row in metrics)
     report = {
-        "source": "lab2@bd13dda6",
+        "source": "lab3@bd13dda6",
         "environment": cpu_set,
         "kernel_sha256": hashlib.sha256(dst.read_bytes()).hexdigest(),
         "samples": rows,
     }
-    (args.out_dir / "baseline_lab2_poll.json").write_text(
+    (args.out_dir / "baseline_lab3_poll.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
     )
     print(f"baseline samples={len(rows)} sha256={report['kernel_sha256']}")

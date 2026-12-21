@@ -1,4 +1,4 @@
-"""核对 Lab 2 起点的只读评测基座、答案符号和实际编译门禁。"""
+"""核对 Lab 3 起点的只读评测基座、答案符号和实际编译门禁。"""
 
 import argparse
 import os
@@ -144,13 +144,13 @@ def check_build(tree, label, output_dir, settings, rejected=None):
             cwd=tree / "UTtests", env=env, stdout=stream, stderr=subprocess.STDOUT, check=False,
         )
     if rejected:
-        diagnostic = f"error: {rejected} is only available on lab2_answer"
+        diagnostic = f"error: {rejected} is only available on lab3_answer"
         compilation = log.read_text(encoding="utf-8", errors="replace")
         passed = result.returncode != 0 and diagnostic in compilation.splitlines()
     else:
         passed = result.returncode == 0
     if passed:
-        print(f"[PASS] LAB2_NO_LEAK_BUILD label={label} log={log}", flush=True)
+        print(f"[PASS] LAB3_NO_LEAK_BUILD label={label} log={log}", flush=True)
         return None
     wanted = "编译成功" if rejected is None else f"命中 {rejected} 的 compile_error!"
     return f"{label}: 预期{wanted}，退出码 {result.returncode}，日志 {log}"
@@ -176,9 +176,9 @@ def build_matrix(student, answer, output_dir):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--student-tree", type=Path, default=ROOT.parent / "repo-lab2")
+    parser.add_argument("--student-tree", type=Path, default=ROOT.parent / "repo-lab3")
     parser.add_argument("--answer-tree", type=Path, default=ROOT)
-    parser.add_argument("--output-dir", type=Path, default=Path("reports/lab2-no-leak"))
+    parser.add_argument("--output-dir", type=Path, default=Path("reports/lab3-no-leak"))
     args = parser.parse_args()
     student, answer = args.student_tree.resolve(), args.answer_tree.resolve()
     output_dir = args.output_dir.resolve()
@@ -190,7 +190,7 @@ def main():
         failures.extend(user_status(student))
         failures.extend(user_status(answer))
         if not failures:
-            with tempfile.TemporaryDirectory(prefix="aha-lab2-no-leak-") as work:
+            with tempfile.TemporaryDirectory(prefix="aha-lab3-no-leak-") as work:
                 student_copy, answer_copy = Path(work) / "student", Path(work) / "answer"
                 copy_checkout(student, student_copy)
                 copy_checkout(answer, answer_copy)
@@ -201,9 +201,9 @@ def main():
     for failure in failures:
         print(failure, file=sys.stderr)
     if failures:
-        print("[FAIL] LAB2_NO_LEAK reason=gate_failed")
+        print("[FAIL] LAB3_NO_LEAK reason=gate_failed")
         return 1
-    print("[PASS] LAB2_NO_LEAK")
+    print("[PASS] LAB3_NO_LEAK")
     return 0
 
 

@@ -8,8 +8,8 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from check_no_leak_lab2 import build_env, copy_checkout
-from grade_lab2 import CASES
+from check_no_leak_lab3 import build_env, copy_checkout
+from grade_lab3 import CASES
 from gradelib import FAIL_RE, PANIC_RE, PASS_RE
 from qemu import EXIT_RE, PROMPT
 
@@ -163,7 +163,7 @@ def grade(tree, run_dir, items, structured_only=False):
     run_dir.mkdir()
     grade_json = run_dir / "grade.json"
     command = [
-        sys.executable, str(tree / "UTtests/grade_lab2.py"), "--only", *items,
+        sys.executable, str(tree / "UTtests/grade_lab3.py"), "--only", *items,
         "--output", str(grade_json),
     ]
     if structured_only:
@@ -221,7 +221,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--answer-tree", type=Path, default=ROOT)
     parser.add_argument("--only", nargs="+", choices=list(VARIANTS))
-    parser.add_argument("--output-dir", type=Path, default=Path("reports/lab2-negative"))
+    parser.add_argument("--output-dir", type=Path, default=Path("reports/lab3-negative"))
     args = parser.parse_args()
     chosen = list(dict.fromkeys(args.only or VARIANTS))
     output_dir = args.output_dir.resolve()
@@ -231,7 +231,7 @@ def main():
         output_dir.mkdir(parents=True, exist_ok=True)
         evidence = Path(tempfile.mkdtemp(prefix="run-", dir=output_dir))
         print(f"串口与评分证据 {evidence}", flush=True)
-        with tempfile.TemporaryDirectory(prefix="aha-lab2-negative-") as work:
+        with tempfile.TemporaryDirectory(prefix="aha-lab3-negative-") as work:
             tree = Path(work) / "answer"
             copy_checkout(args.answer_tree.resolve(), tree)
             control_items = list(dict.fromkeys(
@@ -250,7 +250,7 @@ def main():
                         structured_only=name == "N4",
                     )
                     verify_variant(name, variant, verdicts)
-                    print(f"[PASS] LAB2_NEGATIVE.{name.upper()} target={variant.target}", flush=True)
+                    print(f"[PASS] LAB3_NEGATIVE.{name.upper()} target={variant.target}", flush=True)
                 except (OSError, RuntimeError, ValueError, KeyError) as exc:
                     failures.append(f"{name}: {exc}")
                 finally:
@@ -262,9 +262,9 @@ def main():
     for failure in failures:
         print(failure, file=sys.stderr)
     if failures:
-        print("[FAIL] LAB2_NEGATIVE reason=unexpected_result")
+        print("[FAIL] LAB3_NEGATIVE reason=unexpected_result")
         return 1
-    print(f"[PASS] LAB2_NEGATIVE variants={len(chosen)}")
+    print(f"[PASS] LAB3_NEGATIVE variants={len(chosen)}")
     return 0
 
 

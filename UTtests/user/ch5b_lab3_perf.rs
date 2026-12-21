@@ -19,10 +19,10 @@ use eval_abi::{
 use user_lib::{close, exit, fork, munmap, pipe, read, sleep_blocking, thread_create, waitpid,
     waittid, write, yield_};
 
-const Q1: &str = "LAB2_PERF.Q1";
-const Q2: &str = "LAB2_PERF.Q2";
-const Q3: &str = "LAB2_PERF.Q3";
-const Q4: &str = "LAB2_PERF.Q4";
+const Q1: &str = "LAB3_PERF.Q1";
+const Q2: &str = "LAB3_PERF.Q2";
+const Q3: &str = "LAB3_PERF.Q3";
+const Q4: &str = "LAB3_PERF.Q4";
 const WORK: usize = 8_388_608;
 const ROUNDS: usize = 200;
 const JOIN_ROUNDS: usize = 50;

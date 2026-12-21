@@ -7,7 +7,7 @@ src=/src
 work=/work/run
 mkdir -p -- "$out"
 if [[ $(stat -f -c %T /work) != tmpfs ]]; then
-    printf '%s\n' 'Lab 2 评测工作区要求 tmpfs /work。' >&2
+    printf '%s\n' 'Lab 3 评测工作区要求 tmpfs /work。' >&2
     exit 2
 fi
 mkdir -- "$work"
@@ -42,6 +42,6 @@ PY
 unset PIPE_MODE PIPE_COPY
 export CARGO_NET_OFFLINE=true
 cd "$work"
-exec timeout -k 10 900 python3 UTtests/grade_lab2.py --oj \
-    --baseline-json /opt/oj/baselines/baseline_lab2_poll.json \
+exec timeout -k 10 900 python3 UTtests/grade_lab3.py --oj \
+    --baseline-json /opt/oj/baselines/baseline_lab3_poll.json \
     --output "$out/grade.json"
