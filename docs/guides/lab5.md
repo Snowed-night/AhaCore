@@ -50,12 +50,14 @@ A 读到 `17` 或 `34` 都有可能。写请求入队时，A 还没来，第一�
 | `pending` 与 `in_flight` | 前者按入队次序保存待发布请求，后者用 `token` 查找在途请求 |
 | `reads` | 用盘块号查找可以合并的读请求。请求结束后删除登记 |
 
-首次获取代码时，在 Linux 或 WSL 中执行以下命令。最后一行检查原有文件系统能否写入文件并在重启后读回。后续命令也在仓库根目录运行。[构建说明](https://github.com/Snowed-night/AhaCore#readme)
+下载 [lab4-judge.zip](../../tools/local-judge/starters/lab4-judge.zip)，按[本地评测指南](../testing/local-judge-commands.md)准备依赖。在解压目录完成实验，测试与提交命令见第五节。
+
+如使用 Git 开发，按[构建说明](../../README.md#实验环境)准备环境，在 Linux 或 WSL2 中获取 `lab5` 分支。最后一条命令检查原有文件系统的写入与重启读回。
 
 ```bash
 git clone --branch lab5 https://github.com/Snowed-night/AhaCore.git
 cd AhaCore
-git submodule update --init
+git submodule update --init --recursive
 python3 UTtests/test_fs.py
 ```
 
@@ -203,7 +205,18 @@ impl Driver {
 
 ### 5.1 本地自测
 
-以下命令在仓库根目录运行。
+在 **`lab4-judge.zip` 解压目录**运行 `make judge` 完整评测。分关测试命令如下。
+
+```bash
+make judge JUDGE_ARGS="--only IO_STAGE1"    # 第 1 关
+make judge JUDGE_ARGS="--only IO_STAGE2"    # 第 2 关
+make judge JUDGE_ARGS="--only IO_STAGE3"    # 第 3 关
+make judge JUDGE_ARGS="--only LAB4_REG"    # 原有功能回归
+```
+
+单独检查 `I1A` 时，执行 `make judge JUDGE_ARGS="--only I1A"`。查询提示使用 `make judge JUDGE_ARGS="--hint I1A --hint-level 2"`。
+
+在 **Git 分支根目录**可直接运行原生脚本，检查各关的内核行为。
 
 | 测试阶段 | 运行命令 | 检查内容 |
 | --- | --- | --- |
@@ -217,6 +230,8 @@ impl Driver {
 
 ### 5.2 性能测试
 
+在完整评测包中执行 `make judge JUDGE_ARGS="--only LAB4_PERF --json out/perf.json"`，在 `out/perf.json` 的 `items` 中查看性能记录。
+
 性能测试程序会自动采集以下对比数据：
 
 - 批量提交与通知合并：相同跨块写入负载下的设备通知次数、最大在途请求数与单次通知最大批量。
@@ -224,11 +239,7 @@ impl Driver {
 
 ### 5.3 平台评分
 
-```bash
-python3 UTtests/grade_lab5.py
-```
-
-以下为平台分值；本地脚本仅作自测，输出分值以脚本为准。
+下表列出必做功能分。性能分单独计算，5 项指标各 20 分，以平台复评结果为准。
 
 | 测试项 | 分数 | 说明 |
 | --- | ---: | --- |
@@ -243,7 +254,7 @@ python3 UTtests/grade_lab5.py
 
 ### 5.4 提交方法
 
-通过测评平台自动评测。使用学号注册并登录后，选择 **Lab 5 · 块设备 I/O**，按照注意事项使用平台给出的 ZIP 提交或用 Git 开发并打包提交。实验报告无需手动上传，评测完成后可在平台提交详情页一键生成并排版下载 Word 版报告。
+使用 Git 开发时，先按完整评测包内 `UTtests/lab.json` 的文件清单将修改同步到完整评测包。在解压目录执行 `make pack`，系统会重新完整评测并生成 `submit_io.zip`。检查 `local_grade.json` 后，将该 ZIP 上传至 [Lab 5 · 块设备 I/O 评测页面](https://seclog.91666.icu:60000/?lab=io)。实验报告可在提交详情页生成并下载。
 
 ## 六、思考
 

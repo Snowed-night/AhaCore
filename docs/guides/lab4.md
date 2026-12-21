@@ -59,12 +59,14 @@
 - **用户缓冲区**　`OpenFile::read()/write()` 已接入 Lab2 的缺页、换入与 COW 检查。
 - **双盘区分**　工作盘存文件（512 B 块，LRU 缓存），交换盘存换出页（4 KiB 页，Clock 置换）。
 
-首次获取代码时，在 Linux 或 WSL 中执行以下命令。最后一行用题目自带的测试检查根目录下的文件能否写入、读出。后续命令也在仓库根目录运行。[构建说明](https://github.com/Snowed-night/AhaCore#readme)
+下载 [lab3-judge.zip](../../tools/local-judge/starters/lab3-judge.zip)，按[本地评测指南](../testing/local-judge-commands.md)准备依赖。在解压目录完成实验，测试与提交命令见第五节。
+
+如使用 Git 开发，按[构建说明](../../README.md#实验环境)准备环境，在 Linux 或 WSL2 中获取 `lab4` 分支。最后一条命令检查根目录文件的写入与读回。
 
 ```bash
 git clone --branch lab4 https://github.com/Snowed-night/AhaCore.git
 cd AhaCore
-git submodule update --init
+git submodule update --init --recursive
 python3 UTtests/test_flat_fs.py
 ```
 
@@ -398,7 +400,19 @@ fn write(); // 修改：在文件系统读锁下调用 write_at()，允许不同
 
 ### 5.1 本地自测
 
-以下命令在仓库根目录运行。
+在 **`lab3-judge.zip` 解压目录**运行 `make judge` 完整评测。分关测试命令如下。
+
+```bash
+make judge JUDGE_ARGS="--only FS_STAGE1"    # 第 1 关
+make judge JUDGE_ARGS="--only FS_STAGE2"    # 第 2 关
+make judge JUDGE_ARGS="--only FS_STAGE3"    # 第 3 关
+make judge JUDGE_ARGS="--only EXT4"         # 第 4 关（选做）
+make judge JUDGE_ARGS="--only LAB3_REG"    # 原有功能回归
+```
+
+单独检查 `D1A` 时，执行 `make judge JUDGE_ARGS="--only D1A"`。查询提示使用 `make judge JUDGE_ARGS="--hint D1A --hint-level 2"`。
+
+在 **Git 分支根目录**可直接运行原生脚本，检查各关的内核行为。
 
 | 测试阶段 | 运行命令 | 检查内容 |
 | --- | --- | --- |
@@ -411,15 +425,13 @@ fn write(); // 修改：在文件系统读锁下调用 write_at()，允许不同
 
 ### 5.2 性能测试
 
+在完整评测包中执行 `make judge JUDGE_ARGS="--only LAB3_PERF --json out/perf.json"`，在 `out/perf.json` 的 `items` 中查看性能记录。
+
 用同一组热、冷文件交替读写，记录缓存命中时少读了几个盘块。覆写时分别记录写块和刷盘次数。脚本还统计路径查找时间、大文件写入与重启读回的吞吐量。有对照数据时，再比较 FIFO 与 LRU、直接写回与预写日志。
 
 ### 5.3 平台评分
 
-```bash
-python3 UTtests/grade_lab4.py
-```
-
-以下为平台分值；本地脚本仅作自测，输出分值以脚本为准。
+下表列出必做功能分。性能分单独计算，5 项指标各 20 分，以平台复评结果为准。第 4 关的链接、预读和批量事务提交分别加 8、6、6 分，功能分最高 100 分。
 
 | 测试项 | 分数 | 说明 |
 | --- | ---: | --- |
@@ -433,7 +445,7 @@ python3 UTtests/grade_lab4.py
 
 ### 5.4 提交方法
 
-通过测评平台自动评测。使用学号注册并登录后，选择 **Lab 4 · 文件系统**，按照注意事项使用平台给出的 ZIP 提交或用 Git 开发并打包提交。实验报告无需手动上传，评测完成后可在平台提交详情页一键生成并排版下载 Word 版报告。
+使用 Git 开发时，先按完整评测包内 `UTtests/lab.json` 的文件清单将修改同步到完整评测包。在解压目录执行 `make pack`，系统会重新完整评测并生成 `submit_fs.zip`。检查 `local_grade.json` 后，将该 ZIP 上传至 [Lab 4 · 文件系统 评测页面](https://seclog.91666.icu:60000/?lab=fs)。实验报告可在提交详情页生成并下载。
 
 ## 六、思考
 

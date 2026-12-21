@@ -64,12 +64,14 @@
 | `SYSCALL_SHM_MAP` | 480 | 匿名共享内存系统调用，参数 `(start, len)`，固定读写权限（`prot = 3`） |
 | `wait_children` 键 | `pid as usize` | `pid == -1` 转为 `usize::MAX`，`wake_matching()` 匹配任意退出的子进程 |
 
-首次获取学生代码时，在 Linux 或 WSL 中执行以下命令。后续测试均在仓库根目录运行。[构建说明](https://github.com/Snowed-night/AhaCore#readme)
+下载 [lab2-judge.zip](../../tools/local-judge/starters/lab2-judge.zip)，按[本地评测指南](../testing/local-judge-commands.md)准备依赖。在解压目录完成实验，测试与提交命令见第五节。
+
+如使用 Git 开发，按[构建说明](../../README.md#实验环境)准备环境，在 Linux 或 WSL2 中获取 `lab3` 分支。
 
 ```bash
 git clone --branch lab3 https://github.com/Snowed-night/AhaCore.git
 cd AhaCore
-git submodule update --init
+git submodule update --init --recursive
 ```
 
 ---
@@ -234,7 +236,18 @@ fn sys_shm_map(start, len);
 
 ### 5.1 本地自测
 
-以下命令在仓库根目录运行。
+在 **`lab2-judge.zip` 解压目录**运行 `make judge` 完整评测。分关测试命令如下。
+
+```bash
+make judge JUDGE_ARGS="--only IPC_STAGE1"    # 第 1 关
+make judge JUDGE_ARGS="--only IPC_STAGE2"    # 第 2 关
+make judge JUDGE_ARGS="--only IPC_STAGE3"    # 第 3 关
+make judge JUDGE_ARGS="--only LAB2_REG"    # 原有功能回归
+```
+
+单独检查 `W1A` 时，执行 `make judge JUDGE_ARGS="--only W1A"`。查询提示使用 `make judge JUDGE_ARGS="--hint W1A --hint-level 2"`。
+
+在 **Git 分支根目录**可直接运行原生脚本，检查各关的内核行为。
 
 | 测试阶段 | 运行命令 | 检查内容 |
 | --- | --- | --- |
@@ -247,6 +260,8 @@ fn sys_shm_map(start, len);
 
 ### 5.2 性能测试
 
+在完整评测包中执行 `make judge JUDGE_ARGS="--only LAB2_PERF --json out/perf.json"`，在 `out/perf.json` 的 `items` 中查看性能记录。性能项不占功能分，单独运行时功能分可显示为 `0 / 0`。
+
 性能测试程序会自动采集以下对比数据：
 
 - 阻塞等待：读线程等待空管道期间的调度次数，以及后台计算线程的完成时间。
@@ -254,11 +269,7 @@ fn sys_shm_map(start, len);
 
 ### 5.3 平台评分
 
-```bash
-python3 UTtests/grade_lab3.py
-```
-
-以下为平台分值；本地脚本仅作自测，输出分值以脚本为准。
+下表列出必做功能分。性能分单独计算，5 项指标各 20 分，以平台复评结果为准。
 
 | 测试项 | 分数 | 说明 |
 | --- | ---: | --- |
@@ -273,7 +284,7 @@ python3 UTtests/grade_lab3.py
 
 ### 5.4 提交方法
 
-通过测评平台自动评测。使用学号注册并登录后，选择 **Lab 3 · 进程通信**，按照注意事项使用平台给出的 ZIP 提交或用 Git 开发并打包提交。实验报告无需手动上传，评测完成后可在平台提交详情页一键生成并排版下载 Word 版报告。
+使用 Git 开发时，先按完整评测包内 `UTtests/lab.json` 的文件清单将修改同步到完整评测包。在解压目录执行 `make pack`，系统会重新完整评测并生成 `submit_ipc.zip`。检查 `local_grade.json` 后，将该 ZIP 上传至 [Lab 3 · 进程通信 评测页面](https://seclog.91666.icu:60000/?lab=ipc)。实验报告可在提交详情页生成并下载。
 
 ## 六、思考
 

@@ -68,7 +68,9 @@
 | 交换盘 | 2 048 个交换槽，每槽存一页，占 8 个 512 字节扇区 |
 | 统计接口 | 481 号系统调用 `vm_stat`，按第一个参数选择统计项 |
 
-首次获取代码时，在 Linux 或 WSL 中执行以下命令。后续测试均在仓库根目录运行。[构建说明](https://github.com/Snowed-night/AhaCore#readme)
+下载 [mm-judge.zip](../../tools/local-judge/starters/mm-judge.zip)，按[本地评测指南](../testing/local-judge-commands.md)准备依赖。在解压目录完成实验，测试与提交命令见第五节。
+
+如使用 Git 开发，按[构建说明](../../README.md#实验环境)准备环境，在 Linux 或 WSL2 中获取 `lab2` 分支。
 
 ```bash
 git clone --branch lab2 https://github.com/Snowed-night/AhaCore.git
@@ -459,7 +461,19 @@ fn copy_to_user() {
 
 ### 5.1 本地自测
 
-以下命令在仓库根目录运行。
+在 **`mm-judge.zip` 解压目录**运行 `make judge` 完整评测。分关测试命令如下。
+
+```bash
+make judge JUDGE_ARGS="--only MM_STAGE1"    # 第 1 关
+make judge JUDGE_ARGS="--only MM_STAGE2"    # 第 2 关
+make judge JUDGE_ARGS="--only MM_STAGE3"    # 第 3 关
+make judge JUDGE_ARGS="--only MM_STAGE4"    # 第 4 关
+make judge JUDGE_ARGS="--only MM_REG"    # 原有功能回归
+```
+
+单独检查 `C1A` 时，执行 `make judge JUDGE_ARGS="--only C1A"`。查询提示使用 `make judge JUDGE_ARGS="--hint C1A --hint-level 2"`。
+
+在 **Git 分支根目录**可直接运行原生脚本，检查各关的内核行为。
 
 | 测试阶段 | 运行命令 | 检查内容 |
 | --- | --- | --- |
@@ -477,6 +491,8 @@ fn copy_to_user() {
 脚本默认只打印各程序的通过情况和置换轨迹；逐次分配量、引用和回收情况见程序断言或自行记录。
 
 ### 5.2 性能测试
+
+在完整评测包中执行 `make judge JUDGE_ARGS="--only MM_PERF --json out/perf.json"`，在 `out/perf.json` 的 `items` 中查看性能记录。
 
 [UTtests/user/ch5b_vm.rs](https://github.com/Snowed-night/AhaCore/blob/7e605571cf0a7268ff457a2f50068c2300229948/UTtests/user/ch5b_vm.rs) 用 `stat(key)` 调用 `vm_stat`。题目中 `stat(0)` 返回已经分配的匿名页数，另外四项起初都返回 0。实现各关时同步更新统计。
 
@@ -521,7 +537,7 @@ fn copy_to_user() {
 
 ### 5.3 平台评分
 
-以下为平台分值；仓库目前无统一的 Lab 2 机评脚本，本地以上述命令自测。
+下表列出必做功能分。性能分单独计算，5 项指标各 20 分，以平台复评结果为准。
 
 | 测试项 | 分数 | 说明 |
 | --- | ---: | --- |
@@ -534,7 +550,7 @@ fn copy_to_user() {
 
 ### 5.4 提交方法
 
-通过测评平台自动评测。使用学号注册并登录后，选择 **Lab 2 · 内存管理**，按照注意事项使用平台给出的 ZIP 提交或用 Git 开发并打包提交。实验报告无需手动上传，评测完成后可在平台提交详情页一键生成并排版下载 Word 版报告。
+使用 Git 开发时，先按完整评测包内 `UTtests/lab.json` 的文件清单将修改同步到完整评测包。在解压目录执行 `make pack`，系统会重新完整评测并生成 `submit_mm.zip`。检查 `local_grade.json` 后，将该 ZIP 上传至 [Lab 2 · 内存管理 评测页面](https://seclog.91666.icu:60000/?lab=mm)。实验报告可在提交详情页生成并下载。
 
 ## 六、思考
 
