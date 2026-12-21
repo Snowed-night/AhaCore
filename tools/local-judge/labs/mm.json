@@ -1,0 +1,208 @@
+{
+  "key": "mm",
+  "order": 20,
+  "enabled": true,
+  "status": "active",
+  "title": "内存管理",
+  "summary": "实现惰性内存分配、写时复制（COW）、共享零页与 Clock 页面置换。",
+  "guide_source": "指导书/Lab2-内存管理/Lab2.md",
+  "code_guide_source": "指导书/Lab2-内存管理/Lab2.md",
+  "course_branch": "lab2",
+  "required_files": [
+    "os/src/mm/memory_set.rs",
+    "os/src/mm/mod.rs",
+    "os/src/mm/page_table.rs",
+    "os/src/syscall/fs.rs",
+    "os/src/task/task.rs",
+    "os/src/trap/mod.rs"
+  ],
+  "optional_files": [
+    "os/src/mm/vm.rs",
+    "os/src/mm/clock.rs",
+    "os/src/mm/memory_set/anonymous.rs",
+    "os/src/mm/swap.rs",
+    "os/src/mm/frame_allocator.rs"
+  ],
+  "grader": {
+    "image": "sha256:7ad011008028d80821e3fb49645be5fcaded517a6b074d6397d90f76c509d7a0",
+    "image_tag": "oj-grader-lab2-mm:8.2.4",
+    "script": "/opt/oj/run_oj_grade_lab2_mm.sh",
+    "extra_args": [],
+    "deadline_s": 1200,
+    "base_mode": "image",
+    "base_repo": "/opt/oj/platform-v3/branches/lab2",
+    "base_commit": "7e605571cf0a7268ff457a2f50068c2300229948",
+    "grader_sha256_allowlist": [
+      "1cabbc9c8eff612ddc0c1d154308e044f3621f7a1c9e8b63f5b09d6d57ba09b9"
+    ],
+    "seed_args": [
+      "--seed",
+      "{seed}"
+    ],
+    "stage_input": false,
+    "parent_image": "oj-grader-lab3:8.2.2",
+    "wrapper_source": "oj/run_oj_grade_lab2_mm.sh",
+    "image_tests": "/opt/oj/base/UTtests",
+    "judge_repo": "/opt/oj/platform-v3/branches/lab2",
+    "judge_commit": "f257f6e6b1f4c820a4b9b0bf8629100839e83d6c"
+  },
+  "local": {
+    "script": "UTtests/grade_lab2_mm.py",
+    "only_format": "args",
+    "args": [],
+    "baseline_path": "UTtests/baselines/baseline_lab2_mm.json",
+    "baseline_required_args": [],
+    "crate": "os"
+  },
+  "scoring": {
+    "mandatory_max": 100,
+    "report_max": 0,
+    "perf_bonus_max": 0,
+    "extra_bonus_max": 0,
+    "total_cap": 100,
+    "perf_item_prefix": "MM_PERF.",
+    "extra_item_prefix": null,
+    "mandatory_items": {
+      "MM_REG.R1": 5,
+      "MM_REG.R2": 5,
+      "MM_STAGE1.L1A": 6,
+      "MM_STAGE1.L1B": 6,
+      "MM_STAGE1.L1C": 6,
+      "MM_STAGE2.C1A": 4,
+      "MM_STAGE2.C1B": 3,
+      "MM_STAGE2.C2A": 4,
+      "MM_STAGE2.C2B": 3,
+      "MM_STAGE2.C3A": 3,
+      "MM_STAGE2.C3B": 3,
+      "MM_STAGE2.C4A": 3,
+      "MM_STAGE2.C4B": 3,
+      "MM_STAGE3.Z3A": 7,
+      "MM_STAGE3.Z3B": 7,
+      "MM_STAGE4.K4A": 8,
+      "MM_STAGE4.K4B": 10,
+      "MM_STAGE4.K4C": 8,
+      "MM_STAGE4.K4D": 6
+    },
+    "perf_items": {
+      "MM_PERF.M0": 0
+    },
+    "extra_items": {}
+  },
+  "perf_board": {
+    "min_mandatory_score": 100,
+    "integrity_item": "MM_PERF.M0",
+    "baseline_id": "cb1dd5267355d791c4c15d4356ecca459a74e254bdb3907c83cec9ad1728fdf1",
+    "metrics": [
+      {
+        "id": "m1_lazy_zero_save",
+        "label": "零页帧节省率",
+        "path": "performance_board.m1_lazy_zero_save",
+        "direction": "higher",
+        "max_points": 20,
+        "clip": [
+          0.0,
+          1.0
+        ],
+        "range": [
+          0.0,
+          1.0
+        ]
+      },
+      {
+        "id": "m2_cow_fork_speedup",
+        "label": "fork 加速比",
+        "path": "performance_board.m2_cow_fork_speedup",
+        "direction": "higher",
+        "max_points": 20,
+        "clip": [
+          0.95,
+          1.35
+        ],
+        "range": [
+          0.1,
+          50.0
+        ]
+      },
+      {
+        "id": "m3_cow_reuse_ratio",
+        "label": "复制/复用指令比",
+        "path": "performance_board.m3_cow_reuse_ratio",
+        "direction": "higher",
+        "max_points": 20,
+        "clip": [
+          1.0,
+          5.0
+        ],
+        "range": [
+          0.2,
+          30.0
+        ]
+      },
+      {
+        "id": "m4_clock_reload_save",
+        "label": "Clock 换入减少率",
+        "path": "performance_board.m4_clock_reload_save",
+        "direction": "higher",
+        "max_points": 20,
+        "clip": [
+          0.0,
+          0.35
+        ],
+        "range": [
+          -1.0,
+          1.0
+        ]
+      },
+      {
+        "id": "m5_vm_throughput",
+        "label": "换页吞吐（pages/s）",
+        "path": "performance_board.m5_vm_throughput",
+        "direction": "higher",
+        "max_points": 20,
+        "clip": [
+          1500,
+          4500
+        ],
+        "range": [
+          1,
+          500000
+        ]
+      }
+    ]
+  },
+  "local_watch_map": {
+    "os/src/mm/vm.rs": [
+      "MM_STAGE1"
+    ],
+    "os/src/mm/clock.rs": [
+      "MM_STAGE4"
+    ],
+    "os/src/mm/memory_set": [
+      "MM_STAGE1",
+      "MM_STAGE2",
+      "MM_STAGE3",
+      "MM_STAGE4"
+    ],
+    "os/src/mm/page_table.rs": [
+      "MM_STAGE1",
+      "MM_STAGE2",
+      "MM_STAGE3",
+      "MM_STAGE4"
+    ],
+    "os/src/trap/": [
+      "MM_STAGE1",
+      "MM_STAGE2",
+      "MM_STAGE3"
+    ],
+    "os/src/syscall/fs.rs": [
+      "MM_STAGE1"
+    ]
+  },
+  "hints_file": "UTtests/hints/mm.json",
+  "report_prompts": [
+    "用数据表和图分析 1024 页惰性+零页读取帧节省率、fork+exec 相对 eager 的加速比、COW 复制/复用指令比以及 Clock 相对 FIFO 的换入减少率。",
+    "画出一个私有可写页在 fork、子写、子退、父再写四个阶段的页表标志（V/R/W/U/COW/A）与 Arc 引用计数变化，以及 64 页阈值满后 Clock 清除 A 位的淘汰过程。",
+    "回答指导书第六节三道思考题：如何区分未用/换出/未申请页、fork 共享交换槽为何不能立即归还、显式共享页写权限如何处理。"
+  ],
+  "starter_commit": "7e605571cf0a7268ff457a2f50068c2300229948"
+}

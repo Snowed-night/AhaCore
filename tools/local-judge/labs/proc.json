@@ -1,0 +1,197 @@
+{
+  "key": "proc",
+  "legacy_id": 1,
+  "order": 10,
+  "enabled": true,
+  "title": "进程管理",
+  "summary": "实现单核三级多级反馈队列（MLFQ），观察响应延迟、抢占与周期性提升。",
+  "starter_commit": "2d24e9b0a7434948ec843bf70dba2115a47bdcf1",
+  "guide_source": "指导书/Lab1-进程管理/Lab1.md",
+  "code_guide_source": "指导书/Lab1-进程管理/Lab1.md",
+  "required_files": [
+    "os/src/task/manager.rs",
+    "os/src/task/task.rs",
+    "os/src/task/processor.rs",
+    "os/src/task/mod.rs",
+    "os/src/trap/mod.rs",
+    "os/src/syscall/process.rs",
+    "os/src/syscall/fs.rs"
+  ],
+  "optional_files": [
+    "os/src/task/mlfq.rs",
+    "os/src/task/alt_sched.rs",
+    "os/src/config.rs"
+  ],
+  "grader": {
+    "image": "sha256:fa1ff765cbf269ba0a2033abf70581eea80dff79b1b27cd03cccb7d75d8c66fa",
+    "image_tag": "oj-grader-lab1:8.2.4",
+    "script": "/opt/oj/run_oj_grade.sh",
+    "extra_args": [],
+    "deadline_s": 960,
+    "base_mode": "git_archive_os",
+    "base_repo": "/opt/oj/platform-v3/branches/lab1",
+    "base_commit": "2d24e9b0a7434948ec843bf70dba2115a47bdcf1",
+    "grader_sha256_allowlist": [
+      "78d63732cbca5251ec318a4b193da5c124f55c91f2289a61fe6a4b5cedba351f"
+    ],
+    "seed_args": [
+      "--seed",
+      "{seed}"
+    ],
+    "stage_input": true,
+    "parent_image": "oj-grader:8.2.2",
+    "wrapper_source": "oj/run_oj_grade.sh",
+    "image_tests": "/opt/oj/base/UTtests",
+    "judge_repo": "/opt/oj/platform-v3/branches/lab1",
+    "judge_commit": "4852e36150603ef8b664b671048d97c71a1ee79b"
+  },
+  "local": {
+    "script": "UTtests/grade_lab1.py",
+    "only_format": "csv",
+    "args": [],
+    "baseline_path": "UTtests/baselines/baseline_metrics.json",
+    "baseline_required_args": [
+      "--local-baselines"
+    ],
+    "crate": "os"
+  },
+  "scoring": {
+    "mandatory_max": 100,
+    "report_max": 0,
+    "perf_bonus_max": 0,
+    "extra_bonus_max": 0,
+    "total_cap": 100,
+    "perf_item_prefix": "LAB1_PERF.",
+    "extra_item_prefix": null,
+    "mandatory_items": {
+      "USERTEST": 10,
+      "UTBASE_PERF.U1": 2,
+      "UTBASE_PERF.U2": 2,
+      "UTBASE_PERF.U3": 2,
+      "UTBASE_PERF.U4": 2,
+      "UTBASE_PERF.U5": 2,
+      "MLFQ_STAGE1.S1A": 8,
+      "MLFQ_STAGE1.S1B": 5,
+      "MLFQ_STAGE1.S1C": 3,
+      "MLFQ_STAGE2.2A": 16,
+      "MLFQ_STAGE2.2B": 16,
+      "MLFQ_STAGE3.3A": 16,
+      "MLFQ_STAGE3.3B": 16
+    },
+    "perf_items": {
+      "LAB1_PERF.P0": 0,
+      "LAB1_PERF.P3": 0,
+      "LAB1_PERF.P4": 0
+    },
+    "extra_items": {}
+  },
+  "perf_board": {
+    "min_mandatory_score": 100,
+    "integrity_item": "LAB1_PERF.P0",
+    "baseline_id": "95fdbba15b9f16c26e1e9a7c3d2033f508b31874a7266d1920d2c73e8d89b5e0",
+    "metrics": [
+      {
+        "id": "p1_short_resp_us",
+        "label": "短任务响应（µs）",
+        "path": "time_metrics.perf\\.b1.short_resp_us",
+        "direction": "lower",
+        "max_points": 20,
+        "clip": [
+          5000,
+          80000
+        ],
+        "range": [
+          100,
+          500000
+        ]
+      },
+      {
+        "id": "p2_switch_ratio",
+        "label": "切换次数比",
+        "path": "performance_board.p3_switch_ratio",
+        "direction": "lower",
+        "max_points": 20,
+        "clip": [
+          0.35,
+          1.15
+        ],
+        "range": [
+          0,
+          10
+        ]
+      },
+      {
+        "id": "p3_throughput_tps",
+        "label": "混合吞吐（tasks/s）",
+        "path": "time_metrics.perf\\.b1.throughput_tps",
+        "direction": "higher",
+        "max_points": 20,
+        "clip": [
+          3.0,
+          10.0
+        ],
+        "range": [
+          0.1,
+          100
+        ]
+      },
+      {
+        "id": "p4_scale_ratio",
+        "label": "选队扩展比",
+        "path": "performance_board.p4_scale_ratio",
+        "direction": "lower",
+        "max_points": 20,
+        "clip": [
+          0.75,
+          2.5
+        ],
+        "range": [
+          0.1,
+          100
+        ]
+      },
+      {
+        "id": "p5_long_max_wait_us",
+        "label": "长任务最长等待（µs）",
+        "path": "time_metrics.perf\\.b2.long_max_wait_us",
+        "direction": "lower",
+        "max_points": 20,
+        "clip": [
+          30000,
+          250000
+        ],
+        "range": [
+          1000,
+          2000000
+        ]
+      }
+    ]
+  },
+  "local_watch_map": {
+    "os/src/task/": [
+      "MLFQ_STAGE1",
+      "MLFQ_STAGE2",
+      "MLFQ_STAGE3"
+    ],
+    "os/src/trap/": [
+      "MLFQ_STAGE2",
+      "MLFQ_STAGE3"
+    ],
+    "os/src/syscall/": [
+      "UTBASE_PERF",
+      "USERTEST"
+    ],
+    "os/src/config.rs": [
+      "MLFQ_STAGE1",
+      "MLFQ_STAGE2",
+      "MLFQ_STAGE3"
+    ]
+  },
+  "hints_file": "UTtests/hints/proc.json",
+  "report_prompts": [
+    "用图表和原始数据表比较短任务响应延迟、切换次数比、混合吞吐、选队扩展比与长任务最长等待，标明同机条件、单位与数据来源。",
+    "复现实验指导书图 2 中 A 运行 75 ms、B 运行 35 ms 的调度轨迹，对照理论切换点解释误差。",
+    "回答指导书第六节的思考题，分析 A 的余额重置为 20 ms 后的首次轨迹变化、主动让出改为阻塞唤醒后的调度顺序，以及 Boost 周期与时钟频率的影响。"
+  ],
+  "course_branch": "lab1"
+}

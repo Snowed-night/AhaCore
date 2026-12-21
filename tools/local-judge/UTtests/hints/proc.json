@@ -1,0 +1,101 @@
+{
+  "items": {
+    "USERTEST": [
+      "先看是哪一个基础用户程序没有通过，不要直接改调度器核心逻辑。",
+      "检查 task/task.rs 的初始化、sys_set_priority 语义以及 exec/fork 是否破坏了旧接口。",
+      "对照上游 ch5b_usertest 的首个失败断言定位问题；若涉及进程退出码或内存回收，核对 exit_current_and_run_next。"
+    ],
+    "UTBASE_PERF.U1": [
+      "exec() 换入新程序后，用户堆边界应该重新对齐到新程序的结尾。",
+      "检查 mm/memory_set.rs 与 task/task.rs 中 exec 路径是否重置了 heap_bottom / program_brk。",
+      "核对 sbrk(4096) 与 sbrk(-4096) 在新程序中的返回值和读写结果。"
+    ],
+    "UTBASE_PERF.U2": [
+      "匿名 mmap 需要检查对齐、权限、重叠区间，以及部分解除映射时的边界。",
+      "核对 syscall/process.rs 与 mm/memory_set.rs 的 mmap/munmap 返回值与页表更新。",
+      "注意部分 munmap 后再访问已解除页应触发缺页退出。"
+    ],
+    "UTBASE_PERF.U3": [
+      "跨页写回时间结构时，需要逐页检查目标地址是否都有效可写。",
+      "检查 syscall/process.rs 中的 sys_get_time 以及 MemorySet::copy_to_user。",
+      "第二页不可写时第一页也应保持原样，且时钟频率与 10MHz 基数一致。"
+    ],
+    "UTBASE_PERF.U4": [
+      "getpid/yield 延迟异常时，排查路径中是否有多余日志或重复扫描。",
+      "检查 task/mod.rs 的 suspend_current_and_run_next 与 sys_getpid。",
+      "确保评测阶段关闭高开销调试日志。"
+    ],
+    "UTBASE_PERF.U5": [
+      "spawn/exec 收到非法路径指针时应安全返回 -1，不能让内核 panic。",
+      "检查 translated_str / read_user_cstr 对空指针、越界地址和未终止字符串的处理。",
+      "确认非法指针用例在用户态返回错误码而非触发内核断言。"
+    ],
+    "MLFQ_STAGE1.S1A": [
+      "三个同级任务应严格按先来先服务在 Q0 轮转。",
+      "检查 task/mlfq.rs 的 enqueue/fetch 是否总是入队尾、出队首。",
+      "对照打印的 A/B/C 序列，找出第一次插队或顺序颠倒的时刻。"
+    ],
+    "MLFQ_STAGE1.S1B": [
+      "新创建的进程应进入 Q0 队尾，且不能重复入队。",
+      "检查 task/manager.rs 的 add 与 task/task.rs 的初始 level/remaining_us。",
+      "确认任务运行中或已在就绪队列时不会被二次加入队列。"
+    ],
+    "MLFQ_STAGE1.S1C": [
+      "这是对原 ch5b_mlfq_probe 同级轮转顺序的兼容检查。",
+      "检查 Q0 初始化配额与 yield 时的队列位置。",
+      "确认未修改 [mlfq] 日志格式或评测专用钩子。"
+    ],
+    "MLFQ_STAGE2.2A": [
+      "长任务应该随着累计用时增加，从 Q0(10ms) 依次降到 Q1(20ms)、Q2(40ms)。",
+      "检查 task/processor.rs 的 charge_current 是否用真实时间差扣除 remaining_us，而不是每次中断固定切走。",
+      "核对降级后的新配额重置与 [mlfq] demote pid=... from=... to=... 日志输出。"
+    ],
+    "MLFQ_STAGE2.2B": [
+      "频繁主动 yield 不能逃避配额扣除。",
+      "检查 task/mod.rs 中主动让出时是否先结算本段运行时间、再保留剩余配额排到本级队尾。",
+      "如果让出时剩余配额恰好扣到 0，应先降级并重置配额再入队。"
+    ],
+    "MLFQ_STAGE3.3A": [
+      "被更高优先级任务抢占的任务，必须保留剩余配额并回到本级队首。",
+      "检查 task/mlfq.rs 的 has_higher_ready 和 task/mod.rs 的 reschedule_current(QueuePosition::Front)。",
+      "对照 [mlfq] preempt pid=... level=... remaining_us=... 日志，确认高优退出后先恢复原被抢占任务。"
+    ],
+    "MLFQ_STAGE3.3B": [
+      "每隔约 200ms 应把 Q1/Q2 的任务提升回 Q0，防止长任务饥饿。",
+      "检查 task/mlfq.rs 的 boost(now) 是否依次提升就绪队列和仍在运行的低层任务。",
+      "确认重置配额为 Q0 的 10ms，并保留原 Q0 顺序，输出 [mlfq] boost pid=... from=... 日志。"
+    ],
+    "LAB1_PERF.P0": [
+      "性能套件数据完整性未通过，说明 ch5b_lab1_perf 有子场景未上报。",
+      "先检查 ch5b_lab1_perf 串口输出，确认没有异常退出或超时。",
+      "确认保留了 eval_abi 与内核 410/411 旁路统计调用。"
+    ],
+    "LAB1_PERF.P3": [
+      "混合负载下 MLFQ 应明显减少上下文切换并缩短短任务响应。",
+      "检查是否存在误降级或抢占频率过高的问题。",
+      "对照 baseline 的 RR 切换次数与短任务响应，查看 Q0/Q1/Q2 配额是否被改动。"
+    ],
+    "LAB1_PERF.P4": [
+      "MLFQ 选队开销应该接近 O(1)，不随就绪任务数量线性增长。",
+      "检查 task/mlfq.rs 的 fetch 是否只依次查看 Q0/Q1/Q2 队首，避免全队列扫描。",
+      "对照 n=1 与 n=200 的 avg_instret 比值排查多余遍历。"
+    ]
+  },
+  "reasons": {
+    "not_reported": [
+      "这一项没有报告结果，通常是同组测试程序提前退出或崩溃。",
+      "先查同组首个失败用例以及上方编译/串口日志，不要逐条盲查。",
+      "确认对应系统调用或阶段入口已经实现，且未触发内核 panic。"
+    ],
+    "kernel_panic": [
+      "内核发生了 panic，先定位第一次异常发生的位置和调用栈。",
+      "检查空 Option 解包、越界切片或 UPSafeCell 重复借用。",
+      "复现后记录 panic 提示行，结合源码逐层排查。"
+    ],
+    "no_output": [
+      "测例没有产生预期串口输出，可能是卡死、超时或未启动。",
+      "检查是否发生死循环、时钟中断未恢复或队列为空时未调度。",
+      "单独运行该测例观察最后的串口行。"
+    ]
+  }
+}

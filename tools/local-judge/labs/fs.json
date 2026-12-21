@@ -1,0 +1,207 @@
+{
+  "key": "fs",
+  "legacy_id": 3,
+  "order": 40,
+  "enabled": true,
+  "title": "文件系统",
+  "summary": "实现多级目录、块缓存与预写日志，验证重启恢复和读写一致性。",
+  "starter_commit": "66096f72691ace97a0cfdbcdf23149af22b4db73",
+  "guide_source": "指导书/Lab4-文件系统/Lab4.md",
+  "code_guide_source": "指导书/Lab4-文件系统/Lab4.md",
+  "required_files": [
+    "easy-fs/src/durable.rs",
+    "easy-fs/src/layout.rs",
+    "easy-fs/src/lib.rs",
+    "os/src/fs/durable.rs",
+    "os/src/fs/mod.rs",
+    "os/src/syscall/fs.rs"
+  ],
+  "optional_files": [
+    "easy-fs/src/journal.rs",
+    "easy-fs/src/read_ahead.rs",
+    "easy-fs/src/durable/**/*.rs"
+  ],
+  "grader": {
+    "image": "sha256:144f764a9582c65d05f5487adf8bee07f33f024ea61957efc6962e870c42fed4",
+    "image_tag": "oj-grader-lab4-fs:8.2.4",
+    "script": "/opt/oj/run_oj_grade_lab3.sh",
+    "extra_args": [
+      "--extensions"
+    ],
+    "deadline_s": 1860,
+    "base_mode": "image",
+    "base_repo": "/opt/oj/platform-v3/branches/lab4",
+    "base_commit": "2f4136b81df612390c21c2ebb45b70aeeb31eeee",
+    "grader_sha256_allowlist": [
+      "8237b4dfc42a81f877a1c0731e4f77c24acd971096605eb7d104bbf901fddff2"
+    ],
+    "seed_args": [
+      "--seed",
+      "{seed}"
+    ],
+    "stage_input": false,
+    "parent_image": "oj-grader-lab3:8.2.2",
+    "wrapper_source": "oj/run_oj_grade_lab3.sh",
+    "image_tests": "/opt/oj/official/UTtests",
+    "stamp_commit": true,
+    "judge_repo": "/opt/oj/platform-v3/branches/lab4",
+    "judge_commit": "c8f4a4994e54dfe4e730a39ac28a410200e534bd"
+  },
+  "local": {
+    "script": "UTtests/grade_lab3.py",
+    "only_format": "args",
+    "args": [
+      "--extensions"
+    ],
+    "baseline_path": "UTtests/baselines/baseline_lab3_fifo.json",
+    "baseline_required_args": [],
+    "crate": "os"
+  },
+  "scoring": {
+    "mandatory_max": 100,
+    "report_max": 0,
+    "perf_bonus_max": 0,
+    "extra_bonus_max": 20,
+    "total_cap": 100,
+    "perf_item_prefix": "LAB3_PERF.",
+    "extra_item_prefix": "EXT4.",
+    "mandatory_items": {
+      "LAB3_REG.R1": 5,
+      "LAB3_REG.R2": 5,
+      "LAB3_REG.R3": 5,
+      "FS_STAGE1.D1A": 8,
+      "FS_STAGE1.D1B": 7,
+      "FS_STAGE1.D1C": 7,
+      "FS_STAGE1.D1D": 6,
+      "FS_STAGE2.L2A": 10,
+      "FS_STAGE2.L2B": 9,
+      "FS_STAGE2.L2C": 8,
+      "FS_STAGE3.J3A": 10,
+      "FS_STAGE3.J3B": 7,
+      "FS_STAGE3.J3C": 7,
+      "FS_STAGE3.J3D": 6
+    },
+    "perf_items": {
+      "LAB3_PERF.P0": 0,
+      "LAB3_PERF.P1": 0,
+      "LAB3_PERF.P2": 0,
+      "LAB3_PERF.P3": 0,
+      "LAB3_PERF.P4": 0
+    },
+    "extra_items": {
+      "EXT4.E1": 8,
+      "EXT4.E2": 6,
+      "EXT4.E3": 6
+    }
+  },
+  "perf_board": {
+    "min_mandatory_score": 100,
+    "integrity_item": "LAB3_PERF.P0",
+    "baseline_id": "b525388a0515c819cffcb2879d11e3e9bf9b6876e9b25eb710c8c37ef9e00def",
+    "metrics": [
+      {
+        "id": "f1_read_reduction",
+        "label": "读盘减少比例",
+        "item": "LAB3_PERF.P1",
+        "path": "metrics.guest.0.read_reduction",
+        "direction": "higher",
+        "max_points": 20,
+        "clip": [
+          0.0,
+          0.7
+        ],
+        "range": [
+          -5,
+          1
+        ]
+      },
+      {
+        "id": "f2_wal_us",
+        "label": "WAL 耗时（µs）",
+        "item": "LAB3_PERF.P2",
+        "path": "metrics.guest.0.elapsed_us",
+        "direction": "lower",
+        "max_points": 20,
+        "clip": [
+          2000,
+          12000
+        ],
+        "range": [
+          100,
+          500000
+        ]
+      },
+      {
+        "id": "f3_lookup_us",
+        "label": "八级路径耗时（µs）",
+        "item": "LAB3_PERF.P3",
+        "path": "metrics.samples.2.elapsed_us",
+        "direction": "lower",
+        "max_points": 20,
+        "clip": [
+          3000,
+          18000
+        ],
+        "range": [
+          1,
+          5000000
+        ]
+      },
+      {
+        "id": "f4_bulk_write_mib",
+        "label": "大文件写（MiB/s）",
+        "item": "LAB3_PERF.P4",
+        "path": "metrics.samples.0.mib_s",
+        "direction": "higher",
+        "max_points": 20,
+        "clip": [
+          0.3,
+          3.5
+        ],
+        "range": [
+          0.001,
+          250
+        ]
+      },
+      {
+        "id": "f5_bulk_read_mib",
+        "label": "大文件读（MiB/s）",
+        "item": "LAB3_PERF.P4",
+        "path": "metrics.samples.1.mib_s",
+        "direction": "higher",
+        "max_points": 20,
+        "clip": [
+          1.0,
+          10.0
+        ],
+        "range": [
+          0.001,
+          500
+        ]
+      }
+    ]
+  },
+  "local_watch_map": {
+    "easy-fs/": [
+      "FS_STAGE1",
+      "FS_STAGE2",
+      "FS_STAGE3",
+      "EXT4"
+    ],
+    "os/src/fs/": [
+      "FS_STAGE1",
+      "FS_STAGE3"
+    ],
+    "os/src/syscall/": [
+      "FS_STAGE1",
+      "FS_STAGE3"
+    ]
+  },
+  "hints_file": "UTtests/hints/fs.json",
+  "report_prompts": [
+    "对照 FIFO 与 LRU 的命中和读盘、直写与 WAL 的写块及刷盘、路径深度与大文件吞吐。附原始数据，标明样本数和统计窗口。已实现选做时补充对应 D 指标。",
+    "记录指导书例 1 的逐段查找和缓存淘汰轨迹。用例 2 标出日志的四个阶段、提交头的落盘边界及八种断电结果。",
+    "回答指导书第六章三题，解释第二次 flush 报错后的处理、最后一个名字删除后仍被打开的文件何时回收、请求排队和同块读合并的思路。"
+  ],
+  "course_branch": "lab4"
+}

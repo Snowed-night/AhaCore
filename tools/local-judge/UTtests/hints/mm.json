@@ -1,0 +1,121 @@
+{
+  "items": {
+    "MM_REG.R1": [
+      "基线回归未通过，请先排查是哪一个原有程序失败。",
+      "分别检查 ch5b_usertest、ch5b_mmap_regression、ch5b_gettime_crosspage 与 ch5b_exec_heap_probe。",
+      "重点确认匿名区间管理改动没有破坏原有的程序段、堆或系统调用写回。"
+    ],
+    "MM_REG.R2": [
+      "Lab 1 的三级 MLFQ 调度回归未通过。",
+      "确认本次实验没有意外修改 task/mlfq.rs 或 trap 中的时钟中断调度逻辑。",
+      "单独运行 ch5b_mlfq_probe 对照输出。"
+    ],
+    "MM_STAGE1.L1A": [
+      "mmap() 申请 1024 页时不应立即分配物理页帧。",
+      "检查 mm/vm.rs 的 Regions 登记逻辑，以及 mm/memory_set/anonymous.rs 是否移除了预分配。",
+      "确保重叠区间（含尚未建页的区间）以及 prot=0/8 的非法权限返回 -1。"
+    ],
+    "MM_STAGE1.L1B": [
+      "首次读/写缺页或内核代读写时未能正确按需补页。",
+      "检查 trap/mod.rs 是否将 stval 和访问类型交给 resolve_fault()，以及 read_user_bytes/copy_to_user 是否支持补页。",
+      "跨页 sys_get_time(900->901) 与 sys_write 读未建页缓冲区都应成功补页且不报错。"
+    ],
+    "MM_STAGE1.L1C": [
+      "部分解除映射或越界访问保护存在问题。",
+      "检查 Regions::remove() 从中间解除区间时是否正确切分并保留左右片段原权限。",
+      "确认越界 munmap 返回 -1，访问已解除页或写只读页的子进程均以 -2 退出。"
+    ],
+    "MM_STAGE2.C1A": [
+      "父子进程还没写数据时，哪些页必须各有一份？",
+      "在 mm/memory_set.rs 对照父子页表中的物理页号，再看建立子映射时分配了哪些帧。",
+      "写满 1024 页后 fork()，父返回时新增帧应不超过 64，子只读校验期间 copy 次数应不超过 8。"
+    ],
+    "MM_STAGE2.C1B": [
+      "多个子进程只读共享时不应耗尽物理内存。",
+      "检查 fork_cow() 是否误对所有可写页做了深拷贝，或者没有给父页表去掉 W 位。",
+      "确认每次 fork 结束后页帧引用计数 Arc<FrameTracker> 正确增加。"
+    ],
+    "MM_STAGE2.C2A": [
+      "父、子、孙三代写入同一虚页时必须相互隔离。",
+      "核对 resolve_fault() / ensure_user_writable() 在 strong_count > 1 时是否分配新帧并复制整页。",
+      "确认修改页表项时清除 COW、恢复 W 并刷新快表。"
+    ],
+    "MM_STAGE2.C2B": [
+      "内核替用户写回数据（如 sys_get_time 跨页写回）也不能污染其他进程的共享页。",
+      "检查 MemorySet::copy_to_user() 是否逐页调用 ensure_user_writable()。",
+      "第二页检查失败时必须直接返回 false，保证第一页内容保持原样。"
+    ],
+    "MM_STAGE2.C3A": [
+      "子进程退出后，父进程成为原共享页的唯一持有者。",
+      "检查 ensure_user_writable() 是否在 Arc::strong_count(frame) == 1 时直接原地恢复 W 位。",
+      "确认该路径不分配新页帧、不增加 cow_copy_cnt。"
+    ],
+    "MM_STAGE2.C3B": [
+      "子进程先写获得自己副本后，原帧只剩父进程引用。",
+      "检查子进程复制时是否替换了子映射的 Arc<FrameTracker>，从而释放了对旧帧的引用。",
+      "之后父进程再写原页应走原地复用路径（reuse_delta == 1）。"
+    ],
+    "MM_STAGE2.C4A": [
+      "普通只读页和代码段写入必须被拒绝。",
+      "在 ensure_user_writable() 中严格区分「无 W 且无 COW」和「有 COW」。",
+      "写普通只读页或代码段应返回 false，令子进程以 -2 退出。"
+    ],
+    "MM_STAGE2.C4B": [
+      "munmap 只应释放当前进程的页帧引用。",
+      "检查 release_anonymous() 与 PageTable::unmap_and_reclaim()，确保不会在仍有其他引用时提前回收。",
+      "最后一个引用释放后，可用物理帧应恢复到映射前水平。"
+    ],
+    "MM_STAGE3.Z3A": [
+      "首次读取新匿名页时，多个虚页应共用同一个全局只读零页。",
+      "检查 populate() 在无交换槽且 access == PTEFlags::R 时是否借用了 Arc::clone(&ZERO_PAGE)。",
+      "确认零页不加入 clock.queue，读 512 页后 vm_stat(0) == 0 且页帧增量 <= 2。"
+    ],
+    "MM_STAGE3.Z3B": [
+      "先读后写共享零页时，必须分配独立私有清零页帧。",
+      "检查 ensure_user_writable() 是否识别 pte.ppn() == ZERO_PAGE.ppn，绝不能对全局零页原地恢复 W 位。",
+      "确认写入第 1 页后仅增 1 帧、vm_stat(0) == 1，且第 2 页仍读到 0。"
+    ],
+    "MM_STAGE4.K4A": [
+      "挂载交换盘后，私有匿名驻留页超过 64 页应触发换出。",
+      "检查 mm/clock.rs 的 make_room() 与 private_frame() 是否在 frame_alloc() 前腾出空间。",
+      "确认写 0..64 共 65 页后 vm_stat(0) == 64、vm_stat(1) == 1、vm_stat(4) >= 1。"
+    ],
+    "MM_STAGE4.K4B": [
+      "Clock 遇到访问位 A=1 的页时，应清零并移到队尾给第二次机会。",
+      "检查 mm/clock.rs 中是否误启用了 FIFO，以及页表项更新 A 位时是否保留了其他标志位。",
+      "确认重读页 1、写页 65、再读页 1 后 chances >= 64 且 hot_reloads == 0。"
+    ],
+    "MM_STAGE4.K4C": [
+      "换出后 fork()，父子应共享只读交换槽引用，互不污染数据。",
+      "检查 Clock::fork() 是否复制了 queue 和 slots，并将子进程的 evictions/reloads/chances 归零。",
+      "确认一方换入并修改页面后，另一方仍能读回原值。"
+    ],
+    "MM_STAGE4.K4D": [
+      "munmap() 应同时清理区间、页表映射、Clock 队列和交换槽引用。",
+      "检查 release_anonymous() 是否执行了 self.clock.slots.remove(&vpn) 与 queue.retain(...)。",
+      "确认全部解除后 vm_stat(0) == 0 且 vm_stat(4) == 0。"
+    ],
+    "MM_PERF.M0": [
+      "性能基准套件 ch5b_mm_perf 未完整输出。",
+      "单独运行 ch5b_mm_perf 查看是否在 M1~M5 某阶段异常退出或超时。",
+      "确认交换盘正确挂载且 412/481 系统调用可用。"
+    ]
+  },
+  "reasons": {
+    "not_reported": [
+      "这一项没有报告结果，通常是同组测试程序提前退出或崩溃。",
+      "先查同组首个失败用例以及上方编译/串口日志，不要逐条盲查。",
+      "确认对应系统调用或关卡实现完成，且未触发内核 panic。"
+    ],
+    "kernel_panic": [
+      "内核发生了 panic，先定位第一次异常访问的地址和页面类型。",
+      "对照 trap 访问类型与 mm 中的匿名区间、页表权限和交换槽记录。",
+      "若异常紧跟换入或写分离，检查旧帧是否仍被引用、页表与实际帧是否一致。"
+    ],
+    "timeout": [
+      "可能反复触发同一缺页，或置换循环找不到可换出页。",
+      "在 trap 打印反复缺页的地址，对照 mm/clock.rs 的扫描位置和访问位变化。",
+      "若扫描两圈仍无候选页，检查共享页跳过与 A 位清除逻辑。"
+    ]
+  }
+}
