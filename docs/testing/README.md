@@ -1,6 +1,38 @@
 # 教学内核测试与 RV64 兼容性评测
 
-[项目首页](../../README.md) · [设计过程](../design/README.md) · [回归输出摘录](evidence/regression.txt) · [缓存与日志计数](evidence/cache-wal.txt) · [RV64 分项数据](evidence/rv64.csv) · [跨内核性能对比](benchmarks/README.md) · [本地评测机命令手册](local-judge-commands.md) · [各实验测试报告汇总](reports/00-总览与测试结果速查.md)
+[项目首页](../../README.md) · [实验指导书](../guides/README.md) · [测试报告](reports/00-总览与测试结果速查.md) · [测试规范](specs/README.md) · [跨内核性能对比](benchmarks/README.md)
+
+## 本地评测与提交
+
+[AhaCore 评测平台](https://seclog.91666.icu:60000/?lab=proc) 提供实验起始代码下载、提交与复评。按[本地评测指南](local-judge-commands.md)下载完整评测包并准备依赖。在解压目录运行 `make judge` 查看完整成绩，运行 `make judge-watch` 监听修改，运行 `make pack` 重新评测并生成提交包。分关测试使用 `make judge JUDGE_ARGS="--only 套件名"`。
+
+| 实验 | 回归测试 | 各关套件（按关卡顺序） | 性能测试 |
+| --- | --- | --- | --- |
+| [Lab 1 进程管理](../guides/lab1.md) | `USERTEST UTBASE_PERF` | `MLFQ_STAGE1`、`MLFQ_STAGE2`、`MLFQ_STAGE3` | `LAB1_PERF` |
+| [Lab 2 内存管理](../guides/lab2.md) | `MM_REG` | `MM_STAGE1`、`MM_STAGE2`、`MM_STAGE3`、`MM_STAGE4` | `MM_PERF` |
+| [Lab 3 进程通信](../guides/lab3.md) | `LAB2_REG` | `IPC_STAGE1`、`IPC_STAGE2`、`IPC_STAGE3` | `LAB2_PERF` |
+| [Lab 4 文件系统](../guides/lab4.md) | `LAB3_REG` | `FS_STAGE1`、`FS_STAGE2`、`FS_STAGE3`、`EXT4`（选做） | `LAB3_PERF` |
+| [Lab 5 块设备 I/O](../guides/lab5.md) | `LAB4_REG` | `IO_STAGE1`、`IO_STAGE2`、`IO_STAGE3` | `LAB4_PERF` |
+
+例如，进程通信的原子短写与批量传输用 `make judge JUDGE_ARGS="--only IPC_STAGE2"` 测试。性能套件不计入功能分。单独采集性能时，使用 `make judge JUDGE_ARGS="--only LAB2_PERF --json out/perf.json"` 导出进程通信的性能记录。即使终端显示功能分 `0 / 0`，仍可在 `out/perf.json` 的 `items` 中查看各项状态及指标。
+
+## 分支回归测试
+
+在 Git 工作区切换到对应分支后，执行 `git submodule update --init --recursive`，再从仓库根目录运行下列命令。分支脚本用于检查内核行为。提交到评测平台时，须将修改同步到对应完整评测包。
+
+| 实验 | 分支 | 命令 |
+| --- | --- | --- |
+| 基线内核 | `main` | `python3 UTtests/test_baseline.py` |
+| Lab 1 MLFQ | `lab1_answer` | `python3 UTtests/test_lab1.py --stage 3` |
+| Lab 2 内存管理 | `lab2_answer` | `python3 UTtests/test_cow.py`、`python3 UTtests/test_vm.py`、`python3 UTtests/test_vm.py --fifo` |
+| Lab 3 进程通信 | `lab3_answer` | `python3 UTtests/test_ipc.py` |
+| Lab 4 题目基线 | `lab4` | `python3 UTtests/test_flat_fs.py` |
+| Lab 4 文件系统 | `lab4_answer` | `python3 UTtests/test_fs.py --extensions` |
+| Lab 5 设备 I/O | `lab5_answer` | `python3 UTtests/test_io.py` |
+
+Lab 4 主机端测试使用 `cargo test --manifest-path easy-fs/Cargo.toml`。各关的原生测试命令见对应指导书第 5.1 节。
+
+[回归输出摘录](evidence/regression.txt) · [缓存与日志计数](evidence/cache-wal.txt) · [RV64 分项数据](evidence/rv64.csv)
 
 ## 1. 教学内核实测
 
@@ -37,7 +69,7 @@
 
 写两个目标块时，直接写入需要 2 次块写和 1 次刷盘。开启重做日志后需要 6 次块写和 4 次刷盘，额外写入两个日志块及两次提交头。故障测试在各个刷盘点模拟失败并重新挂载，验证两个目标块保持完整的旧版本或新版本。测试范围限于模拟设备的持久化模型。
 
-### 复现方法
+### 复现 a65837e 的回归结果
 
 按[构建说明](../../README.md)准备工具链。下列命令在仓库根目录执行。使用全新克隆，避免覆盖本地实验修改。指导书在 `main` 分支，切换分支前可在浏览器中打开。
 

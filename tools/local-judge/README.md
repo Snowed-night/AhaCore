@@ -2,6 +2,8 @@
 
 本目录集中存放与学生本地评测机及完整起点包构建相关的非内核文件，与 `os/`、`easy-fs/` 解耦，方便独立审阅与回溯。
 
+学生请下载 [starters/](starters/) 中对应的 `*-judge.zip`，按[本地评测指南](../../docs/testing/local-judge-commands.md)准备依赖。在解压后的根目录执行 `make judge`、`make judge-watch` 或 `make pack`。本目录只保存评测机源码、配置和发布包，不能在此直接运行评测。
+
 ## 目录结构
 
 ```text
@@ -20,12 +22,8 @@ tools/local-judge/
     └── lab4.zip / lab4-judge.zip   # Lab 5 · 块设备 I/O（io）
 ```
 
-## 使用文档
+## 维护说明
 
-完整的命令说明、参数表、`//?` 注释提示语法、打包与排查步骤见：
-[docs/testing/local-judge-commands.md](../../docs/testing/local-judge-commands.md)
-
-## 说明
-
-- `UTtests/judge/` 在 5 个课程分支上保持逐字节一致（tree hash `ae93bcdf47b48dc80fcc6cab33c2e70ca38b934b`）。
-- 本目录不包含任何密钥、API Token、数据库文件或线上部署凭据。
+- 完整包内的 `UTtests/lab.json` 指定实验标识、受测文件和评分脚本。精简包仅包含实验起始源码。
+- `build_starters.py` 依赖评测平台的 `course.py` 和实验仓库。使用已发布的评测包无需运行此脚本。
+- 校验全部发布包时，在 `starters/` 下运行 `sha256sum -c SHA256SUMS.txt`。
