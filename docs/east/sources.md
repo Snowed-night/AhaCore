@@ -1,6 +1,6 @@
 # 参照版本与增量贡献
 
-[项目首页](../../README.md) · [设计过程](design.md) · [实测与复现](testing/README.md)
+[项目首页](../../README.md) · [设计过程](design/README.md) · [实测与复现](testing/README.md)
 
 AhaCore 从 LearningOS 训练营 [ ch5](https://github.com/Snowed-night/AhaCore/tree/1480adce36ca2c85e2d1b20d2d6f5c2458203c2c)  开始开发，项目早期使用 UTcore 名称。
 

@@ -1,6 +1,6 @@
 # 实验指导
 
-[项目首页与构建方法](../../../README.md) · [测试与复现](../testing/README.md) · [设计过程](../design.md)
+[项目首页与构建方法](../../../README.md) · [测试与复现](../testing/README.md) · [设计过程](../design/README.md)
 
 | 实验 | 指导书 |
 | --- | --- |

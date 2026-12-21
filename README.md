@@ -24,7 +24,7 @@
 
 各实验在上一实验参考实现的基础上逐步扩展。完整教学内核位于 [lab5_answer](https://github.com/Snowed-night/AhaCore/tree/lab5_answer)。
 
-[内核设计](docs/east/design.md) · [增量贡献](docs/east/sources.md) · [测试结果](docs/east/testing/README.md) · [跨内核性能对比](docs/east/testing/benchmarks/README.md)
+[内核设计](docs/east/design/README.md) · [增量贡献](docs/east/sources.md) · [测试结果](docs/east/testing/README.md) · [跨内核性能对比](docs/east/testing/benchmarks/README.md)
 
 ## 代码树
 
