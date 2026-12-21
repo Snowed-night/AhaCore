@@ -98,9 +98,9 @@ class QemuSession:
             matches = list(INPUT_RE.finditer(output, handled))
             for match in matches:
                 tag, key = match.groups()
-                if tag == b"LAB3_SEED":
+                if tag == b"LAB4_SEED":
                     key = f"{self.seed:08x}".encode("ascii")
-                elif tag in (b"LAB2_CASE", b"LAB3_CASE") and self.case_key is not None:
+                elif tag in (b"LAB3_CASE", b"LAB4_CASE") and self.case_key is not None:
                     key = self.case_key
                 self.proc.stdin.write(key)
                 handled = match.end()
@@ -113,7 +113,7 @@ class QemuSession:
 
 def run_app(app, *, base=1, chapter=8, timeout=None, extra_env=None, build=False,
             retries=0, kernel=None, disk=None, case_key=None, seed=None):
-    """独立冷启动。子项选择仅回应官方 LAB2_CASE/LAB3_CASE 请求。"""
+    """独立冷启动。子项选择仅回应官方 LAB3_CASE/LAB4_CASE 请求。"""
     if build:
         build_kernel(base, chapter, extra_env)
     for attempt in range(retries + 1):

@@ -1,6 +1,6 @@
 #![no_std]
 #![no_main]
-//! 验证 Lab3 起点可以通过文件描述符读写根目录文件。
+//! 验证 Lab4 起点可以通过文件描述符读写根目录文件。
 #[macro_use]
 extern crate user_lib;
 

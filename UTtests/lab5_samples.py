@@ -1,9 +1,9 @@
-"""Measure Lab 4 workloads against actual device and scheduler events."""
+"""Measure Lab 5 workloads against actual device and scheduler events."""
 from collections import Counter
 
-from fs_lab4 import Image, events, trace_valid
+from fs_lab5 import Image, events, trace_valid
 
-PERF = "ch5b_lab4_perf"
+PERF = "ch5b_lab5_perf"
 
 
 def physical(trace, row):
@@ -85,7 +85,7 @@ def sample_a(ctx, disk, seed, *, stage=False):
     if stage:
         app, marker, case, selector, number = "ch5b_io_stage3", "IO_STAGE3.I3A", "io_stage3.i3a", "12", 31
     else:
-        app, marker, case, selector, number = PERF, "LAB4_PERF.A", "lab4_perf.a", "ar", 45
+        app, marker, case, selector, number = PERF, "LAB5_PERF.A", "lab5_perf.a", "ar", 45
     recorded, restarted, reason = two_boots(ctx, disk, seed, f"{disk.stem}-a", app, selector, marker, case)
     row = recorded.metric(case, phase="write") or {}
     trace = events(recorded, number)
@@ -100,8 +100,8 @@ def sample_a(ctx, disk, seed, *, stage=False):
 
 
 def sample_b(ctx, disk, sector, k):
-    parsed, reason = ctx.guest(f"{disk.stem}-b-{k}", PERF, disk, str(k), "LAB4_PERF.B", seed=sector)
-    row = parsed.metric("lab4_perf.b") or {}
+    parsed, reason = ctx.guest(f"{disk.stem}-b-{k}", PERF, disk, str(k), "LAB5_PERF.B", seed=sector)
+    row = parsed.metric("lab5_perf.b") or {}
     trace = events(parsed, 40 + k)
     row.update(counts_for(trace, sector), k=k, exit_ok=int(not reason))
     reason = reason or physical(trace, row)
@@ -112,8 +112,8 @@ def sample_b(ctx, disk, sector, k):
 
 
 def sample_c(ctx, disk, sector):
-    parsed, reason = ctx.guest(f"{disk.stem}-c", PERF, disk, "3", "LAB4_PERF.C", seed=sector)
-    row = parsed.metric("lab4_perf.c") or {}
+    parsed, reason = ctx.guest(f"{disk.stem}-c", PERF, disk, "3", "LAB5_PERF.C", seed=sector)
+    row = parsed.metric("lab5_perf.c") or {}
     trace = events(parsed, 43)
     row.update(counts_for(trace, sector), compute_steps=row.get("compute_progress", 0),
                exit_ok=int(not reason))

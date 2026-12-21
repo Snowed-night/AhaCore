@@ -1,7 +1,7 @@
 //! Observe the default-capacity LRU and transaction isolation through BlockIo.
 #![allow(unused_mut)] // Mandatory implementations can retain &mut self writes.
 
-#[path = "support/lab3_mock_disk.rs"]
+#[path = "support/lab4_mock_disk.rs"]
 mod support;
 
 use easy_fs::{DurableFs, IoError, BLOCK_SZ};

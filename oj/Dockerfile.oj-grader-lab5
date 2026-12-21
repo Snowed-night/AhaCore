@@ -1,4 +1,4 @@
-FROM oj-toolchain:8.2.2 AS lab4_deps
+FROM oj-toolchain:8.2.2 AS lab5_deps
 ENV RUSTUP_TOOLCHAIN=nightly-2024-05-02 \
     CARGO_NET_OFFLINE=true \
     CARGO_BUILD_JOBS=1 \
@@ -17,15 +17,15 @@ RUN CARGO_NET_OFFLINE=false cargo fetch --locked --manifest-path os/Cargo.toml \
     && cargo build --offline --release --manifest-path easy-fs-fuse/Cargo.toml \
     && cargo test --offline --manifest-path easy-fs/Cargo.toml --lib --no-run
 
-FROM lab4_deps AS grader
+FROM lab5_deps AS grader
 COPY . /opt/oj/official
 ARG GRADER_COMMIT=unknown
 RUN printf "%s\n" "$GRADER_COMMIT" > /opt/oj/official-commit
-COPY --from=lab4_baseline baseline_lab4_mode_a.bin baseline_lab4_mode_a.json /opt/oj/baselines/
-COPY oj/run_oj_grade_lab4.sh /opt/oj/run_oj_grade_lab4.sh
+COPY --from=lab5_baseline baseline_lab5_mode_a.bin baseline_lab5_mode_a.json /opt/oj/baselines/
+COPY oj/run_oj_grade_lab5.sh /opt/oj/run_oj_grade_lab5.sh
 RUN chmod a-w /opt/oj/baselines/* \
-    && chmod 0755 /opt/oj/run_oj_grade_lab4.sh \
+    && chmod 0755 /opt/oj/run_oj_grade_lab5.sh \
     && chmod -R a+rX /opt/oj/official
 ENV OJ_FIXTURE=/opt/oj/official/easy-fs-fuse/target/release/oj4_fixture TMPDIR=/work
 WORKDIR /work
-CMD ["/opt/oj/run_oj_grade_lab4.sh", "/out"]
+CMD ["/opt/oj/run_oj_grade_lab5.sh", "/out"]

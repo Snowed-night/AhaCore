@@ -1,4 +1,4 @@
-"""Build and measure the official Lab 4 serial-submit baseline."""
+"""Build and measure the official Lab 5 serial-submit baseline."""
 
 import argparse
 import hashlib
@@ -9,16 +9,16 @@ import shutil
 import subprocess
 import tempfile
 
-import fs_lab4
+import fs_lab5
 from gradelib import git_commit
-from lab4_samples import sample_a, sample_b
+from lab5_samples import sample_a, sample_b
 from qemu import ROOT, build_kernel, qemu_command
 
 UPSTREAM_START = "fff7aef7d7b76d4840fc98a4c02fc34fba21fa30"
 STARTER_DISK_SHA256 = "93dc2a38e4721529dacf293981795ea5f08ca00fe4be3e2b7886f856145c15b2"
 GUARDED_DISK_SHA256 = "e448d052a5a67e5890ed6da6fda3980e0134d7bb7ef8c060d5da9ed3b0e7b0b3"
 KERNEL = ROOT / "os/target/riscv64gc-unknown-none-elf/release/os.bin"
-ARTIFACT = "baseline_lab4_mode_a"
+ARTIFACT = "baseline_lab5_mode_a"
 BUILD_ENV = {"UTCORE_IO_MODE": "A", "UTCORE_IO_TEST": "", "LOG": ""}
 SEED = 37
 READER_COUNTS = (1, 2, 4)
@@ -27,10 +27,10 @@ READER_COUNTS = (1, 2, 4)
 def check_starter():
     disk = ROOT / "os/src/disk.rs"
     if disk.is_symlink() or not disk.is_file():
-        raise ValueError("baseline requires the official Lab 4 starter os/src/disk.rs")
-    digest = fs_lab4.sha256(disk)
+        raise ValueError("baseline requires the official Lab 5 starter os/src/disk.rs")
+    digest = fs_lab5.sha256(disk)
     if digest not in (STARTER_DISK_SHA256, GUARDED_DISK_SHA256):
-        raise ValueError("baseline requires the official Lab 4 starter os/src/disk.rs")
+        raise ValueError("baseline requires the official Lab 5 starter os/src/disk.rs")
     return digest
 
 
@@ -66,13 +66,13 @@ def validate_b(row, k):
 def collect(out, scratch, kernel, fixture_binary, reps):
     mothers = {kind: scratch / f"{kind}.img" for kind in ("bulk", "hot")}
     for kind, image in mothers.items():
-        fs_lab4.fixture(fixture_binary, kind, image)
-    sector = fs_lab4.Image(mothers["hot"]).file("hot")[2][0]
+        fs_lab5.fixture(fixture_binary, kind, image)
+    sector = fs_lab5.Image(mothers["hot"]).file("hot")[2][0]
     disk = scratch / "run.img"
     a_rows, b_rows = [], []
     for rep in range(1, reps + 1):
         logs = out / "serial" / f"rep{rep:02d}"
-        ctx = fs_lab4.Evidence(logs / "a", fixture_path=fixture_binary, kernel=kernel, cargo_env=BUILD_ENV)
+        ctx = fs_lab5.Evidence(logs / "a", fixture_path=fixture_binary, kernel=kernel, cargo_env=BUILD_ENV)
         shutil.copyfile(mothers["bulk"], disk)
         a, reason = sample_a(ctx, disk, SEED)
         if reason or not a:
@@ -84,7 +84,7 @@ def collect(out, scratch, kernel, fixture_binary, reps):
 
         for k in READER_COUNTS:
             name = f"b-k{k}"
-            ctx = fs_lab4.Evidence(logs / name, fixture_path=fixture_binary, kernel=kernel, cargo_env=BUILD_ENV)
+            ctx = fs_lab5.Evidence(logs / name, fixture_path=fixture_binary, kernel=kernel, cargo_env=BUILD_ENV)
             shutil.copyfile(mothers["hot"], disk)
             b, reason = sample_b(ctx, disk, sector, k)
             if reason or not b:
@@ -92,32 +92,32 @@ def collect(out, scratch, kernel, fixture_binary, reps):
             validate_b(b, k)
             b_rows.append({**b, "rep": rep, "sector": sector, "log_dir": f"serial/rep{rep:02d}/{name}"})
             print(f"rep {rep}: K={k}, target physical reads={b['target_reads']}", flush=True)
-    return a_rows, b_rows, {kind: fs_lab4.sha256(image) for kind, image in mothers.items()}
+    return a_rows, b_rows, {kind: fs_lab5.sha256(image) for kind, image in mothers.items()}
 
 
 def build(out, reps):
     disk_digest = check_starter()
-    env = fs_lab4.environment()
+    env = fs_lab5.environment()
     if len(env["cpuset"]) != 1:
         raise ValueError("the official baseline must run on a single CPU")
     out.mkdir(parents=True, exist_ok=True)
     build_kernel(chapter=8, extra_env=BUILD_ENV)
-    fixture_binary = Path(fs_lab4.fixture_binary()).resolve()
-    with tempfile.TemporaryDirectory(prefix="lab4-baseline-") as name:
+    fixture_binary = Path(fs_lab5.fixture_binary()).resolve()
+    with tempfile.TemporaryDirectory(prefix="lab5-baseline-") as name:
         scratch = Path(name)
         kernel = scratch / f"{ARTIFACT}.bin"
         shutil.copyfile(KERNEL, kernel)
         a_rows, b_rows, fixtures = collect(out, scratch, kernel, fixture_binary, reps)
         report = {
             "format": 1,
-            "source": f"lab4@{UPSTREAM_START}",
+            "source": f"lab5@{UPSTREAM_START}",
             "source_commit": os.getenv("OJ_SOURCE_COMMIT") or git_commit(),
             "official_source_sha256": {"os/src/disk.rs": STARTER_DISK_SHA256},
             "compiled_source_sha256": {"os/src/disk.rs": disk_digest},
             "env": env,
-            "binary_sha256": fs_lab4.sha256(kernel),
-            "bootloader_sha256": fs_lab4.sha256(ROOT / "bootloader/rustsbi-qemu.bin"),
-            "fixture_binary_sha256": fs_lab4.sha256(fixture_binary),
+            "binary_sha256": fs_lab5.sha256(kernel),
+            "bootloader_sha256": fs_lab5.sha256(ROOT / "bootloader/rustsbi-qemu.bin"),
+            "fixture_binary_sha256": fs_lab5.sha256(fixture_binary),
             "fixture_sha256": fixtures,
             "qemu": qemu_command("<kernel>", "<disk>"),
             "build_env": BUILD_ENV,

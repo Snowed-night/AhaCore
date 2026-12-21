@@ -1,4 +1,4 @@
-"""Run the original Lab 4 probes or grade a single stage."""
+"""Run the original Lab 5 probes or grade a single stage."""
 import argparse
 import json
 import os
@@ -7,13 +7,13 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from fs_lab4 import Evidence, Image, fixture
-from lab4_samples import sample_a, sample_b
+from fs_lab5 import Evidence, Image, fixture
+from lab5_samples import sample_a, sample_b
 from qemu import build_kernel
 
 
 def legacy():
-    with TemporaryDirectory(prefix="lab4-legacy-") as temporary:
+    with TemporaryDirectory(prefix="lab5-legacy-") as temporary:
         root = Path(temporary)
         ctx = Evidence(root / "logs")
         counts = {}
@@ -55,7 +55,7 @@ def legacy():
 
 
 def main():
-    from grade_lab4 import ITEMS
+    from grade_lab5 import ITEMS
 
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
@@ -67,9 +67,9 @@ def main():
         legacy()
         return
     keys = [key for key in ITEMS if key.startswith(f"IO_STAGE{args.stage}.")]
-    with TemporaryDirectory(prefix="lab4-stage-") as temp:
+    with TemporaryDirectory(prefix="lab5-stage-") as temp:
         report = Path(temp) / "grade.json"
-        command = [sys.executable, "UTtests/grade_lab4.py", "--only", *keys, "--output", str(report)]
+        command = [sys.executable, "UTtests/grade_lab5.py", "--only", *keys, "--output", str(report)]
         if args.baseline_json:
             command += ["--baseline-json", args.baseline_json]
         subprocess.run(command, check=True)

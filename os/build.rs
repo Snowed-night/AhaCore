@@ -10,9 +10,9 @@ fn main() {
         println!("cargo:rustc-cfg=vm_fifo");
     }
     println!("cargo:rerun-if-env-changed=UTCORE_IO_MODE");
-    println!("cargo:rustc-check-cfg=cfg(lab4_advanced_mode)");
+    println!("cargo:rustc-check-cfg=cfg(lab5_advanced_mode)");
     if matches!(std::env::var("UTCORE_IO_MODE").as_deref(), Ok("B" | "C")) {
-        println!("cargo:rustc-cfg=lab4_advanced_mode");
+        println!("cargo:rustc-cfg=lab5_advanced_mode");
     }
     println!("cargo:rerun-if-changed=../user/src/");
     println!("cargo:rerun-if-changed={}", TARGET_PATH);

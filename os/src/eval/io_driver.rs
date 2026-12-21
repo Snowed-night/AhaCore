@@ -227,7 +227,7 @@ pub(crate) fn register() {
 pub(crate) fn is_test_image(elf: &[u8]) -> bool {
     [
         "ch5b_io_stage1", "ch5b_io_stage2", "ch5b_io_stage3",
-        "ch5b_lab4_perf", "ch5b_fs_read_after_write",
+        "ch5b_lab5_perf", "ch5b_fs_read_after_write",
     ].iter().any(|name| crate::loader::get_app_data_by_name(name)
         .is_some_and(|embedded| core::ptr::eq(embedded, elf)))
 }

@@ -7,8 +7,8 @@ extern crate user_lib;
 #[path = "../eval_abi.rs"]
 mod eval_abi;
 
-use eval_abi::lab4::*;
-use eval_abi::{case_selector, lab3_seed};
+use eval_abi::lab5::*;
+use eval_abi::{case_selector, lab4_seed};
 use user_lib::OpenFlags;
 
 fn interrupt_wait(seed: u32) -> Outcome {
@@ -109,5 +109,5 @@ fn main() -> i32 {
         b'4' => ("IO_STAGE1.I1C", restart_interleaved),
         _ => return report("IO_STAGE1", Err("unknown_case")),
     };
-    report(case, lab3_seed().and_then(run))
+    report(case, lab4_seed().and_then(run))
 }

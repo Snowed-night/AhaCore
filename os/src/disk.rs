@@ -1,7 +1,7 @@
 //! QEMU virt 的 legacy VirtIO 块设备。同步接口等待块传输或刷盘完成。
 
-#[cfg(lab4_advanced_mode)]
-compile_error!("UTCORE_IO_MODE=B/C require lab4_answer");
+#[cfg(lab5_advanced_mode)]
+compile_error!("UTCORE_IO_MODE=B/C require lab5_answer");
 
 use crate::{mm::KERNEL_SPACE, sync::UPSafeCell, task::{block_current_and_run_next, WaitQueue}};
 use alloc::{boxed::Box, collections::BTreeMap, sync::Arc};

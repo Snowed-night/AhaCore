@@ -1,4 +1,4 @@
-//! Trusted guest-side observation for the Lab 4 OJ ABI and inherited regressions.
+//! Trusted guest-side observation for the Lab 5 OJ ABI and inherited regressions.
 
 mod fault;
 mod feed;

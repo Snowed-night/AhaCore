@@ -7,8 +7,8 @@ extern crate user_lib;
 #[path = "../eval_abi.rs"]
 mod eval_abi;
 
-use eval_abi::lab4::*;
-use eval_abi::{case_selector, lab3_seed, IO_FAIL_BATCH_WRITE};
+use eval_abi::lab5::*;
+use eval_abi::{case_selector, lab4_seed, IO_FAIL_BATCH_WRITE};
 use user_lib::OpenFlags;
 
 const A: &str = "io_stage3.i3a";
@@ -84,5 +84,5 @@ fn main() -> i32 {
         b'6' => ("IO_STAGE3.I3B", restart_failed_batch),
         _ => return report("IO_STAGE3", Err("unknown_case")),
     };
-    report(case, lab3_seed().and_then(run))
+    report(case, lab4_seed().and_then(run))
 }

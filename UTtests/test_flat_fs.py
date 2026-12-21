@@ -1,4 +1,4 @@
-"""验证 Lab3 起始分支的文件描述符和同步块设备。"""
+"""验证 Lab4 起始分支的文件描述符和同步块设备。"""
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
