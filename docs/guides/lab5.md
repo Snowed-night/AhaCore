@@ -65,146 +65,139 @@ python3 UTtests/test_fs.py
 
 ### 第 1 关　请求排队与完成处理
 
-**功能**　让一批写请求按序入队，有空闲描述符时连续发布，空位不足时等完成中断后续发。
+#### 1.1 管理请求状态
 
-#### 1.1 记录一组请求的完成情况
-
-**修改文件**　`os/src/disk.rs`
-
-同组请求共用 `Completion`。`pending` 保存待发布请求，取代旧的描述符等待队列。
+**修改文件** `os/src/disk.rs`
 
 ```rust
-struct Completion {
-    read_id: Option<u32>, // 第 2 关加入，记录合并读取的块号
-    remaining: usize,
-    error: Option<IoError>,
-    data: Block,
-    waiter: WaitQueue,
+struct Driver {
+    pending,   // 新增：待发布请求的先进先出（FIFO）队列。
+    in_flight, // 已发布、待回收的请求，按 token 索引。
+    // 移除：等待描述符空位的 resource_wait。
 }
 
-type Request = (Box<BlockRequest>, Arc<UPSafeCell<Completion>>);
+struct Completion {
+    // 移除：仅保存单项结果的 result。
+    remaining, // 新增：该组尚未结束的请求数。
+    error,     // 新增：该组的首个错误。
+    data,      // 新增：读取结果。
+    waiter,    // 等待本组结果的线程队列。
+}
 
-// Driver 中的队列字段
-// pending: VecDeque<Request>
-// in_flight: BTreeMap<u16, Request>
-```
-
-第 1 关解除 B 模式编译限制并设为默认（或传 `UTCORE_IO_MODE=B`）；第 3 关再开放 C。`Disk::probe()` 初始化队列，启动阶段走轮询，开中断后单块请求也走 `submit()`。
-
-#### 1.2 提交请求并等待完成
-
-```rust
 impl Disk {
-    fn submit(
-        &self,
-        requests: impl Iterator<Item = Box<BlockRequest>>,
-        count: usize,
-        read_id: Option<u32>,
-    ) -> Result<Block, IoError> {
-        // 1. 建共享 Completion，整组入 pending 并调 pump()。
-        // 2. remaining 为 0 直接返回数据或首个错误；否则同借用内登记等待者，放借用后阻塞重查。
+    fn probe();    // 修改：初始化 pending。
+    fn transfer(); // 修改：中断模式下将单项请求交给 submit()。
+
+    // 新增：提交一组请求并等待结果。count 为请求数，read_id 为读合并使用的块号。
+    fn submit(requests, count, read_id) {
+        1. 创建完成状态，每个请求持有同一完成状态的句柄。
+        2. 将请求放入 pending，再调用 pump() 尝试发布。
+        3. 若 remaining 为 0，返回数据或首个错误。
+        4. 否则登记等待者，释放借用后阻塞。醒来后重查。
     }
 }
-
-fn write_blocks(&self, blocks: &[(u32, Block)]) -> Result<(), IoError> {
-    // 1. 空批次直接返回；启动阶段和 A 模式逐块写并等待。
-    // 2. 其余模式整批生成写请求交给 submit()，等整组结束返回结果。
-}
 ```
 
-#### 1.3 发布请求与处理中断
+#### 1.2 发布与回收
+
+**修改文件** `os/src/disk.rs`
 
 ```rust
 impl Driver {
-    fn pump(&mut self) {
-        // 1. 队首所需描述符不够就保留，等中断回收。
-        // 2. 够用则发布并按 token 登记在途（本关逐项通知）；失败交 finish()，继续看队首。
+    // 新增：按描述符余量发布队首请求。
+    fn pump() {
+        1. 用 available_descriptors() 取得空位数，用 descriptors() 取得队首请求所需的描述符数。
+        2. 空位不足时保留队首，由完成处理回收描述符后再尝试。
+        3. 空位足够时取出队首并调用 publish()。成功后按 token 纳入 in_flight。
+        4. 发布失败时调用 finish()。发布成功的请求须在本次返回前通知设备。
     }
+
+    fn finish(completion, result); // 新增：记录结果，扣减 remaining，为 0 时唤醒等待者。
 }
 
 impl Disk {
-    fn complete(&self) {
-        // 1. 确认中断，循环取已完成 token，从 in_flight 取出交 finish()；最后再调 pump()。
+    // 修改：完成项回收后继续发布排队请求。
+    fn complete() {
+        1. 确认设备中断，循环调用 pop_used() 回收完成项。
+        2. 按 token 取出请求，调用 finish() 更新该组状态。
+        3. 处理完当前完成项后调用 pump()。
     }
 }
 ```
 
-`finish()` 记数据或首错并减 `remaining`，归零后唤醒等待者。
+队列有 16 个描述符。普通单块写占用 3 个，空队列可同时发布 5 项。检查第 6 项是否等待描述符回收后继续提交。
 
-**提示**　空队列最多同发 5 个单块写请求；若始终仅 1 项在途，检查 `write_blocks()` 是否仍在逐块等。已发 `BlockRequest` 回收 `token` 前须固定原址。
+### 第 2 关　同一块的并发读取合并
 
-### 第 2 关　同一盘块的并发读取合并
-
-**功能**　合并同块并发读，保证读失败时所有读者都能醒来，写成功后的读取能拿到新值。
-
-#### 2.1 按块号查找读请求
-
-**修改文件**　`os/src/disk.rs`
-
-`reads` 按块号登记进行中的读请求（值为 `Completion` 引用）；`UTCORE_IO_COALESCE=0` 保留关闭对照。
+**修改文件** `os/src/disk.rs`
 
 ```rust
-fn read_block(&self, id: u32, dst: &mut Block) -> Result<(), IoError> {
-    // 1. 启动阶段走轮询路径。
-    // 2. 开中断后构造单块读请求，传 Some(id) 给 submit()。
-    // 3. 成功写入 dst，失败原样返回错误。
+struct Completion {
+    read_id, // 新增：同块读取的块号，其他请求为 None。
 }
 
-// submit() 增量（接第 1 关）
-// 1. 开启合并且 reads 已有该块登记时，复用 Completion 并直接等待。
-// 2. 否则新建 Completion、登记进 reads，再按第 1 关入队并调 pump()。
-```
+struct Driver {
+    reads, // 新增：按块号登记正在处理的读请求及其完成状态。
+}
 
-写请求入队时撤销该块旧读登记。
+impl BlockIo for Disk {
+    fn read_block(id, dst); // 修改：中断模式下将读请求和块号 id 交给 submit()。
+}
 
-**测试提示**　`UTCORE_IO_TEST=1` 或 `fail` 时，首读者登记后发布前放借用并让出一次 CPU；`fail` 在 `complete()` 中将读结果改为设备错误。
+impl Disk {
+    // 修改：同一块的并发读共用完成状态。
+    fn submit(requests, count, read_id) {
+        1. read_id 为待读块号。已有登记时取得其完成状态，跳到第 3 步。
+        2. 首个读者先登记到 reads，再将请求加入 pending 并尝试发布。同块写请求入队时移除旧读登记。
+        3. 等待读取结束。所有读者都从同一个完成状态取得数据或错误。
+    }
 
-#### 2.2 写入完成与读登记的撤销
+    fn complete(); // 修改：写请求完成时再次移除同块的读登记。
+}
 
-写请求完成时，`complete()` 再撤销一次同块读登记。
-
-```rust
-fn finish(&mut self, completion: &Arc<UPSafeCell<Completion>>, result: Result<Block, IoError>) {
-    // 1. 记结果并减 remaining，未结束先返回。
-    // 2. 仅当读登记仍指向本 Completion 时删除（防误删新读者）。
-    // 3. 结束时无论成败唤醒所有等待者。
+impl Driver {
+    fn finish(); // 修改：读请求完成时，只清除仍指向本次完成状态的登记，再唤醒所有等待者。
 }
 ```
 
-**提示**　勿用 `result.take()` 取走共用结果，否则后醒读者拿不到。
+用两个线程读取同一未缓存块，检查只发布了一次读请求。注入错误后，两个线程都应收到错误。
 
 ### 第 3 关　批量写入与通知合并
 
-**功能**　同一轮发布的请求只通知一次。批内出错时，取消尚未发布的同组请求，等已发布项回收后报错。
-
-#### 3.1 合并设备通知
-
-**修改文件**　`os/src/disk.rs`
-
-默认切到 C 模式；保留 A、B 供 `UTCORE_IO_MODE` 对照。
-
-| 模式 | 提交方式 | 通知设备的时机 |
-| --- | --- | --- |
-| A | 逐块写入，写完一块再发下一块 | 每发布一项通知一次 |
-| B | 整批入队，允许多项在途 | 每发布一项通知一次 |
-| C | 整批入队，允许多项在途 | 本轮发布结束后统一通知一次 |
-
-`pump()` 统计本轮成功发布数；C 模式只要发出过请求，本轮结束时统一通知一次（部分发布也须通知，否则设备收不到信号）。
-
-#### 3.2 处理批内错误
+**修改文件** `os/src/disk.rs`
 
 ```rust
-// 批内首错增量：从 pending 移除同组未发项并从 remaining 扣除；
-// 已发项仍等中断回收，remaining 归零时清理登记并唤醒。
+impl BlockIo for Disk {
+    // 修改：同一事务阶段的写请求合成一组。
+    fn write_blocks(blocks) {
+        1. 空批次直接返回。中断尚未启用或采用 A 模式时逐块写入并等待。
+        2. 其余模式将各块写请求交给 submit()，整组结束后返回。
+    }
+}
+
+impl Driver {
+    // 修改：按模式决定设备通知时机。
+    fn pump() {
+        1. B 模式每发布一项就通知一次设备。
+        2. C 模式尽量发布当前描述符能容纳的请求，再统一通知一次。
+        3. 描述符不足时，先通知本轮已发布的请求，再等回收后继续发布。
+    }
+
+    // 修改：处理批次内第一个失败的请求。
+    fn finish(completion, result) {
+        4. 记录首个错误，移除 pending 中同组的未发布项，并更新 remaining。
+        5. 等待已发布项全部完成并回收后，唤醒等待者，由 submit() 返回错误。
+    }
+}
 ```
 
-**提示**　只合并同一阶段内的通知，保留 Lab4 [日志提交](https://github.com/Snowed-night/AhaCore/blob/487d7def30637cd991cc7d701cd25b669a6897f5/easy-fs/src/journal.rs#L39)的四次 `flush()` 次序。
+本批完成后，文件系统调用 `flush()` 刷盘，再进入下一事务阶段。
 
-### 第 4 关　多盘接入与测例运行（选做）
+### 第 4 关　混合读写负载下的 I/O 调度（选做）
 
-**功能**　分别接入交换盘、文件系统工作盘和测试镜像，文件系统只探测工作盘。
+**问题**　一个线程连续提交多批写请求，另一个线程只等待读取一个无关盘块。第 3 关合并了设备通知，读请求为什么仍可能等待很久？
 
-**自测**　在独立工作盘上验证写入和读回。按[测例运行说明](https://github.com/Snowed-night/AhaCore/tree/oscomp-rv64-lab5/oscomp#运行与评分)准备镜像和依赖，再比较同一组 RV64 测例在补齐依赖前后的串口输出。
+**思路**　尝试为读请求保留部分描述符，或让等待过久的请求优先发布。结合同块读合并和 Lab4 的四次刷盘，哪些请求可以提前？若读请求不断到达，怎样避免写请求长期等待？
 
 ## 五、实验测试
 
@@ -263,5 +256,3 @@ python3 UTtests/grade_lab5.py
 - [os/src/trap/mod.rs](https://github.com/Snowed-night/AhaCore/blob/487d7def30637cd991cc7d701cd25b669a6897f5/os/src/trap/mod.rs#L112)（设备中断入口） · [third_party/virtio-drivers/src/blk.rs](https://github.com/Snowed-night/AhaCore/blob/487d7def30637cd991cc7d701cd25b669a6897f5/third_party/virtio-drivers/src/blk.rs#L264)（VirtIO 描述符链与设备通知） · [UTtests/lab4_samples.py](https://github.com/Snowed-night/AhaCore/blob/487d7def30637cd991cc7d701cd25b669a6897f5/UTtests/lab4_samples.py#L83)（批量写入与并发读负载）
 
 本指导书基于 [rCore-Tutorial-Guide 第五章练习](https://learningos.cn/rCore-Tutorial-Guide/chapter5/4exercise.html)，并参考了 *周旭、刘真《计算机操作系统（第二版）》*。
-
-选做参考代码见 [oscomp-rv64-lab5 分支的块设备驱动](https://github.com/Snowed-night/AhaCore/blob/oscomp-rv64-lab5/os/src/disk.rs) 和 [测例运行目录](https://github.com/Snowed-night/AhaCore/tree/oscomp-rv64-lab5/oscomp)。

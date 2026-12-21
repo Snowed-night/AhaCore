@@ -74,161 +74,325 @@ python3 UTtests/test_flat_fs.py
 
 ### 第 1 关　多级目录
 
-**功能**　在各级目录创建文件或子目录，支持切换当前目录和逐级查找路径。
+#### 1.1 路径查找与目录创建
 
-#### 1.1 逐级路径解析与目录创建
-
-**修改文件**　`easy-fs/src/durable.rs`
+**修改文件** `easy-fs/src/durable.rs`
 
 ```rust
 impl DurableFs {
-    pub fn lookup(&self, cwd: u32, path: &str) -> Result<u32, IoError> {
-        // 1. 拒空路径；绝对从根、相对从 cwd 出发。
-        // 2. 逐段确认是目录，处理 . 和 ..（根的 .. 为根）。
-        // 3. 末尾带 / 时要求目标为目录。
+    // 移除：只在根目录查找单个文件名的限制。
+    // 修改：按路径分量逐级查找。
+    fn lookup(cwd, path) {
+        1. 绝对路径从根目录开始，相对路径从 cwd 开始。
+        2. 跳过空分量。每次查找前确认当前索引节点是目录。
+        3. 遇到 . 留在原目录，根目录的 .. 仍指向根目录。其余分量在当前目录中查找。
+        4. 路径以 / 结尾时，要求最终节点为目录。返回找到的索引节点号。
     }
 
-    pub fn create(&mut self, parent: u32, name: &str, dir: bool) -> Result<u32, IoError> {
-        // 1. 校验名称、父节点类型及重名。
-        // 2. 分配 inode；目录须写入 . 和 ..。
-        // 3. 新节点与父目录改动同次提交。
+    // 修改：允许在指定父目录下创建子目录，dir 表示是否创建目录。
+    fn create(parent, name, dir) {
+        1. 检查名称是否合法，以及父目录是否已有同名项。
+        2. 分配索引节点。创建目录时写入指向自身的 . 和指向父目录的 ..。
+        3. 将新节点和父目录项的改动放入同一批暂存块，再提交。
     }
 }
 ```
 
-#### 1.2 创建目录与切换当前工作目录
+#### 1.2 接入目录操作
 
-**修改文件**　`os/src/fs/durable.rs`
-
-[mkdirat / chdir](https://github.com/Snowed-night/AhaCore/blob/2f4136b81df612390c21c2ebb45b70aeeb31eeee/os/src/syscall/mod.rs#L109) 已分发。补全 [mkdir() 和 chdir()](https://github.com/Snowed-night/AhaCore/blob/2f4136b81df612390c21c2ebb45b70aeeb31eeee/os/src/fs/durable.rs#L115)，沿用 `parent_name()` 与读写锁：
+**修改文件** `os/src/fs/durable.rs`
 
 ```rust
-pub(crate) fn mkdir(addr: usize) -> isize {
-    // 1. 读路径并拆出父路径和末级名称。
-    // 2. 写锁下查找父目录并创建子目录，成功返回 0，失败返回 -1。
-}
-
-pub(crate) fn chdir(addr: usize) -> isize {
-    // 1. 读路径，读锁下查找目标并确认是目录。
-    // 2. 成功后更新 cwd；失败保留原 cwd 并返回 -1。
-}
+fn mkdir(addr); // 修改：拆分父路径和名称，持写锁查找父目录并创建子目录。
+fn chdir(addr); // 修改：查找目标，确认是目录后更新 cwd。
 ```
+
+检查绝对路径、相对路径、`.`、`..` 和多级目录。
 
 ### 第 2 关　LRU 块缓存
 
-**功能**　缓存仍为 16 块，改为淘汰最久未访问的盘块。
-
-#### 2.1 命中更新缓存顺序
-
-**修改文件**　`easy-fs/src/durable.rs`
-
-改 `read_block()` 命中分支，沿用 `remember()`；解除 `os/src/main.rs` 中 `FS_CACHE=lru` 的限制，默认 LRU，保留 FIFO 对照。
+**修改文件** `easy-fs/src/durable.rs`
 
 ```rust
-fn read_block(&self, changes: &Changes, id: u32) -> Result<Block, IoError> {
-    // 1. 先查事务暂存块。
-    // 2. 命中时同一次加锁内移到队尾（FIFO 对照保留原位）。
-    // 3. 未命中先放锁再读盘，成功后调 remember()。
+// cache 为块缓存队列，队首最久未访问，队尾最近访问。
+impl DurableFs {
+    // 移除：缓存命中时保留原队列位置的处理。
+    // 修改：使读取命中的块成为最近访问项。changes 保存暂存块，id 为块号。
+    fn read_block(changes, id) {
+        1. 先按 id 查找 changes。
+        2. 命中缓存时把该项移到队尾，返回块数据。
+        3. 未命中时释放缓存锁，读取设备，再用 remember() 加入缓存。
+    }
+
+    fn remember(id, block); // 沿用：更新或加入缓存，容量满时淘汰队首。
 }
 ```
 
-### 第 3 关　物理重做日志与崩溃恢复
+填满 16 项缓存后再读队首，然后读取新块。原队首应保留，原第二项应被淘汰。
 
-**功能**　先记录整批修改，再写目标块。重新挂载时用提交头判断是否要重放。
+### 第 3 关　日志提交与恢复
 
-#### 3.1 实现物理重做日志模块
+#### 3.1 写入和重放日志
 
-**新增文件**　`easy-fs/src/journal.rs`　**修改文件**　`easy-fs/src/lib.rs`
-
-日志区起于 `layout.end`：首块存魔数 `0x3154_5557`、块数和目标块号，后接最多 24 槽；初始化清空提交头并刷盘。在 `lib.rs` 导出日志类型与 `LOG_CAPACITY`。
+**新增文件** `easy-fs/src/journal.rs`
 
 ```rust
-pub struct Journal {
-    start: u32, // 提交头块号
+const LOG_CAPACITY = 24; // 新增：提交头之后可存放的日志数据块数。
+
+struct Journal {
+    start, // 新增：日志起始块号，该块存放提交头。
 }
 
-pub enum CommitError {
-    BeforeCommit(IoError),
-    NeedsRecovery(IoError),
+// 新增：区分提交头尚未写入和需要恢复的错误。
+enum CommitError {
+    BeforeCommit,  // 目标块仍保留旧数据。
+    NeedsRecovery, // 提交头可能已持久化，须在重新挂载时检查。
 }
 
 impl Journal {
-    pub fn commit(&self, dev: &dyn BlockIo, changed: &[(u32, Block)]) -> Result<(), CommitError> {
-        // 1. 空批次直接返回；校验块数、目标块号和重复项。
-        // 2. 写日志槽并刷盘（失败返回 BeforeCommit）。
-        // 3. 依次写提交头、目标块、清提交头，每步刷盘（失败返回 NeedsRecovery）。
+    fn new(start);  // 新增：记录日志起始块。
+    fn initialize(); // 新增：清零提交头并刷盘。
+
+    // 新增：按顺序持久化一批已经暂存的块。
+    fn commit(changed) {
+        1. 空批次直接成功。检查块数、目标块号和重复项，再生成提交头。
+        2. 用 write_blocks() 写日志数据，再调用 flush()。
+        3. 写入含标识、块数和目标块号的提交头，再刷盘。
+        4. 用 write_blocks() 写目标块，再刷盘。
+        5. 清零提交头并刷盘。第 3 步起的错误按 NeedsRecovery 返回。
     }
 
-    pub fn recover(&self, dev: &dyn BlockIo) -> Result<bool, IoError> {
-        // 1. 读提交头，全零返回 Ok(false)。
-        // 2. 校验魔数、块数与目标块号（拒重复），读齐槽后写回目标块并刷盘。
-        // 3. 清提交头并刷盘，返回 Ok(true)。
+    // 新增：挂载时恢复已提交的事务。
+    fn recover() {
+        6. 读取提交头。全零时无需恢复，格式或目标块号无效时返回错误。
+        7. 读取日志数据，按提交头记录的块号写回目标块，再刷盘。
+        8. 清零提交头并刷盘。恢复期间再次中断时，下次挂载可以重放。
     }
 }
 ```
 
-#### 3.2 接入日志提交与挂载恢复
+**修改文件** `easy-fs/src/lib.rs`
 
-**修改文件**　`easy-fs/src/durable.rs`
+```rust
+mod journal; // 新增：接入日志模块。
+// 移除：原 LOG_CAPACITY 常量。
+// 新增：从 journal 导出 Journal、CommitError 和 LOG_CAPACITY。
+```
 
-`DurableFs` 增 `journal` 与 `recovery_required`；`mount()` 从 `layout.end` 恢复成功后才开放访问。提交成功更新缓存；`BeforeCommit` 直接报错，`NeedsRecovery` 清缓存并使后续读写返回 `IoError::RecoveryRequired`，直到重新挂载。
+#### 3.2 接入文件系统
 
-完成后解除 `os/src/main.rs` 中 `FS_WAL=on` 的限制，默认启用日志，保留 `FS_WAL=off` 对照。
+**修改文件** `easy-fs/src/durable.rs`
+
+```rust
+struct DurableFs {
+    journal,           // 新增：重做日志。
+    recovery_required, // 新增：本次挂载是否已遇到必须恢复的错误。
+}
+
+impl DurableFs {
+    fn mount();      // 修改：按数据区末尾定位日志，在挂载时先恢复。
+    fn read_block(); // 修改：需要恢复时返回 RecoveryRequired。
+
+    // 修改：由日志提交暂存块。
+    fn commit(changes) {
+        1. 将按块号保存的暂存块交给 Journal::commit()。
+        2. 成功时用新数据更新缓存。
+        3. 返回 BeforeCommit 时丢弃暂存块。
+        4. 返回 NeedsRecovery 时设置恢复标记、清空缓存并返回 RecoveryRequired。
+    }
+}
+```
 
 ### 第 4 关　文件系统功能扩展（选做）
 
-**功能**　硬链接与符号链接、顺序预读和批量事务可分别选做。
-
-**自测**　运行 `python3 UTtests/grade_lab4.py --only EXT4.E1` 检查文件链接。顺序预读和批量事务分别把参数改为 `EXT4.E2`、`EXT4.E3`。文件链接的重启读回也可用 `python3 UTtests/test_fs.py --extensions` 检查。
-
-可先思考：为 `record` 建硬链接 `saved` 和符号链接 `latest` 后删除 `record`，通过 `saved` 仍可读数据，而打开 `latest` 会失败。
-
-![硬链接与符号链接的结构差异](../assets/03-hard-vs-symlink.svg)
-
-*图 3　硬链接共享同一索引节点，符号链接通过独立 inode 按路径名间接引用目标。*
-
 #### 4.1 硬链接与符号链接
 
-**新增文件**　`easy-fs/src/durable/links.rs`
-
-**修改文件**　`easy-fs/src/layout.rs`、`easy-fs/src/durable.rs`、`os/src/fs/mod.rs`、`os/src/fs/durable.rs`、`os/src/syscall/fs.rs`
-
-实现 `link()`、`symlink()` 和 `unlink()`。硬链接共享索引节点，符号链接保存目标路径，解析时最多跟随 16 次。用 `pin_file()` 和 `reap_closed()` 管理打开引用，在最后一个链接和打开引用都释放后回收文件。旧格式索引节点仍能读取。
-
-#### 4.2 顺序访问预读
-
-**新增文件**　`easy-fs/src/read_ahead.rs`
-
-**修改文件**　`easy-fs/src/lib.rs`、`os/src/fs/durable.rs`
-
-用 `FileCursor` 记录文件偏移和预读状态。读满缓冲区并顺序跨入新块时，预读下一逻辑块。
-
-#### 4.3 批量事务提交
-
-**新增文件**　`easy-fs/src/durable/transactions.rs`
-
-**修改文件**　`easy-fs/src/durable.rs`、`os/src/fs/durable.rs`
-
-让多个写者共用一次日志提交。通过 `mount_with_yield()` 接入让出 CPU 的函数，由 `transaction()` 组织批次。
+**修改文件** `easy-fs/src/layout.rs`
 
 ```rust
-pub(super) fn transaction<R>(
-    &self,
-    prepare: impl Fn(&mut Changes) -> Result<R, IoError>,
-) -> Result<R, IoError> {
-    // 1. 从快照准备修改。需要恢复时返回错误，快照失效时重试。
-    // 2. 合并可放入同一日志的盘块。超出容量时先提交已有批次。
-    // 3. 首个写者释放锁后让出一次 CPU，再由一个写者提交，全组共享结果。
+enum DiskInodeType {
+    Symlink, // 新增：符号链接。
+}
+
+struct DiskInode {
+    // 移除：原类型字段 type_。
+    kind,            // 新增：低 8 位保存节点类型。
+    links_minus_one, // 新增：高 24 位保存链接数减一。
 }
 ```
 
-**提示**　读盘返回后，确认批次未在提交且版本未变化，再更新缓存。提交失败按第 3 关处理。
+**修改文件** `easy-fs/src/durable.rs`
 
-### 第 5 关　Linux 文件接口与稀疏大文件（选做）
+```rust
+mod links; // 新增：接入路径查找和链接管理。
 
-**功能**　支持按目录描述符访问文件、改名和截断，检查目录搜索权限。用三级索引支持稀疏大文件，只为实际写入的数据分配盘块。
+struct Inode {
+    kind,  // 修改：记录文件、目录或符号链接。
+    links, // 新增：指向当前索引节点的硬链接数。
+}
 
-**自测**　在参考分支运行 `cargo test --manifest-path easy-fs/Cargo.toml --test linux`，检查 64 MiB 偏移写入、空洞读零、重新挂载与截断回收。目录权限另用不同有效身份访问同一路径验证。
+impl DurableFs {
+    fn inode();     // 修改：从类型字中取出节点类型和链接数。
+    fn put_inode(); // 修改：将节点类型和链接数写回同一字段。
+    fn mount();     // 修改：日志恢复后调用 recover_unlinked() 回收无链接的文件。
+}
+```
+
+**新增文件** `easy-fs/src/durable/links.rs`
+
+```rust
+const MAX_FOLLOWS = 16; // 新增：单次路径解析最多跟随 16 次符号链接。
+
+impl DurableFs {
+    // 修改：将原路径查找移入本文件，支持符号链接。
+    fn path_end(cwd, path, follow_last) {
+        1. 逐级查找路径。末级为符号链接、路径不以 / 结尾且 follow_last 为 false 时，保留链接本身。
+        2. 读取目标路径。绝对目标从根目录开始，相对目标从链接所在目录开始。
+        3. 将目标路径分量放到剩余分量之前继续查找，超过 MAX_FOLLOWS 时返回错误。
+    }
+
+    fn open_or_create(); // 新增：跟随末级符号链接，目标不存在时在目标目录创建文件。
+    fn link();           // 新增：拒绝目录，在同一事务中添加目录项并增加链接数。
+    fn symlink();        // 新增：分配独立索引节点，写入长度为 1～255 字节的目标路径。
+    fn pin_file();       // 新增：返回打开文件的引用句柄，登记对应的弱引用。
+
+    // 新增：删除目录项并更新链接数。
+    fn unlink(parent, name) {
+        4. 查找目录项，拒绝删除目录。
+        5. 在同一事务中清空目录项，将链接数减一。
+        6. 提交成功且链接数为 0 时登记待回收节点，再调用 reap_closed()。
+    }
+
+    fn reap_closed();      // 新增：回收已无打开引用的零链接文件，每笔事务最多释放 8 个数据块。
+    fn recover_unlinked(); // 新增：重启后检查已分配的索引节点，回收零链接文件。
+}
+```
+
+**修改文件** `os/src/fs/mod.rs`
+
+```rust
+trait File {
+    fn is_disk_file(); // 新增：默认返回 false，磁盘文件返回 true。
+}
+```
+
+**修改文件** `os/src/fs/durable.rs`
+
+```rust
+struct OpenFile {
+    _pin, // 新增：保存 pin_file() 返回的句柄。
+}
+
+fn open();        // 修改：在同一次加锁期间完成路径查找和 pin_file()。
+fn add_link();    // 修改：按链接类型调用 link() 或 symlink()。
+fn unlink();      // 修改：解析父目录和文件名，调用文件系统的 unlink()。
+fn reap_closed(); // 修改：调用文件系统的 reap_closed()。
+```
+
+**修改文件** `os/src/syscall/fs.rs`
+
+```rust
+fn sys_close(); // 修改：释放磁盘文件句柄后调用 reap_closed()。
+```
+
+#### 4.2 顺序访问预读
+
+**新增文件** `easy-fs/src/read_ahead.rs`
+
+```rust
+struct ReadAhead {
+    previous_end, // 新增：上次读取结束处的文件偏移。
+}
+
+impl ReadAhead {
+    // 新增：顺序跨块读取时预读下一逻辑块。
+    fn read_at() {
+        1. 调用文件系统的 read_at()。读到文件末尾时返回 0。
+        2. 更新 previous_end，判断本次是否跨块，或紧接上次末尾进入新块。
+        3. 顺序跨块且读满缓冲区时，按下一逻辑块的起始偏移预读一个字节。
+        4. 忽略预读错误，返回本次实际读取的字节数。
+    }
+}
+```
+
+**修改文件** `easy-fs/src/lib.rs`
+
+```rust
+mod read_ahead; // 新增：接入预读模块，导出 ReadAhead。
+```
+
+**修改文件** `os/src/fs/durable.rs`
+
+```rust
+struct FileCursor {
+    offset,     // 新增：当前文件偏移。
+    read_ahead, // 新增：当前打开文件的预读状态。
+}
+
+struct OpenFile {
+    cursor, // 修改：用 FileCursor 统一管理偏移和预读状态。
+}
+
+fn read(); // 修改：调用 read_ahead.read_at()，按实际读出长度推进偏移。
+```
+
+#### 4.3 批量事务提交
+
+**修改文件** `easy-fs/src/durable.rs`
+
+```rust
+mod transactions; // 新增：将缓存读取与事务处理移入该模块。
+
+struct DurableFs {
+    writers,    // 新增：当前事务组 WriteGroup。
+    yield_task, // 新增：让出 CPU 的函数。
+    // 移除：原 recovery_required 字段，改由 WriteGroup 保存。
+}
+
+impl DurableFs {
+    fn mount_with_yield(); // 新增：挂载并恢复日志，保存 yield_task。
+    fn write_at();         // 修改：通过 transaction() 提交文件修改。
+}
+```
+
+**新增文件** `easy-fs/src/durable/transactions.rs`
+
+```rust
+struct WriteGroup {
+    epoch,             // 新增：每批提交结束后递增的版本号。
+    pending,           // 新增：本批待写入的块，按块号合并。
+    ticket,            // 新增：同一批写者共用的提交结果句柄。
+    committing,        // 新增：是否正在提交。
+    recovery_required, // 新增：是否需要重新挂载并恢复日志。
+}
+
+impl DurableFs {
+    // 新增：合并同一批次的写入。
+    fn transaction(prepare) {
+        1. 取得写快照，调用 prepare() 生成本次修改。
+        2. 正在提交、版本变化或读写的块已被其他写者修改时，重新准备。
+        3. 合并后超过 LOG_CAPACITY 时，先提交当前批次，再重试。
+        4. 合并待写块并取得 ticket。首个写者释放锁后主动让出一次 CPU。
+        5. 调用 finish_group()，等待本批提交完成。
+    }
+
+    // 修改：将原 commit() 改为按批次提交。
+    fn finish_group(ticket) {
+        6. 由一个写者取出本批修改，释放锁后调用 Journal::commit()。
+        7. 其余写者释放锁并让出 CPU，等待同一份结果。
+        8. 成功时更新缓存，失败时按第 3 关的规则处理。
+        9. 将结果写入 ticket，递增版本号并结束本批提交。
+    }
+
+    fn read_view(); // 新增：读取期间发生提交时重试，保证读取同一已提交版本。
+}
+```
+
+**修改文件** `os/src/fs/durable.rs`
+
+```rust
+fn write(); // 修改：在文件系统读锁下调用 write_at()，允许不同文件的写入合并提交。
+```
 
 ## 五、实验测试
 
@@ -283,5 +447,3 @@ python3 UTtests/grade_lab4.py
 - [OSTEP 第 42 章：崩溃一致性：FSCK 与日志](https://pages.cs.wisc.edu/~remzi/OSTEP/file-journaling.pdf)
 
 本指导书基于 [rCore-Tutorial-Guide 第五章练习](https://learningos.cn/rCore-Tutorial-Guide/chapter5/4exercise.html)，并参考了 *周旭、刘真《计算机操作系统（第二版）》*。
-
-第 4 关和第 5 关的参考代码分别见 [lab4_answer 分支的 easy-fs/src 目录](https://github.com/Snowed-night/AhaCore/tree/lab4_answer/easy-fs/src) 和 [oscomp-rv64-lab5 分支的 easy-fs/src 目录](https://github.com/Snowed-night/AhaCore/tree/oscomp-rv64-lab5/easy-fs/src)。
