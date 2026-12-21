@@ -1,4 +1,4 @@
-"""Measure the Lab 4 I/O configurations and regenerate plots from the raw CSV."""
+"""Measure the Lab 5 I/O configurations and regenerate plots from the raw CSV."""
 
 import argparse
 from collections import Counter, defaultdict
@@ -33,8 +33,8 @@ MEASURES = {
     "C": ("compute_steps", "irq_pct_x100", "virtio_max_in_flight", "virtio_desc_backpressure_cnt",
           "elapsed_us"),
 }
-RAW_NAME = "lab4_raw.csv"
-MANIFEST_NAME = "lab4_manifest.json"
+RAW_NAME = "lab5_raw.csv"
+MANIFEST_NAME = "lab5_manifest.json"
 
 
 def write_json(path, value):
@@ -133,7 +133,7 @@ def for_config(config):
 
 
 def build_kernels(scratch):
-    import fs_lab4
+    import fs_lab5
     from qemu import ROOT, build_kernel
 
     built = {}
@@ -149,7 +149,7 @@ def build_kernels(scratch):
         try:
             build_kernel(chapter=8, extra_env=build_env)
             shutil.copyfile(ROOT / "os/target/riscv64gc-unknown-none-elf/release/os.bin", kernel)
-            digest = fs_lab4.sha256(kernel)
+            digest = fs_lab5.sha256(kernel)
             if digest in digests:
                 raise ValueError("identical kernels for different configurations")
             digests.add(digest)
@@ -177,8 +177,8 @@ def validate_sample(row, scenario, config, k):
 
 
 def point(out, scratch, config, rep, seed, scenario, k, build, fixtures, fixture_binary, env):
-    from fs_lab4 import Evidence
-    from lab4_samples import sample_a, sample_b, sample_c
+    from fs_lab5 import Evidence
+    from lab5_samples import sample_a, sample_b, sample_c
 
     fixture = fixtures[FIXTURES[scenario]]
     name = f"serial/rep{rep:02d}/{config}/{scenario.lower()}"
@@ -218,14 +218,14 @@ def point(out, scratch, config, rep, seed, scenario, k, build, fixtures, fixture
 
 
 def collect(out, reps, seed):
-    import fs_lab4
+    import fs_lab5
     from gradelib import git_commit, git_dirty
     from qemu import ROOT, qemu_command
 
-    env = fs_lab4.environment()
+    env = fs_lab5.environment()
     if len(env["cpuset"]) != 1:
-        raise ValueError("run Lab 4 benchmarking on a single CPU (taskset or a container cpuset)")
-    fixture_binary = Path(fs_lab4.fixture_binary()).resolve()
+        raise ValueError("run Lab 5 benchmarking on a single CPU (taskset or a container cpuset)")
+    fixture_binary = Path(fs_lab5.fixture_binary()).resolve()
     manifest = {
         "format": 1,
         "git_commit": os.getenv("OJ_SOURCE_COMMIT") or git_commit(),
@@ -234,22 +234,22 @@ def collect(out, reps, seed):
         "reps": reps,
         "seed": seed,
         "qemu": qemu_command("<kernel>", "<disk>"),
-        "bootloader_sha256": fs_lab4.sha256(ROOT / "bootloader/rustsbi-qemu.bin"),
-        "disk_source_sha256": fs_lab4.sha256(ROOT / "os/src/disk.rs"),
-        "fixture_binary_sha256": fs_lab4.sha256(fixture_binary),
+        "bootloader_sha256": fs_lab5.sha256(ROOT / "bootloader/rustsbi-qemu.bin"),
+        "disk_source_sha256": fs_lab5.sha256(ROOT / "os/src/disk.rs"),
+        "fixture_binary_sha256": fs_lab5.sha256(fixture_binary),
         "no_coalesce_control": {"mode": "C", "build_env": "UTCORE_IO_COALESCE=0"},
         "runs": [],
     }
     rows = []
-    with tempfile.TemporaryDirectory(prefix="lab4-bench-") as name:
+    with tempfile.TemporaryDirectory(prefix="lab5-bench-") as name:
         scratch = Path(name)
         fixtures = {}
         for kind in FIXTURES.values():
             disk = scratch / f"{kind}.img"
-            fs_lab4.fixture(fixture_binary, kind, disk)
-            fixtures[kind] = {"path": disk, "sha256": fs_lab4.sha256(disk)}
+            fs_lab5.fixture(fixture_binary, kind, disk)
+            fixtures[kind] = {"path": disk, "sha256": fs_lab5.sha256(disk)}
             if kind in ("hot", "mixed"):
-                fixtures[kind]["sector"] = fs_lab4.Image(disk).file("hot")[2][0]
+                fixtures[kind]["sector"] = fs_lab5.Image(disk).file("hot")[2][0]
         manifest["fixture_sha256"] = {kind: fixture["sha256"] for kind, fixture in fixtures.items()}
         manifest["target_sectors"] = {kind: fixture["sector"] for kind, fixture in fixtures.items()
                                       if "sector" in fixture}
@@ -396,8 +396,8 @@ def main():
         result = summarize(rows)
         status = Counter(row["status"] for row in rows)
         reductions = read_reduction(result)
-        write_csv(out / "lab4_summary.csv", result, SUMMARY_FIELDS)
-        write_json(out / "lab4_summary.json", {"format": 1, "status": dict(status),
+        write_csv(out / "lab5_summary.csv", result, SUMMARY_FIELDS)
+        write_json(out / "lab5_summary.json", {"format": 1, "status": dict(status),
                                              "read_coalesce_reduction_pct": reductions,
                                              "manifest": manifest, "statistics": result})
         if args.plot or args.from_raw:

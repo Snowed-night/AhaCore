@@ -1,4 +1,4 @@
-"""Require each Lab 4 driver variant to fail for its targeted device mechanism."""
+"""Require each Lab 5 driver variant to fail for its targeted device mechanism."""
 
 import argparse
 import difflib
@@ -11,8 +11,8 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from check_no_leak_lab4 import ROOT, build_env, copy_checkout, git
-from fs_lab4 import SUBMISSION, write_json
+from check_no_leak_lab5 import ROOT, build_env, copy_checkout, git
+from fs_lab5 import SUBMISSION, write_json
 from gradelib import parse_kv, parse_output
 
 
@@ -68,7 +68,7 @@ def grade(tree, run, items, baseline, environment):
     output = run / "grade.json"
     log = run / "grader.log"
     command = [
-        sys.executable, str(tree / "UTtests/grade_lab4.py"), "--only", *items,
+        sys.executable, str(tree / "UTtests/grade_lab5.py"), "--only", *items,
         "--baseline-json", str(baseline), "--output", str(output),
     ]
     with log.open("wb") as stream:
@@ -185,11 +185,11 @@ def run_variant(name, variant, answer, work, run, baseline, original):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--answer-tree", type=Path, default=ROOT.parent / "repo-lab4-answer")
+    parser.add_argument("--answer-tree", type=Path, default=ROOT.parent / "repo-lab5-answer")
     parser.add_argument("--baseline-json", type=Path,
-                        default=Path("/opt/oj/baselines/baseline_lab4_mode_a.json"))
+                        default=Path("/opt/oj/baselines/baseline_lab5_mode_a.json"))
     parser.add_argument("--only", nargs="+", choices=tuple(VARIANTS))
-    parser.add_argument("--output-dir", type=Path, default=Path("reports/lab4-negative"))
+    parser.add_argument("--output-dir", type=Path, default=Path("reports/lab5-negative"))
     args = parser.parse_args()
     answer = args.answer_tree.resolve()
     baseline = args.baseline_json.resolve()
@@ -201,7 +201,7 @@ def main():
         output.mkdir(parents=True, exist_ok=True)
         evidence = Path(tempfile.mkdtemp(prefix="run-", dir=output))
         print(f"raw evidence: {evidence}", flush=True)
-        with tempfile.TemporaryDirectory(prefix="lab4-negative-") as temporary:
+        with tempfile.TemporaryDirectory(prefix="lab5-negative-") as temporary:
             tree = Path(temporary) / "answer"
             copy_checkout(answer, tree)
             control_items = tuple(dict.fromkeys(item for name in chosen for item in VARIANTS[name].items))
@@ -212,7 +212,7 @@ def main():
                 variant = VARIANTS[name]
                 try:
                     run_variant(name, variant, answer, tree, evidence / name, baseline, original)
-                    print(f"[PASS] LAB4_NEGATIVE.{name} target={variant.target}", flush=True)
+                    print(f"[PASS] LAB5_NEGATIVE.{name} target={variant.target}", flush=True)
                 except (OSError, RuntimeError, ValueError, KeyError, subprocess.SubprocessError) as exc:
                     failures.append(f"{name}: {exc}")
     except (OSError, RuntimeError, ValueError, KeyError, subprocess.SubprocessError) as exc:
@@ -221,9 +221,9 @@ def main():
     for failure in failures:
         print(failure, file=sys.stderr)
     if failures:
-        print("[FAIL] LAB4_NEGATIVE reason=unexpected_result")
+        print("[FAIL] LAB5_NEGATIVE reason=unexpected_result")
         return 1
-    print(f"[PASS] LAB4_NEGATIVE variants={len(chosen)}")
+    print(f"[PASS] LAB5_NEGATIVE variants={len(chosen)}")
     return 0
 
 

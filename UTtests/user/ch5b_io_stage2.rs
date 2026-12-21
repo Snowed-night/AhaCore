@@ -7,8 +7,8 @@ extern crate user_lib;
 #[path = "../eval_abi.rs"]
 mod eval_abi;
 
-use eval_abi::lab4::*;
-use eval_abi::{case_selector, lab3_seed};
+use eval_abi::lab5::*;
+use eval_abi::{case_selector, lab4_seed};
 use user_lib::OpenFlags;
 
 fn failure_fanout(sector: usize) -> Outcome {
@@ -33,12 +33,12 @@ fn main() -> i32 {
     let (case, result) = match key {
         b'1' => (
             "IO_STAGE2.I2A",
-            lab3_seed()
+            lab4_seed()
                 .and_then(|sector| cold_readers("io_stage2.i2a", 21, 2, sector as usize, false)),
         ),
         b'2' => (
             "IO_STAGE2.I2B",
-            lab3_seed().and_then(|sector| failure_fanout(sector as usize)),
+            lab4_seed().and_then(|sector| failure_fanout(sector as usize)),
         ),
         _ => ("IO_STAGE2", Err("unknown_case")),
     };

@@ -1,4 +1,4 @@
-"""Check Lab 4's one-file submission boundary and release build matrix."""
+"""Check Lab 5's one-file submission boundary and release build matrix."""
 
 import argparse
 import hashlib
@@ -12,7 +12,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from fs_lab4 import SUBMISSION, overlay
+from fs_lab5 import SUBMISSION, overlay
 
 ROOT = Path(__file__).resolve().parents[1]
 PROTECTED = (
@@ -21,14 +21,14 @@ PROTECTED = (
 )
 REQUIRED = {
     Path("os/src/eval/io_driver.rs"), Path("os/src/fs/durable.rs"),
-    Path("UTtests/grade_lab4.py"), Path("UTtests/build_baselines_lab4.py"),
-    Path("UTtests/negative_checks_lab4.py"),
+    Path("UTtests/grade_lab5.py"), Path("UTtests/build_baselines_lab5.py"),
+    Path("UTtests/negative_checks_lab5.py"),
     *(Path(f"easy-fs/tests/{target}.rs") for target in (
-        "stage1_directory", "lab3_cache", "journal_recovery", "lab3_perf",
+        "stage1_directory", "lab4_cache", "journal_recovery", "lab4_perf",
     )),
 }
 ADVANCED = re.compile(r"\b(?:VecDeque|pending|pump|reads|read_id|coalesced)\b")
-GUARD = "error: UTCORE_IO_MODE=B/C require lab4_answer"
+GUARD = "error: UTCORE_IO_MODE=B/C require lab5_answer"
 
 
 def git(tree, *args):
@@ -177,16 +177,16 @@ def check_build(tree, output, branch, mode):
     else:
         passed = proc.returncode == 0
     if passed:
-        print(f"[PASS] LAB4_NO_LEAK_BUILD branch={branch} mode={mode} log={log}", flush=True)
+        print(f"[PASS] LAB5_NO_LEAK_BUILD branch={branch} mode={mode} log={log}", flush=True)
         return None
-    return f"{label}: expected {'the Lab4 compile guard' if reject else 'successful build'}, see {log}"
+    return f"{label}: expected {'the Lab5 compile guard' if reject else 'successful build'}, see {log}"
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--student-tree", type=Path, default=ROOT.parent / "repo-lab4")
-    parser.add_argument("--answer-tree", type=Path, default=ROOT.parent / "repo-lab4-answer")
-    parser.add_argument("--output-dir", type=Path, default=Path("reports/lab4-no-leak"))
+    parser.add_argument("--student-tree", type=Path, default=ROOT.parent / "repo-lab5")
+    parser.add_argument("--answer-tree", type=Path, default=ROOT.parent / "repo-lab5-answer")
+    parser.add_argument("--output-dir", type=Path, default=Path("reports/lab5-no-leak"))
     parser.add_argument("--manifest", type=Path, help="compare with an existing protected-file manifest")
     parser.add_argument("--source-only", action="store_true", help="skip the compiler matrix")
     args = parser.parse_args()
@@ -196,11 +196,11 @@ def main():
         output.mkdir(parents=True, exist_ok=True)
         student, answer = args.student_tree.resolve(), args.answer_tree.resolve()
         failures = source_checks(student, answer, output, args.manifest)
-        with tempfile.TemporaryDirectory(prefix="lab4-overlay-") as work:
+        with tempfile.TemporaryDirectory(prefix="lab5-overlay-") as work:
             overlay_check(Path(work))
         if not failures and not args.source_only:
             for branch, source in (("starter", student), ("answer", answer)):
-                with tempfile.TemporaryDirectory(prefix=f"lab4-no-leak-{branch}-") as work:
+                with tempfile.TemporaryDirectory(prefix=f"lab5-no-leak-{branch}-") as work:
                     tree = Path(work) / "tree"
                     copy_checkout(source, tree)
                     for mode in "ABC":
@@ -213,9 +213,9 @@ def main():
     for failure in failures:
         print(failure, file=sys.stderr)
     if failures:
-        print("[FAIL] LAB4_NO_LEAK reason=gate_failed")
+        print("[FAIL] LAB5_NO_LEAK reason=gate_failed")
         return 1
-    print("[PASS] LAB4_NO_LEAK_SOURCE" if args.source_only else "[PASS] LAB4_NO_LEAK")
+    print("[PASS] LAB5_NO_LEAK_SOURCE" if args.source_only else "[PASS] LAB5_NO_LEAK")
     return 0
 
 

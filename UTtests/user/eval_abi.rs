@@ -685,7 +685,7 @@ pub fn ipc_wake_samples(buffer: &mut [WakeSample]) -> Option<usize> {
 }
 
 pub fn case_selector() -> u8 {
-    user_lib::println!("[INPUT] LAB2_CASE key=0");
+    user_lib::println!("[INPUT] LAB3_CASE key=0");
     let mut selected = [b'0'];
     if user_lib::read(0, &mut selected) == 1 {
         selected[0]
@@ -694,9 +694,9 @@ pub fn case_selector() -> u8 {
     }
 }
 
-/// Request the fixed-width hexadecimal seed for a Lab 3 workload.
-pub fn lab3_seed() -> Result<u32, &'static str> {
-    user_lib::println!("[INPUT] LAB3_SEED key=0");
+/// Request the fixed-width hexadecimal seed for a Lab 4 workload.
+pub fn lab4_seed() -> Result<u32, &'static str> {
+    user_lib::println!("[INPUT] LAB4_SEED key=0");
     let mut bytes = [0; 8];
     for byte in &mut bytes {
         if user_lib::read(0, core::slice::from_mut(byte)) != 1 {
@@ -882,7 +882,7 @@ pub struct IoDriverMetrics {
 
 const _: () = assert!(core::mem::size_of::<IoDriverMetrics>() == 152);
 
-pub mod lab4 {
+pub mod lab5 {
     use super::{
         ecall3, ecall5, rd_time, IoDriverMetrics, IO_FAIL_READ, IO_HOLD_READ, SYSCALL_IO_METRICS,
         SYSCALL_SCHED_METRICS,
