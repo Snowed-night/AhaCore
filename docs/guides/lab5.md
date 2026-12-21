@@ -50,7 +50,7 @@ A 读到 `17` 或 `34` 都有可能。写请求入队时，A 还没来，第一�
 | `pending` 与 `in_flight` | 前者按入队次序保存待发布请求，后者用 `token` 查找在途请求 |
 | `reads` | 用盘块号查找可以合并的读请求。请求结束后删除登记 |
 
-下载 [lab4-judge.zip](../../tools/local-judge/starters/lab4-judge.zip)，按[本地评测指南](../testing/local-judge-commands.md)准备依赖。在解压目录完成实验，测试与提交命令见第五节。
+下载 [lab5-judge.zip](../../tools/local-judge/starters/lab5-judge.zip)，按[本地评测指南](../testing/local-judge-commands.md)准备依赖。在解压目录完成实验，测试与提交命令见第五节。
 
 如使用 Git 开发，按[构建说明](../../README.md#实验环境)准备环境，在 Linux 或 WSL2 中获取 `lab5` 分支。最后一条命令检查原有文件系统的写入与重启读回。
 
@@ -205,13 +205,13 @@ impl Driver {
 
 ### 5.1 本地自测
 
-在 **`lab4-judge.zip` 解压目录**运行 `make judge` 完整评测。分关测试命令如下。
+在 **`lab5-judge.zip` 解压目录**运行 `make judge` 完整评测。分关测试命令如下。
 
 ```bash
 make judge JUDGE_ARGS="--only IO_STAGE1"    # 第 1 关
 make judge JUDGE_ARGS="--only IO_STAGE2"    # 第 2 关
 make judge JUDGE_ARGS="--only IO_STAGE3"    # 第 3 关
-make judge JUDGE_ARGS="--only LAB4_REG"    # 原有功能回归
+make judge JUDGE_ARGS="--only LAB5_REG"    # 原有功能回归
 ```
 
 单独检查 `I1A` 时，执行 `make judge JUDGE_ARGS="--only I1A"`。查询提示使用 `make judge JUDGE_ARGS="--hint I1A --hint-level 2"`。
@@ -230,7 +230,7 @@ make judge JUDGE_ARGS="--only LAB4_REG"    # 原有功能回归
 
 ### 5.2 性能测试
 
-在完整评测包中执行 `make judge JUDGE_ARGS="--only LAB4_PERF --json out/perf.json"`，在 `out/perf.json` 的 `items` 中查看性能记录。
+在完整评测包中执行 `make judge JUDGE_ARGS="--only LAB5_PERF --json out/perf.json"`，在 `out/perf.json` 的 `items` 中查看性能记录。
 
 性能测试程序会自动采集以下对比数据：
 
@@ -243,7 +243,7 @@ make judge JUDGE_ARGS="--only LAB4_REG"    # 原有功能回归
 
 | 测试项 | 分数 | 说明 |
 | --- | ---: | --- |
-| 原有功能回归（`LAB4_REG`） | 15 | 调度、COW、进程通信与文件系统重启回归 |
+| 原有功能回归（`LAB5_REG`） | 15 | 调度、COW、进程通信与文件系统重启回归 |
 | 中断阻塞与并发读写（I1A、I1C） | 18 | 等待设备完成、多线程并发与重启校验 |
 | 请求排队与描述符续发（I1B） | 10 | 空位不足时等待，空位释放后按序续发 |
 | 同块读合并与故障唤醒（I2A、I2B） | 19 | 合并并发冷读，读失败唤醒全部读者 |

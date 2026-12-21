@@ -68,7 +68,7 @@
 | 交换盘 | 2 048 个交换槽，每槽存一页，占 8 个 512 字节扇区 |
 | 统计接口 | 481 号系统调用 `vm_stat`，按第一个参数选择统计项 |
 
-下载 [mm-judge.zip](../../tools/local-judge/starters/mm-judge.zip)，按[本地评测指南](../testing/local-judge-commands.md)准备依赖。在解压目录完成实验，测试与提交命令见第五节。
+下载 [lab2-judge.zip](../../tools/local-judge/starters/lab2-judge.zip)，按[本地评测指南](../testing/local-judge-commands.md)准备依赖。在解压目录完成实验，测试与提交命令见第五节。
 
 如使用 Git 开发，按[构建说明](../../README.md#实验环境)准备环境，在 Linux 或 WSL2 中获取 `lab2` 分支。
 
@@ -461,7 +461,7 @@ fn copy_to_user() {
 
 ### 5.1 本地自测
 
-在 **`mm-judge.zip` 解压目录**运行 `make judge` 完整评测。分关测试命令如下。
+在 **`lab2-judge.zip` 解压目录**运行 `make judge` 完整评测。分关测试命令如下。
 
 ```bash
 make judge JUDGE_ARGS="--only MM_STAGE1"    # 第 1 关

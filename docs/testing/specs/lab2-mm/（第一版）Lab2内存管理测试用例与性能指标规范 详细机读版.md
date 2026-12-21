@@ -74,7 +74,7 @@
   - `lower`：`score = 20 * clamp((high - x) / (high - low), 0, 1)`
   - 性能总分 = `M1 + M2 + M3 + M4 + M5`（满分 `100.00`，不加到功能总分中）。
 
-| 性能点 ID | 指标名称 | 单位 | 优化方向 | 初始线性区间 `[low, high]`（上线前按 `qsnas` 实测校准） | 满分 | 数据来源（`ch5b_mm_perf.rs` / `grade_lab2_mm.py`） |
+| 性能点 ID | 指标名称 | 单位 | 优化方向 | 初始线性区间 `[low, high]`（上线前按 `qsnas` 实测校准） | 满分 | 数据来源（`ch5b_mm_perf.rs` / `grade_lab2.py`） |
 | --- | --- | --- | :---: | --- | ---: | --- |
 | `m1_lazy_zero_save` | 1024 页惰性+零页读物理帧节省率 | 比例 | `higher` | `[0.0, 1.0]` | 20 | `1 - read_data_frames / 1024` |
 | `m2_cow_fork_speedup` | 1024 页 `fork+exec` 相对 `eager` 加速比 | 倍 | `higher` | `[0.8, 4.0]` | 20 | `baseline_eager_us / cow_us` |
@@ -98,7 +98,7 @@
 
 ## 五、OJ 容器与评分入口
 
-- 评分脚本：`UTtests/grade_lab2_mm.py`（支持 `--output`、`--only`、`--oj --baseline-json`、`--local-baselines`、`--seed`）
+- 评分脚本：`UTtests/grade_lab2.py`（支持 `--output`、`--only`、`--oj --baseline-json`、`--local-baselines`、`--seed`）
 - 容器包装：`oj/run_oj_grade_lab2_mm.sh`
 - Docker 镜像：`oj-grader-lab2-mm:8.2.4`（复用 `oj-toolchain:8.2.2` 基础层）
 - 平台配置键：`labs/mm.json`（`key = "mm"`, `order = 20`, `course_branch = "lab2"`）

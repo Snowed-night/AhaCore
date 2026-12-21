@@ -64,7 +64,7 @@
 | `SYSCALL_SHM_MAP` | 480 | 匿名共享内存系统调用，参数 `(start, len)`，固定读写权限（`prot = 3`） |
 | `wait_children` 键 | `pid as usize` | `pid == -1` 转为 `usize::MAX`，`wake_matching()` 匹配任意退出的子进程 |
 
-下载 [lab2-judge.zip](../../tools/local-judge/starters/lab2-judge.zip)，按[本地评测指南](../testing/local-judge-commands.md)准备依赖。在解压目录完成实验，测试与提交命令见第五节。
+下载 [lab3-judge.zip](../../tools/local-judge/starters/lab3-judge.zip)，按[本地评测指南](../testing/local-judge-commands.md)准备依赖。在解压目录完成实验，测试与提交命令见第五节。
 
 如使用 Git 开发，按[构建说明](../../README.md#实验环境)准备环境，在 Linux 或 WSL2 中获取 `lab3` 分支。
 
@@ -236,13 +236,13 @@ fn sys_shm_map(start, len);
 
 ### 5.1 本地自测
 
-在 **`lab2-judge.zip` 解压目录**运行 `make judge` 完整评测。分关测试命令如下。
+在 **`lab3-judge.zip` 解压目录**运行 `make judge` 完整评测。分关测试命令如下。
 
 ```bash
 make judge JUDGE_ARGS="--only IPC_STAGE1"    # 第 1 关
 make judge JUDGE_ARGS="--only IPC_STAGE2"    # 第 2 关
 make judge JUDGE_ARGS="--only IPC_STAGE3"    # 第 3 关
-make judge JUDGE_ARGS="--only LAB2_REG"    # 原有功能回归
+make judge JUDGE_ARGS="--only LAB3_REG"    # 原有功能回归
 ```
 
 单独检查 `W1A` 时，执行 `make judge JUDGE_ARGS="--only W1A"`。查询提示使用 `make judge JUDGE_ARGS="--hint W1A --hint-level 2"`。
@@ -260,7 +260,7 @@ make judge JUDGE_ARGS="--only LAB2_REG"    # 原有功能回归
 
 ### 5.2 性能测试
 
-在完整评测包中执行 `make judge JUDGE_ARGS="--only LAB2_PERF --json out/perf.json"`，在 `out/perf.json` 的 `items` 中查看性能记录。性能项不占功能分，单独运行时功能分可显示为 `0 / 0`。
+在完整评测包中执行 `make judge JUDGE_ARGS="--only LAB3_PERF --json out/perf.json"`，在 `out/perf.json` 的 `items` 中查看性能记录。性能项不占功能分，单独运行时功能分可显示为 `0 / 0`。
 
 性能测试程序会自动采集以下对比数据：
 
@@ -273,7 +273,7 @@ make judge JUDGE_ARGS="--only LAB2_REG"    # 原有功能回归
 
 | 测试项 | 分数 | 说明 |
 | --- | ---: | --- |
-| 原有功能回归（`LAB2_REG`） | 15 | 私有页 COW、线程级 MLFQ、并发与管道 |
+| 原有功能回归（`LAB3_REG`） | 15 | 私有页 COW、线程级 MLFQ、并发与管道 |
 | 进程与线程阻塞等待（W1A、W1B） | 14 | 等待目标退出并回收 |
 | 管道阻塞与关闭唤醒（W1C、W1D） | 15 | 空读、满写、对端关闭与退出 |
 | 原子短写（P2A） | 10 | 并发写入的短消息不交错 |

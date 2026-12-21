@@ -1,28 +1,30 @@
 # AhaCore 本地评测指南
 
+使用旧版评测包完成的提交仍可上传到对应实验。切换到新版时，先核对 `UTtests/lab.json` 中的 `key`，再将自己的源码复制到新解压的目录。请勿直接覆盖旧目录。
+
 [实验指导书](../guides/README.md) · [各关测试套件](README.md#本地评测与提交) · [Git 分支回归命令](README.md#分支回归测试)
 
 ## 一、选择评测包
 
-从 `main` 分支的 [starters/](../../tools/local-judge/starters/) 或 [AhaCore 评测平台](https://seclog.91666.icu:60000/?lab=proc) 下载对应实验的**完整评测包**。包名沿用早期实验编号，Lab 2 内存管理使用 `mm-judge.zip`，Lab 3 进程通信使用 `lab2-judge.zip`。
+从 `main` 分支的 [starters/](../../tools/local-judge/starters/) 或 [AhaCore 评测平台](https://seclog.91666.icu:60000/?lab=proc) 下载对应实验的**完整评测包**。完整包 `labN-judge.zip` 和精简包 `labN.zip` 的编号与 `labN` 分支一致。
 
 | 实验 | 完整评测包 | 第 1 关套件 | 平台提交 |
 | --- | --- | --- | --- |
 | [Lab 1 进程管理](../guides/lab1.md) | [lab1-judge.zip](../../tools/local-judge/starters/lab1-judge.zip) | `MLFQ_STAGE1` | [提交](https://seclog.91666.icu:60000/?lab=proc) `submit_proc.zip` |
-| [Lab 2 内存管理](../guides/lab2.md) | [mm-judge.zip](../../tools/local-judge/starters/mm-judge.zip) | `MM_STAGE1` | [提交](https://seclog.91666.icu:60000/?lab=mm) `submit_mm.zip` |
-| [Lab 3 进程通信](../guides/lab3.md) | [lab2-judge.zip](../../tools/local-judge/starters/lab2-judge.zip) | `IPC_STAGE1` | [提交](https://seclog.91666.icu:60000/?lab=ipc) `submit_ipc.zip` |
-| [Lab 4 文件系统](../guides/lab4.md) | [lab3-judge.zip](../../tools/local-judge/starters/lab3-judge.zip) | `FS_STAGE1` | [提交](https://seclog.91666.icu:60000/?lab=fs) `submit_fs.zip` |
-| [Lab 5 块设备 I/O](../guides/lab5.md) | [lab4-judge.zip](../../tools/local-judge/starters/lab4-judge.zip) | `IO_STAGE1` | [提交](https://seclog.91666.icu:60000/?lab=io) `submit_io.zip` |
+| [Lab 2 内存管理](../guides/lab2.md) | [lab2-judge.zip](../../tools/local-judge/starters/lab2-judge.zip) | `MM_STAGE1` | [提交](https://seclog.91666.icu:60000/?lab=mm) `submit_mm.zip` |
+| [Lab 3 进程通信](../guides/lab3.md) | [lab3-judge.zip](../../tools/local-judge/starters/lab3-judge.zip) | `IPC_STAGE1` | [提交](https://seclog.91666.icu:60000/?lab=ipc) `submit_ipc.zip` |
+| [Lab 4 文件系统](../guides/lab4.md) | [lab4-judge.zip](../../tools/local-judge/starters/lab4-judge.zip) | `FS_STAGE1` | [提交](https://seclog.91666.icu:60000/?lab=fs) `submit_fs.zip` |
+| [Lab 5 块设备 I/O](../guides/lab5.md) | [lab5-judge.zip](../../tools/local-judge/starters/lab5-judge.zip) | `IO_STAGE1` | [提交](https://seclog.91666.icu:60000/?lab=io) `submit_io.zip` |
 
-完整评测包已包含用户程序 `user/`、内核、评分脚本和实验配置 `UTtests/lab.json`，无需初始化 Git 子模块。精简包（如 `mm.zip`）只含允许修改的起始源码。使用 Git 分支开发时，按配置中的 `required_files`、`optional_files` 保留相对路径，将修改同步到完整评测包，保留包内原有的评分脚本和配置。
+完整评测包已包含用户程序 `user/`、内核、评分脚本和实验配置 `UTtests/lab.json`，无需初始化 Git 子模块。精简包（如 `lab2.zip`）只含允许修改的起始源码。使用 Git 分支开发时，按配置中的 `required_files`、`optional_files` 保留相对路径，将修改同步到完整评测包，保留包内原有的评分脚本和配置。
 
 ## 二、环境准备与首次运行
 
-推荐使用 Linux 或 WSL2，安装 Git、Make、unzip、Python 3、Rustup 和 QEMU RISC-V。本次验证使用 Python 3.12 和 QEMU 8.2.2。以下以 Lab 2 为例，从包含 `mm-judge.zip` 的目录开始。若同时下载了 [SHA256SUMS.txt](../../tools/local-judge/starters/SHA256SUMS.txt)，解压前可执行 `grep '  mm-judge.zip$' SHA256SUMS.txt | sha256sum -c -` 校验单个包。
+推荐使用 Linux 或 WSL2，安装 Git、Make、unzip、Python 3、Rustup 和 QEMU RISC-V。本次验证使用 Python 3.12 和 QEMU 8.2.2。以下以 Lab 2 为例，从包含 `lab2-judge.zip` 的目录开始。若同时下载了 [SHA256SUMS.txt](../../tools/local-judge/starters/SHA256SUMS.txt)，解压前可执行 `grep '  lab2-judge.zip$' SHA256SUMS.txt | sha256sum -c -` 校验单个包。
 
 ```bash
-unzip mm-judge.zip -d ahacore-mm
-cd ahacore-mm
+unzip lab2-judge.zip -d ahacore-lab2
+cd ahacore-lab2
 cargo +nightly-2024-05-02 install cargo-binutils --version 0.4.0 --locked
 ```
 

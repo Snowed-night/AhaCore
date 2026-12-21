@@ -1,4 +1,8 @@
-# AhaCore Lab 2 OJ 评测工程改动设计方案
+# AhaCore Lab 3 OJ 评测工程改动设计方案
+
+> 当前使用 `lab3-judge.zip`，执行 `make judge` 调用 `UTtests/grade_lab3.py`。回归与性能套件分别为 `LAB3_REG` 和 `LAB3_PERF`。详见[第 3 个实验的测试与提交方法](../../../guides/lab3.md)。
+>
+> 下文是四实验版的设计和实测记录，旧 Lab 2 对应现 Lab 3。
 
 本次部署以 `lab2@bd13dda6` 和 `lab2_answer@af59d6d8` 为起点。在 qsnas 的 SSD 上分别使用 `/opt/oj/repo-lab2` 和 `/opt/oj/repo-lab2-answer`，镜像为 `oj-grader-lab2:8.2.2`。评测容器独占 CPU 1、限制 2 GiB 内存与 256 个进程、断网运行，工作区挂载为可执行的 tmpfs。QEMU 为 8.2.2 TCG、单 hart，默认关闭 icount。
 

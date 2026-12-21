@@ -10,11 +10,11 @@
 | --- | --- | --- | --- |
 | [Lab 1 进程管理](../guides/lab1.md) | `USERTEST UTBASE_PERF` | `MLFQ_STAGE1`、`MLFQ_STAGE2`、`MLFQ_STAGE3` | `LAB1_PERF` |
 | [Lab 2 内存管理](../guides/lab2.md) | `MM_REG` | `MM_STAGE1`、`MM_STAGE2`、`MM_STAGE3`、`MM_STAGE4` | `MM_PERF` |
-| [Lab 3 进程通信](../guides/lab3.md) | `LAB2_REG` | `IPC_STAGE1`、`IPC_STAGE2`、`IPC_STAGE3` | `LAB2_PERF` |
-| [Lab 4 文件系统](../guides/lab4.md) | `LAB3_REG` | `FS_STAGE1`、`FS_STAGE2`、`FS_STAGE3`、`EXT4`（选做） | `LAB3_PERF` |
-| [Lab 5 块设备 I/O](../guides/lab5.md) | `LAB4_REG` | `IO_STAGE1`、`IO_STAGE2`、`IO_STAGE3` | `LAB4_PERF` |
+| [Lab 3 进程通信](../guides/lab3.md) | `LAB3_REG` | `IPC_STAGE1`、`IPC_STAGE2`、`IPC_STAGE3` | `LAB3_PERF` |
+| [Lab 4 文件系统](../guides/lab4.md) | `LAB4_REG` | `FS_STAGE1`、`FS_STAGE2`、`FS_STAGE3`、`EXT4`（选做） | `LAB4_PERF` |
+| [Lab 5 块设备 I/O](../guides/lab5.md) | `LAB5_REG` | `IO_STAGE1`、`IO_STAGE2`、`IO_STAGE3` | `LAB5_PERF` |
 
-例如，进程通信的原子短写与批量传输用 `make judge JUDGE_ARGS="--only IPC_STAGE2"` 测试。性能套件不计入功能分。单独采集性能时，使用 `make judge JUDGE_ARGS="--only LAB2_PERF --json out/perf.json"` 导出进程通信的性能记录。即使终端显示功能分 `0 / 0`，仍可在 `out/perf.json` 的 `items` 中查看各项状态及指标。
+例如，进程通信的原子短写与批量传输用 `make judge JUDGE_ARGS="--only IPC_STAGE2"` 测试。性能套件不计入功能分。单独采集性能时，使用 `make judge JUDGE_ARGS="--only LAB3_PERF --json out/perf.json"` 导出进程通信的性能记录。即使终端显示功能分 `0 / 0`，仍可在 `out/perf.json` 的 `items` 中查看各项状态及指标。
 
 ## 分支回归测试
 

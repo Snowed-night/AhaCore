@@ -59,7 +59,7 @@
 - **用户缓冲区**　`OpenFile::read()/write()` 已接入 Lab2 的缺页、换入与 COW 检查。
 - **双盘区分**　工作盘存文件（512 B 块，LRU 缓存），交换盘存换出页（4 KiB 页，Clock 置换）。
 
-下载 [lab3-judge.zip](../../tools/local-judge/starters/lab3-judge.zip)，按[本地评测指南](../testing/local-judge-commands.md)准备依赖。在解压目录完成实验，测试与提交命令见第五节。
+下载 [lab4-judge.zip](../../tools/local-judge/starters/lab4-judge.zip)，按[本地评测指南](../testing/local-judge-commands.md)准备依赖。在解压目录完成实验，测试与提交命令见第五节。
 
 如使用 Git 开发，按[构建说明](../../README.md#实验环境)准备环境，在 Linux 或 WSL2 中获取 `lab4` 分支。最后一条命令检查根目录文件的写入与读回。
 
@@ -400,14 +400,14 @@ fn write(); // 修改：在文件系统读锁下调用 write_at()，允许不同
 
 ### 5.1 本地自测
 
-在 **`lab3-judge.zip` 解压目录**运行 `make judge` 完整评测。分关测试命令如下。
+在 **`lab4-judge.zip` 解压目录**运行 `make judge` 完整评测。分关测试命令如下。
 
 ```bash
 make judge JUDGE_ARGS="--only FS_STAGE1"    # 第 1 关
 make judge JUDGE_ARGS="--only FS_STAGE2"    # 第 2 关
 make judge JUDGE_ARGS="--only FS_STAGE3"    # 第 3 关
 make judge JUDGE_ARGS="--only EXT4"         # 第 4 关（选做）
-make judge JUDGE_ARGS="--only LAB3_REG"    # 原有功能回归
+make judge JUDGE_ARGS="--only LAB4_REG"    # 原有功能回归
 ```
 
 单独检查 `D1A` 时，执行 `make judge JUDGE_ARGS="--only D1A"`。查询提示使用 `make judge JUDGE_ARGS="--hint D1A --hint-level 2"`。
@@ -425,7 +425,7 @@ make judge JUDGE_ARGS="--only LAB3_REG"    # 原有功能回归
 
 ### 5.2 性能测试
 
-在完整评测包中执行 `make judge JUDGE_ARGS="--only LAB3_PERF --json out/perf.json"`，在 `out/perf.json` 的 `items` 中查看性能记录。
+在完整评测包中执行 `make judge JUDGE_ARGS="--only LAB4_PERF --json out/perf.json"`，在 `out/perf.json` 的 `items` 中查看性能记录。
 
 用同一组热、冷文件交替读写，记录缓存命中时少读了几个盘块。覆写时分别记录写块和刷盘次数。脚本还统计路径查找时间、大文件写入与重启读回的吞吐量。有对照数据时，再比较 FIFO 与 LRU、直接写回与预写日志。
 
@@ -435,7 +435,7 @@ make judge JUDGE_ARGS="--only LAB3_REG"    # 原有功能回归
 
 | 测试项 | 分数 | 说明 |
 | --- | ---: | --- |
-| 原有功能回归（`LAB3_REG`） | 15 | 调度与 COW、通信、根目录读写和重启 |
+| 原有功能回归（`LAB4_REG`） | 15 | 调度与 COW、通信、根目录读写和重启 |
 | 多级目录与路径检查（D1A、D1B） | 15 | 路径解析、当前目录继承与异常路径 |
 | 跨块持久化与并发目录（D1C、D1D） | 13 | 跨块和多块目录读回、并发访问 |
 | LRU 块缓存（L2A～L2C） | 27 | 淘汰次序、热点块和事务缓存一致性 |

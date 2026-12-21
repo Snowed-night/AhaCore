@@ -78,15 +78,15 @@ make run
 
 ## 实验评测
 
-从 [AhaCore 评测平台](https://seclog.91666.icu:60000/?lab=proc) 或下表下载**完整评测包**，解压到独立目录，按[本地评测指南](docs/testing/local-judge-commands.md)准备构建依赖。以下命令在解压后的根目录执行。包名沿用旧编号，请按实验名称选择。
+从 [AhaCore 评测平台](https://seclog.91666.icu:60000/?lab=proc) 或下表下载**完整评测包**，解压到独立目录，按[本地评测指南](docs/testing/local-judge-commands.md)准备构建依赖。以下命令在解压后的根目录执行。
 
 | 评测平台 | 完整评测包 | 第 1 关测试 | 平台提交文件 |
 | --- | --- | --- | --- |
 | [Lab 1 进程管理](https://seclog.91666.icu:60000/?lab=proc) | [lab1-judge.zip](tools/local-judge/starters/lab1-judge.zip) | `make judge JUDGE_ARGS="--only MLFQ_STAGE1"` | `submit_proc.zip` |
-| [Lab 2 内存管理](https://seclog.91666.icu:60000/?lab=mm) | [mm-judge.zip](tools/local-judge/starters/mm-judge.zip) | `make judge JUDGE_ARGS="--only MM_STAGE1"` | `submit_mm.zip` |
-| [Lab 3 进程通信](https://seclog.91666.icu:60000/?lab=ipc) | [lab2-judge.zip](tools/local-judge/starters/lab2-judge.zip) | `make judge JUDGE_ARGS="--only IPC_STAGE1"` | `submit_ipc.zip` |
-| [Lab 4 文件系统](https://seclog.91666.icu:60000/?lab=fs) | [lab3-judge.zip](tools/local-judge/starters/lab3-judge.zip) | `make judge JUDGE_ARGS="--only FS_STAGE1"` | `submit_fs.zip` |
-| [Lab 5 块设备 I/O](https://seclog.91666.icu:60000/?lab=io) | [lab4-judge.zip](tools/local-judge/starters/lab4-judge.zip) | `make judge JUDGE_ARGS="--only IO_STAGE1"` | `submit_io.zip` |
+| [Lab 2 内存管理](https://seclog.91666.icu:60000/?lab=mm) | [lab2-judge.zip](tools/local-judge/starters/lab2-judge.zip) | `make judge JUDGE_ARGS="--only MM_STAGE1"` | `submit_mm.zip` |
+| [Lab 3 进程通信](https://seclog.91666.icu:60000/?lab=ipc) | [lab3-judge.zip](tools/local-judge/starters/lab3-judge.zip) | `make judge JUDGE_ARGS="--only IPC_STAGE1"` | `submit_ipc.zip` |
+| [Lab 4 文件系统](https://seclog.91666.icu:60000/?lab=fs) | [lab4-judge.zip](tools/local-judge/starters/lab4-judge.zip) | `make judge JUDGE_ARGS="--only FS_STAGE1"` | `submit_fs.zip` |
+| [Lab 5 块设备 I/O](https://seclog.91666.icu:60000/?lab=io) | [lab5-judge.zip](tools/local-judge/starters/lab5-judge.zip) | `make judge JUDGE_ARGS="--only IO_STAGE1"` | `submit_io.zip` |
 
 ```bash
 make judge          # 完整评测，结果写入 local_grade.json

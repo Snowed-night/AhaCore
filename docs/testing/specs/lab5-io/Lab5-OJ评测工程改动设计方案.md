@@ -1,4 +1,8 @@
-# AhaCore Lab 4 OJ 评测工程改动设计方案
+# AhaCore Lab 5 OJ 评测工程改动设计方案
+
+> 当前使用 `lab5-judge.zip`，执行 `make judge` 调用 `UTtests/grade_lab5.py`。回归与性能套件分别为 `LAB5_REG` 和 `LAB5_PERF`。详见[第 5 个实验的测试与提交方法](../../../guides/lab5.md)。
+>
+> 下文是四实验版的设计和实测记录，旧 Lab 4 对应现 Lab 5。
 
 ## 1 范围与环境
 

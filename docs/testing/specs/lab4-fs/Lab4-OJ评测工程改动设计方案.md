@@ -1,4 +1,8 @@
-# AhaCore Lab 3 OJ 评测工程改动设计方案
+# AhaCore Lab 4 OJ 评测工程改动设计方案
+
+> 当前使用 `lab4-judge.zip`，执行 `make judge` 调用 `UTtests/grade_lab4.py`。回归与性能套件分别为 `LAB4_REG` 和 `LAB4_PERF`。详见[第 4 个实验的测试与提交方法](../../../guides/lab4.md)。
+>
+> 下文是四实验版的设计和实测记录，旧 Lab 3 对应现 Lab 4。
 
 ## 1 概述
 

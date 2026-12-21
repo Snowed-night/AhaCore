@@ -1,17 +1,17 @@
 # Lab 5 · 块设备 I/O完整测试报告
 
-按[本地评测指南](../local-judge-commands.md)准备 [lab4-judge.zip](../../../tools/local-judge/starters/lab4-judge.zip)，进入解压目录后执行。
+按[本地评测指南](../local-judge-commands.md)准备 [lab5-judge.zip](../../../tools/local-judge/starters/lab5-judge.zip)，进入解压目录后执行。
 
 ```bash
 make judge JUDGE_ARGS="--only IO_STAGE1"    # 第 1 关
-make judge JUDGE_ARGS="--only LAB4_PERF --json out/perf.json"    # 性能采集
+make judge JUDGE_ARGS="--only LAB5_PERF --json out/perf.json"    # 性能采集
 make judge                                  # 完整评测
 make pack                                   # 重新评测并生成 submit_io.zip
 ```
 
 [各关命令与分值](../../guides/lab5.md) · [测试规范](../specs/lab5-io/) · [测试总览](./00-总览与测试结果速查.md)
 
-> **五实验版评分记录（2026-12-21）**：本实验现为 **Lab 5 · 块设备 I/O**（`lab5`/`lab5_answer`，本地入口 `make judge`）。必做纯机评 `100` 分（`LAB4_REG 15`、`I1A 9 / I1B 10 / I1C 9`、`I2A 10 / I2B 9 / I2C 9`、`I3A 10 / I3B 10 / I3C 9`，无 5 分报告分），独立性能榜 `100` 分（5×20 线性给分，参考答案实测 **`76.70 / 100`**，起点功能分 `52 / 100`）；报告由平台一键生成下载。
+> **五实验版评分记录（2026-12-21）**：本实验现为 **Lab 5 · 块设备 I/O**（`lab5`/`lab5_answer`，本地入口 `make judge`）。必做纯机评 `100` 分（`LAB5_REG 15`、`I1A 9 / I1B 10 / I1C 9`、`I2A 10 / I2B 9 / I2C 9`、`I3A 10 / I3B 10 / I3C 9`，无 5 分报告分），独立性能榜 `100` 分（5×20 线性给分，参考答案实测 **`76.70 / 100`**，起点功能分 `52 / 100`）；报告由平台一键生成下载。
 
 ---
 
