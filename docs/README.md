@@ -4,6 +4,7 @@
 
 | 文档 | 内容 |
 | --- | --- |
+| [AhaCore 内核设计手册](design/manual.md) · [PDF](design/AhaCore.pdf) | 教学内核的总体结构、模块实现、实验演进及测试 |
 | [实验设计](design/README.md) | 五项实验的动机、机制、状态变化及代码位置 |
 | [实验指导](guides/README.md) | 五项实验的任务、代码指导和验收方法 |
 | [测试与复现](testing/README.md) | 教学内核回归、RV64 兼容性评测与原始记录 |

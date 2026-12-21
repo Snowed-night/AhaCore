@@ -2,6 +2,8 @@
 
 [文档目录](../README.md) · [主要工作与上游来源](../reference/sources.md) · [实验测试](../testing/README.md)
 
+**AhaCore 内核设计手册**　[在线阅读](manual.md) · [PDF 版](AhaCore.pdf)
+
 AhaCore 从 LearningOS 的 ch5 内核出发，依次扩展调度、内存管理、进程通信、文件系统与块设备 I/O。表中版本差异比较同一关的题目与参考实现。上一阶段到本阶段题目之间的差异，可用于查阅团队预先完成的移植与适配。
 
 | 实验 | 题目已提供 | 核心机制 | 版本差异 |
