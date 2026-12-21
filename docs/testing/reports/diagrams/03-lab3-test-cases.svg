@@ -1,0 +1,216 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="740" viewBox="0 0 1140 740" version="1.1">
+  <defs>
+    <style type="text/css">
+      text { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", Arial, sans-serif; }
+      .h1 { font-size: 22px; font-weight: 700; fill: #152536; }
+      .sub { font-size: 13px; fill: #4a5e72; }
+      .card-title { font-size: 15px; font-weight: 700; fill: #152536; }
+      .card-sub { font-size: 12px; fill: #4a5e72; }
+      .badge { font-size: 12px; font-weight: 700; }
+      .item-id { font-size: 12px; font-weight: 700; fill: #1b2a38; }
+      .item-txt { font-size: 12px; fill: #2c3e50; }
+      .item-pt { font-size: 11.5px; font-weight: 700; fill: #4a5e72; }
+      .kpi-num { font-size: 28px; font-weight: 800; }
+      .kpi-lbl { font-size: 13px; font-weight: 700; fill: #1b2a38; }
+      .kpi-desc { font-size: 11.5px; fill: #4a5e72; }
+      .small { font-size: 11.5px; fill: #4a5e72; }
+      .small-b { font-size: 12px; font-weight: 700; fill: #1b2a38; }
+      .bar-lbl { font-size: 12px; font-weight: 700; fill: #1b2a38; }
+      .bar-val { font-size: 12px; font-weight: 700; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="1140" height="740" fill="#ffffff"/>
+  <rect x="0" y="0" width="1140" height="74" fill="#f7fafc"/>
+  <line x1="0" y1="74" x2="1140" y2="74" stroke="#dde6ee" stroke-width="1.2"/>
+  <rect x="24" y="18" width="6" height="38" rx="3" fill="#256780"/>
+  <text x="42" y="38" class="h1">Lab 3（文件系统：多级目录 + LRU + WAL + 选做扩展）测例清单图</text>
+  <text x="42" y="59" class="sub">必做 14 项机评（95 分）+ 报告（5 分）= 100 分 ｜ 性能附加 +10 + 选做附加 +20（封顶 100）</text>
+  <rect x="24.0" y="90.0" width="340.0" height="196.0" rx="10" fill="#ffffff" stroke="#51657a" stroke-width="1.5"/>
+  <path d="M 34.0 90.0 H 354.0 Q 364.0 90.0 364.0 100.0 V 128.0 H 24.0 V 100.0 Q 24.0 90.0 34.0 90.0 Z" fill="#f4f7fa"/>
+  <line x1="24.0" y1="128.0" x2="364.0" y2="128.0" stroke="#51657a" stroke-width="1" stroke-opacity="0.35"/>
+  <text x="38.0" y="114.0" class="card-title" fill="#263645">前向回归</text>
+  <rect x="264.0" y="98.0" width="88.0" height="22.0" rx="11.0" fill="#e2e9f0" stroke="#51657a" stroke-width="1"/><text x="308.0" y="113.2" text-anchor="middle" class="badge" fill="#263645">3 项 · 15 分</text>
+  <rect x="34.0" y="138.0" width="320.0" height="26.0" rx="5" fill="#f8fafc"/>
+  <rect x="38.0" y="141.0" width="44.0" height="20.0" rx="4" fill="#f4f7fa" stroke="#51657a" stroke-width="0.9"/>
+  <text x="60.0" y="155.2" text-anchor="middle" class="item-id" fill="#263645">R1</text>
+  <text x="90.0" y="155.2" class="item-txt">COW 与 MLFQ 进程管理回归</text>
+  <text x="348.0" y="155.2" text-anchor="end" class="item-pt">5分</text>
+  <rect x="34.0" y="168.0" width="320.0" height="26.0" rx="5" fill="#ffffff"/>
+  <rect x="38.0" y="171.0" width="44.0" height="20.0" rx="4" fill="#f4f7fa" stroke="#51657a" stroke-width="0.9"/>
+  <text x="60.0" y="185.2" text-anchor="middle" class="item-id" fill="#263645">R2</text>
+  <text x="90.0" y="185.2" class="item-txt">阻塞管道与匿名共享内存回归</text>
+  <text x="348.0" y="185.2" text-anchor="end" class="item-pt">5分</text>
+  <rect x="34.0" y="198.0" width="320.0" height="26.0" rx="5" fill="#f8fafc"/>
+  <rect x="38.0" y="201.0" width="44.0" height="20.0" rx="4" fill="#f4f7fa" stroke="#51657a" stroke-width="0.9"/>
+  <text x="60.0" y="215.2" text-anchor="middle" class="item-id" fill="#263645">R3</text>
+  <text x="90.0" y="215.2" class="item-txt">根目录读写与重启读回兼容</text>
+  <text x="348.0" y="215.2" text-anchor="end" class="item-pt">5分</text>
+  <rect x="380.0" y="90.0" width="368.0" height="196.0" rx="10" fill="#ffffff" stroke="#1a7b7b" stroke-width="1.5"/>
+  <path d="M 390.0 90.0 H 738.0 Q 748.0 90.0 748.0 100.0 V 128.0 H 380.0 V 100.0 Q 380.0 90.0 390.0 90.0 Z" fill="#eaf6f6"/>
+  <line x1="380.0" y1="128.0" x2="748.0" y2="128.0" stroke="#1a7b7b" stroke-width="1" stroke-opacity="0.35"/>
+  <text x="394.0" y="114.0" class="card-title" fill="#105454">第 1 关 · 多级目录与并发</text>
+  <rect x="644.0" y="98.0" width="92.0" height="22.0" rx="11.0" fill="#cfecec" stroke="#1a7b7b" stroke-width="1"/><text x="690.0" y="113.2" text-anchor="middle" class="badge" fill="#105454">4 项 · 27 分</text>
+  <rect x="390.0" y="138.0" width="348.0" height="26.0" rx="5" fill="#f8fafc"/>
+  <rect x="394.0" y="141.0" width="44.0" height="20.0" rx="4" fill="#eaf6f6" stroke="#1a7b7b" stroke-width="0.9"/>
+  <text x="416.0" y="155.2" text-anchor="middle" class="item-id" fill="#105454">D1A</text>
+  <text x="446.0" y="155.2" class="item-txt">绝对/相对路径、. .. 与 cwd 继承</text>
+  <text x="732.0" y="155.2" text-anchor="end" class="item-pt">7分</text>
+  <rect x="390.0" y="168.0" width="348.0" height="26.0" rx="5" fill="#ffffff"/>
+  <rect x="394.0" y="171.0" width="44.0" height="20.0" rx="4" fill="#eaf6f6" stroke="#1a7b7b" stroke-width="0.9"/>
+  <text x="416.0" y="185.2" text-anchor="middle" class="item-id" fill="#105454">D1B</text>
+  <text x="446.0" y="185.2" class="item-txt">空路径/超长/重名/文件当目录拦截</text>
+  <text x="732.0" y="185.2" text-anchor="end" class="item-pt">7分</text>
+  <rect x="390.0" y="198.0" width="348.0" height="26.0" rx="5" fill="#f8fafc"/>
+  <rect x="394.0" y="201.0" width="44.0" height="20.0" rx="4" fill="#eaf6f6" stroke="#1a7b7b" stroke-width="0.9"/>
+  <text x="416.0" y="215.2" text-anchor="middle" class="item-id" fill="#105454">D1C</text>
+  <text x="446.0" y="215.2" class="item-txt">14 KiB 间接索引与跨块重启读回</text>
+  <text x="732.0" y="215.2" text-anchor="end" class="item-pt">7分</text>
+  <rect x="390.0" y="228.0" width="348.0" height="26.0" rx="5" fill="#ffffff"/>
+  <rect x="394.0" y="231.0" width="44.0" height="20.0" rx="4" fill="#eaf6f6" stroke="#1a7b7b" stroke-width="0.9"/>
+  <text x="416.0" y="245.2" text-anchor="middle" class="item-id" fill="#105454">D1D</text>
+  <text x="446.0" y="245.2" class="item-txt">SleepRwLock 多读共享与写互斥</text>
+  <text x="732.0" y="245.2" text-anchor="end" class="item-pt">6分</text>
+  <rect x="764.0" y="90.0" width="352.0" height="196.0" rx="10" fill="#ffffff" stroke="#256780" stroke-width="1.5"/>
+  <path d="M 774.0 90.0 H 1106.0 Q 1116.0 90.0 1116.0 100.0 V 128.0 H 764.0 V 100.0 Q 764.0 90.0 774.0 90.0 Z" fill="#edf5f9"/>
+  <line x1="764.0" y1="128.0" x2="1116.0" y2="128.0" stroke="#256780" stroke-width="1" stroke-opacity="0.35"/>
+  <text x="778.0" y="114.0" class="card-title" fill="#174659">第 2 关 · LRU 块缓存</text>
+  <rect x="1012.0" y="98.0" width="92.0" height="22.0" rx="11.0" fill="#d6eaf3" stroke="#256780" stroke-width="1"/><text x="1058.0" y="113.2" text-anchor="middle" class="badge" fill="#174659">3 项 · 25 分</text>
+  <rect x="774.0" y="138.0" width="332.0" height="26.0" rx="5" fill="#f8fafc"/>
+  <rect x="778.0" y="141.0" width="44.0" height="20.0" rx="4" fill="#edf5f9" stroke="#256780" stroke-width="0.9"/>
+  <text x="800.0" y="155.2" text-anchor="middle" class="item-id" fill="#174659">L2A</text>
+  <text x="830.0" y="155.2" class="item-txt">16 槽确定性命中提升与淘汰验证</text>
+  <text x="1100.0" y="155.2" text-anchor="end" class="item-pt">10分</text>
+  <rect x="774.0" y="168.0" width="332.0" height="26.0" rx="5" fill="#ffffff"/>
+  <rect x="778.0" y="171.0" width="44.0" height="20.0" rx="4" fill="#edf5f9" stroke="#256780" stroke-width="0.9"/>
+  <text x="800.0" y="185.2" text-anchor="middle" class="item-id" fill="#174659">L2B</text>
+  <text x="830.0" y="185.2" class="item-txt">热点/冷块交替：读盘远低于 FIFO</text>
+  <text x="1100.0" y="185.2" text-anchor="end" class="item-pt">8分</text>
+  <rect x="774.0" y="198.0" width="332.0" height="26.0" rx="5" fill="#f8fafc"/>
+  <rect x="778.0" y="201.0" width="44.0" height="20.0" rx="4" fill="#edf5f9" stroke="#256780" stroke-width="0.9"/>
+  <text x="800.0" y="215.2" text-anchor="middle" class="item-id" fill="#174659">L2C</text>
+  <text x="830.0" y="215.2" class="item-txt">事务暂存先读与提交失败不污染</text>
+  <text x="1100.0" y="215.2" text-anchor="end" class="item-pt">7分</text>
+  <rect x="24.0" y="304.0" width="360.0" height="204.0" rx="10" fill="#ffffff" stroke="#1f7a4c" stroke-width="1.5"/>
+  <path d="M 34.0 304.0 H 374.0 Q 384.0 304.0 384.0 314.0 V 342.0 H 24.0 V 314.0 Q 24.0 304.0 34.0 304.0 Z" fill="#ebf7f0"/>
+  <line x1="24.0" y1="342.0" x2="384.0" y2="342.0" stroke="#1f7a4c" stroke-width="1" stroke-opacity="0.35"/>
+  <text x="38.0" y="328.0" class="card-title" fill="#145434">第 3 关 · WAL 日志与恢复</text>
+  <rect x="280.0" y="312.0" width="92.0" height="22.0" rx="11.0" fill="#d2eedf" stroke="#1f7a4c" stroke-width="1"/><text x="326.0" y="327.2" text-anchor="middle" class="badge" fill="#145434">4 项 · 28 分</text>
+  <rect x="34.0" y="352.0" width="340.0" height="26.0" rx="5" fill="#f8fafc"/>
+  <rect x="38.0" y="355.0" width="44.0" height="20.0" rx="4" fill="#ebf7f0" stroke="#1f7a4c" stroke-width="0.9"/>
+  <text x="60.0" y="369.2" text-anchor="middle" class="item-id" fill="#145434">J3A</text>
+  <text x="90.0" y="369.2" class="item-txt">四次刷盘 × 落盘前后 = 8 断电边界</text>
+  <text x="368.0" y="369.2" text-anchor="end" class="item-pt">10分</text>
+  <rect x="34.0" y="382.0" width="340.0" height="26.0" rx="5" fill="#ffffff"/>
+  <rect x="38.0" y="385.0" width="44.0" height="20.0" rx="4" fill="#ebf7f0" stroke="#1f7a4c" stroke-width="0.9"/>
+  <text x="60.0" y="399.2" text-anchor="middle" class="item-id" fill="#145434">J3B</text>
+  <text x="90.0" y="399.2" class="item-txt">幂等重复重放、中断恢复与坏头防护</text>
+  <text x="368.0" y="399.2" text-anchor="end" class="item-pt">7分</text>
+  <rect x="34.0" y="412.0" width="340.0" height="26.0" rx="5" fill="#f8fafc"/>
+  <rect x="38.0" y="415.0" width="44.0" height="20.0" rx="4" fill="#ebf7f0" stroke="#1f7a4c" stroke-width="0.9"/>
+  <text x="60.0" y="429.2" text-anchor="middle" class="item-id" fill="#145434">J3C</text>
+  <text x="90.0" y="429.2" class="item-txt">状态不确定时触发恢复栅栏挡读写</text>
+  <text x="368.0" y="429.2" text-anchor="end" class="item-pt">6分</text>
+  <rect x="34.0" y="442.0" width="340.0" height="26.0" rx="5" fill="#ffffff"/>
+  <rect x="38.0" y="445.0" width="44.0" height="20.0" rx="4" fill="#ebf7f0" stroke="#1f7a4c" stroke-width="0.9"/>
+  <text x="60.0" y="459.2" text-anchor="middle" class="item-id" fill="#145434">J3D</text>
+  <text x="90.0" y="459.2" class="item-txt">QEMU 实盘轨迹核对四次真实 flush</text>
+  <text x="368.0" y="459.2" text-anchor="end" class="item-pt">5分</text>
+  <rect x="400.0" y="304.0" width="350.0" height="204.0" rx="10" fill="#ffffff" stroke="#b86b35" stroke-width="1.5"/>
+  <path d="M 410.0 304.0 H 740.0 Q 750.0 304.0 750.0 314.0 V 342.0 H 400.0 V 314.0 Q 400.0 304.0 410.0 304.0 Z" fill="#fdf4ec"/>
+  <line x1="400.0" y1="342.0" x2="750.0" y2="342.0" stroke="#b86b35" stroke-width="1" stroke-opacity="0.35"/>
+  <text x="414.0" y="328.0" class="card-title" fill="#7c4218">性能测试（附加题）</text>
+  <rect x="650.0" y="312.0" width="88.0" height="22.0" rx="11.0" fill="#f8e2ce" stroke="#b86b35" stroke-width="1"/><text x="694.0" y="327.2" text-anchor="middle" class="badge" fill="#7c4218">5 项 · +10</text>
+  <rect x="410.0" y="352.0" width="330.0" height="25.6" rx="5" fill="#f8fafc"/>
+  <rect x="414.0" y="355.0" width="44.0" height="19.6" rx="4" fill="#fdf4ec" stroke="#b86b35" stroke-width="0.9"/>
+  <text x="436.0" y="369.0" text-anchor="middle" class="item-id" fill="#7c4218">P0</text>
+  <text x="466.0" y="369.0" class="item-txt">性能负载数据与字段完整性</text>
+  <text x="734.0" y="369.0" text-anchor="end" class="item-pt">+2分</text>
+  <rect x="410.0" y="381.6" width="330.0" height="25.6" rx="5" fill="#ffffff"/>
+  <rect x="414.0" y="384.6" width="44.0" height="19.6" rx="4" fill="#fdf4ec" stroke="#b86b35" stroke-width="0.9"/>
+  <text x="436.0" y="398.6" text-anchor="middle" class="item-id" fill="#7c4218">P1</text>
+  <text x="466.0" y="398.6" class="item-txt">LRU 热点读盘降幅（180→80 块）</text>
+  <text x="734.0" y="398.6" text-anchor="end" class="item-pt">+2分</text>
+  <rect x="410.0" y="411.2" width="330.0" height="25.6" rx="5" fill="#f8fafc"/>
+  <rect x="414.0" y="414.2" width="44.0" height="19.6" rx="4" fill="#fdf4ec" stroke="#b86b35" stroke-width="0.9"/>
+  <text x="436.0" y="428.2" text-anchor="middle" class="item-id" fill="#7c4218">P2</text>
+  <text x="466.0" y="428.2" class="item-txt">WAL 3× 写放大与四次刷盘核对</text>
+  <text x="734.0" y="428.2" text-anchor="end" class="item-pt">+2分</text>
+  <rect x="410.0" y="440.8" width="330.0" height="25.6" rx="5" fill="#ffffff"/>
+  <rect x="414.0" y="443.8" width="44.0" height="19.6" rx="4" fill="#fdf4ec" stroke="#b86b35" stroke-width="0.9"/>
+  <text x="436.0" y="457.8" text-anchor="middle" class="item-id" fill="#7c4218">P3</text>
+  <text x="466.0" y="457.8" class="item-txt">多级深路径查找开销观测</text>
+  <text x="734.0" y="457.8" text-anchor="end" class="item-pt">+2分</text>
+  <rect x="410.0" y="470.4" width="330.0" height="25.6" rx="5" fill="#f8fafc"/>
+  <rect x="414.0" y="473.4" width="44.0" height="19.6" rx="4" fill="#fdf4ec" stroke="#b86b35" stroke-width="0.9"/>
+  <text x="436.0" y="487.4" text-anchor="middle" class="item-id" fill="#7c4218">P4</text>
+  <text x="466.0" y="487.4" class="item-txt">64 KiB 大文件写盘与重启校验</text>
+  <text x="734.0" y="487.4" text-anchor="end" class="item-pt">+2分</text>
+  <rect x="766.0" y="304.0" width="350.0" height="204.0" rx="10" fill="#ffffff" stroke="#674ea7" stroke-width="1.5"/>
+  <path d="M 776.0 304.0 H 1106.0 Q 1116.0 304.0 1116.0 314.0 V 342.0 H 766.0 V 314.0 Q 766.0 304.0 776.0 304.0 Z" fill="#f3effa"/>
+  <line x1="766.0" y1="342.0" x2="1116.0" y2="342.0" stroke="#674ea7" stroke-width="1" stroke-opacity="0.35"/>
+  <text x="780.0" y="328.0" class="card-title" fill="#46317a">第 4 关 · 选做附加项</text>
+  <rect x="1008.0" y="312.0" width="96.0" height="22.0" rx="11.0" fill="#e4dbf6" stroke="#674ea7" stroke-width="1"/><text x="1056.0" y="327.2" text-anchor="middle" class="badge" fill="#46317a">3 项 · +20 分</text>
+  <rect x="776.0" y="352.0" width="330.0" height="26.0" rx="5" fill="#f8fafc"/>
+  <rect x="780.0" y="355.0" width="44.0" height="20.0" rx="4" fill="#f3effa" stroke="#674ea7" stroke-width="0.9"/>
+  <text x="802.0" y="369.2" text-anchor="middle" class="item-id" fill="#46317a">E1</text>
+  <text x="832.0" y="369.2" class="item-txt">硬/软链接与已开 FD 延迟回收</text>
+  <text x="1100.0" y="369.2" text-anchor="end" class="item-pt">+8分</text>
+  <rect x="776.0" y="382.0" width="330.0" height="26.0" rx="5" fill="#ffffff"/>
+  <rect x="780.0" y="385.0" width="44.0" height="20.0" rx="4" fill="#f3effa" stroke="#674ea7" stroke-width="0.9"/>
+  <text x="802.0" y="399.2" text-anchor="middle" class="item-id" fill="#46317a">E2</text>
+  <text x="832.0" y="399.2" class="item-txt">按逻辑块顺序预读（跳读/EOF 安全）</text>
+  <text x="1100.0" y="399.2" text-anchor="end" class="item-pt">+6分</text>
+  <rect x="776.0" y="412.0" width="330.0" height="26.0" rx="5" fill="#f8fafc"/>
+  <rect x="780.0" y="415.0" width="44.0" height="20.0" rx="4" fill="#f3effa" stroke="#674ea7" stroke-width="0.9"/>
+  <text x="802.0" y="429.2" text-anchor="middle" class="item-id" fill="#46317a">E3</text>
+  <text x="832.0" y="429.2" class="item-txt">多笔写入共享提交头并发合批</text>
+  <text x="1100.0" y="429.2" text-anchor="end" class="item-pt">+6分</text>
+  <text x="782" y="472" class="small" fill="#46317a">• 性能与选做均作附加分，加完后总分封顶 100</text>
+  <text x="782" y="490" class="small" fill="#46317a">• 未实现选做自动 SKIP，不影响必做 100 分</text>
+  <rect x="24" y="526" width="638" height="190" rx="10" fill="#ffffff" stroke="#b83b3b" stroke-width="1.5"/>
+  <path d="M 34 526 H 652 Q 662 526 662 536 V 562 H 24 V 536 Q 24 526 34 526 Z" fill="#fdeeee"/>
+  <text x="38" y="549" class="card-title" fill="#7d2222">定向反作弊负向击穿（5 类假实现全数拦截）</text>
+  <rect x="542.0" y="533.0" width="108.0" height="22.0" rx="11.0" fill="#fad6d6" stroke="#b83b3b" stroke-width="1"/><text x="596.0" y="548.2" text-anchor="middle" class="badge" fill="#7d2222">5/5 全部击穿</text>
+  <rect x="34" y="570.0" width="618" height="24.0" rx="4" fill="#fff9f9"/>
+  <rect x="38" y="572.0" width="40" height="20.0" rx="4" fill="#fdeeee" stroke="#b83b3b" stroke-width="0.9"/>
+  <text x="58" y="586.0" text-anchor="middle" class="item-id" fill="#7d2222">N1</text>
+  <text x="86" y="586.0" class="item-txt">块缓存退回 FIFO 顺序淘汰</text>
+  <text x="646" y="586.0" text-anchor="end" class="item-id" fill="#7d2222">→ L2A / L2B FAIL</text>
+  <rect x="34" y="597.0" width="618" height="24.0" rx="4" fill="#ffffff"/>
+  <rect x="38" y="599.0" width="40" height="20.0" rx="4" fill="#fdeeee" stroke="#b83b3b" stroke-width="0.9"/>
+  <text x="58" y="613.0" text-anchor="middle" class="item-id" fill="#7d2222">N2</text>
+  <text x="86" y="613.0" class="item-txt">跳过日志直接覆盖原位块</text>
+  <text x="646" y="613.0" text-anchor="end" class="item-id" fill="#7d2222">→ J3D / P2 FAIL</text>
+  <rect x="34" y="624.0" width="618" height="24.0" rx="4" fill="#fff9f9"/>
+  <rect x="38" y="626.0" width="40" height="20.0" rx="4" fill="#fdeeee" stroke="#b83b3b" stroke-width="0.9"/>
+  <text x="58" y="640.0" text-anchor="middle" class="item-id" fill="#7d2222">N3</text>
+  <text x="86" y="640.0" class="item-txt">取消不确定态的 RecoveryRequired 栅栏</text>
+  <text x="646" y="640.0" text-anchor="end" class="item-id" fill="#7d2222">→ J3C FAIL</text>
+  <rect x="34" y="651.0" width="618" height="24.0" rx="4" fill="#ffffff"/>
+  <rect x="38" y="653.0" width="40" height="20.0" rx="4" fill="#fdeeee" stroke="#b83b3b" stroke-width="0.9"/>
+  <text x="58" y="667.0" text-anchor="middle" class="item-id" fill="#7d2222">N4</text>
+  <text x="86" y="667.0" class="item-txt">允许 chdir 进入普通文件</text>
+  <text x="646" y="667.0" text-anchor="end" class="item-id" fill="#7d2222">→ D1B FAIL</text>
+  <rect x="34" y="678.0" width="618" height="24.0" rx="4" fill="#fff9f9"/>
+  <rect x="38" y="680.0" width="40" height="20.0" rx="4" fill="#fdeeee" stroke="#b83b3b" stroke-width="0.9"/>
+  <text x="58" y="694.0" text-anchor="middle" class="item-id" fill="#7d2222">N5</text>
+  <text x="86" y="694.0" class="item-txt">关闭并发合批，退回逐笔写提交头</text>
+  <text x="646" y="694.0" text-anchor="end" class="item-id" fill="#7d2222">→ E3 FAIL</text>
+  <rect x="678" y="526" width="438" height="190" rx="10" fill="#ffffff" stroke="#256780" stroke-width="1.5"/>
+  <path d="M 688 526 H 1106 Q 1116 526 1116 536 V 562 H 678 V 536 Q 678 526 688 526 Z" fill="#edf5f9"/>
+  <text x="692" y="549" class="card-title" fill="#174659">OJ 容器三档实跑通过率（新权重 95 + 附加 30）</text>
+  <text x="694" y="584.0" class="bar-lbl">完整参考答案（lab3_answer@d5edb89）</text>
+  <text x="1100" y="584.0" text-anchor="end" class="bar-val" fill="#145434">22/22 PASS（95 + 附加 30）</text>
+  <rect x="694" y="590.0" width="406" height="12" rx="6" fill="#edf2f7"/>
+  <rect x="694" y="590.0" width="406.0" height="12" rx="6" fill="#1f7a4c"/>
+  <text x="694" y="625.3" class="bar-lbl">仅必做提交（4406052）</text>
+  <text x="1100" y="625.3" text-anchor="end" class="bar-val" fill="#174659">19/22 PASS（95 + 性能 10）</text>
+  <rect x="694" y="631.3" width="406" height="12" rx="6" fill="#edf2f7"/>
+  <rect x="694" y="631.3" width="350.6" height="12" rx="6" fill="#256780"/>
+  <text x="694" y="666.7" class="bar-lbl">学生实验起点（lab3@a09d989）</text>
+  <text x="1100" y="666.7" text-anchor="end" class="bar-val" fill="#7c4218">4/22 PASS（必做 15 + 性能 2）</text>
+  <rect x="694" y="672.7" width="406" height="12" rx="6" fill="#edf2f7"/>
+  <rect x="694" y="672.7" width="73.8" height="12" rx="6" fill="#b86b35"/>
+  <text x="694" y="704" class="small">注：旧 OJ 镜像实跑原权重为 95+20 / 95+0 / 16+0；消融产出 4 张图。</text>
+</svg>

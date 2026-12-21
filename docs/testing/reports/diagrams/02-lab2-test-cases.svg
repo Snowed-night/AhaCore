@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="690" viewBox="0 0 1140 690" version="1.1">
+  <defs>
+    <style type="text/css">
+      text { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", Arial, sans-serif; }
+      .h1 { font-size: 22px; font-weight: 700; fill: #152536; }
+      .sub { font-size: 13px; fill: #4a5e72; }
+      .card-title { font-size: 15px; font-weight: 700; fill: #152536; }
+      .card-sub { font-size: 12px; fill: #4a5e72; }
+      .badge { font-size: 12px; font-weight: 700; }
+      .item-id { font-size: 12px; font-weight: 700; fill: #1b2a38; }
+      .item-txt { font-size: 12px; fill: #2c3e50; }
+      .item-pt { font-size: 11.5px; font-weight: 700; fill: #4a5e72; }
+      .kpi-num { font-size: 28px; font-weight: 800; }
+      .kpi-lbl { font-size: 13px; font-weight: 700; fill: #1b2a38; }
+      .kpi-desc { font-size: 11.5px; fill: #4a5e72; }
+      .small { font-size: 11.5px; fill: #4a5e72; }
+      .small-b { font-size: 12px; font-weight: 700; fill: #1b2a38; }
+      .bar-lbl { font-size: 12px; font-weight: 700; fill: #1b2a38; }
+      .bar-val { font-size: 12px; font-weight: 700; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="1140" height="690" fill="#ffffff"/>
+  <rect x="0" y="0" width="1140" height="74" fill="#f7fafc"/>
+  <line x1="0" y1="74" x2="1140" y2="74" stroke="#dde6ee" stroke-width="1.2"/>
+  <rect x="24" y="18" width="6" height="38" rx="3" fill="#256780"/>
+  <text x="42" y="38" class="h1">Lab 2（进程通信：阻塞等待 + 管道 + 匿名共享内存）测例清单图</text>
+  <text x="42" y="59" class="sub">必做 14 项机评（95 分）+ 报告（5 分）= 100 分 ｜ 性能附加题 5 项（+10 分，封顶 100）+ 5 项负向击穿</text>
+  <rect x="24.0" y="90.0" width="320.0" height="190.0" rx="10" fill="#ffffff" stroke="#51657a" stroke-width="1.5"/>
+  <path d="M 34.0 90.0 H 334.0 Q 344.0 90.0 344.0 100.0 V 128.0 H 24.0 V 100.0 Q 24.0 90.0 34.0 90.0 Z" fill="#f4f7fa"/>
+  <line x1="24.0" y1="128.0" x2="344.0" y2="128.0" stroke="#51657a" stroke-width="1" stroke-opacity="0.35"/>
+  <text x="38.0" y="114.0" class="card-title" fill="#263645">前向回归</text>
+  <rect x="244.0" y="98.0" width="88.0" height="22.0" rx="11.0" fill="#e2e9f0" stroke="#51657a" stroke-width="1"/><text x="288.0" y="113.2" text-anchor="middle" class="badge" fill="#263645">3 项 · 15 分</text>
+  <rect x="34.0" y="138.0" width="300.0" height="26.0" rx="5" fill="#f8fafc"/>
+  <rect x="38.0" y="141.0" width="44.0" height="20.0" rx="4" fill="#f4f7fa" stroke="#51657a" stroke-width="0.9"/>
+  <text x="60.0" y="155.2" text-anchor="middle" class="item-id" fill="#263645">R1</text>
+  <text x="90.0" y="155.2" class="item-txt">私有页写时复制与帧回收</text>
+  <text x="328.0" y="155.2" text-anchor="end" class="item-pt">5分</text>
+  <rect x="34.0" y="168.0" width="300.0" height="26.0" rx="5" fill="#ffffff"/>
+  <rect x="38.0" y="171.0" width="44.0" height="20.0" rx="4" fill="#f4f7fa" stroke="#51657a" stroke-width="0.9"/>
+  <text x="60.0" y="185.2" text-anchor="middle" class="item-id" fill="#263645">R2</text>
+  <text x="90.0" y="185.2" class="item-txt">线程级 MLFQ 降级与补提升</text>
+  <text x="328.0" y="185.2" text-anchor="end" class="item-pt">5分</text>
+  <rect x="34.0" y="198.0" width="300.0" height="26.0" rx="5" fill="#f8fafc"/>
+  <rect x="38.0" y="201.0" width="44.0" height="20.0" rx="4" fill="#f4f7fa" stroke="#51657a" stroke-width="0.9"/>
+  <text x="60.0" y="215.2" text-anchor="middle" class="item-id" fill="#263645">R3</text>
+  <text x="90.0" y="215.2" class="item-txt">旧版大管道/线程/条件变量</text>
+  <text x="328.0" y="215.2" text-anchor="end" class="item-pt">5分</text>
+  <rect x="360.0" y="90.0" width="380.0" height="190.0" rx="10" fill="#ffffff" stroke="#1a7b7b" stroke-width="1.5"/>
+  <path d="M 370.0 90.0 H 730.0 Q 740.0 90.0 740.0 100.0 V 128.0 H 360.0 V 100.0 Q 360.0 90.0 370.0 90.0 Z" fill="#eaf6f6"/>
+  <line x1="360.0" y1="128.0" x2="740.0" y2="128.0" stroke="#1a7b7b" stroke-width="1" stroke-opacity="0.35"/>
+  <text x="374.0" y="114.0" class="card-title" fill="#105454">第 1 关 · 事件阻塞等待</text>
+  <rect x="636.0" y="98.0" width="92.0" height="22.0" rx="11.0" fill="#cfecec" stroke="#1a7b7b" stroke-width="1"/><text x="682.0" y="113.2" text-anchor="middle" class="badge" fill="#105454">4 项 · 27 分</text>
+  <rect x="370.0" y="138.0" width="360.0" height="26.0" rx="5" fill="#f8fafc"/>
+  <rect x="374.0" y="141.0" width="44.0" height="20.0" rx="4" fill="#eaf6f6" stroke="#1a7b7b" stroke-width="0.9"/>
+  <text x="396.0" y="155.2" text-anchor="middle" class="item-id" fill="#105454">W1A</text>
+  <text x="426.0" y="155.2" class="item-txt">waitpid 阻塞等待与写回校验</text>
+  <text x="724.0" y="155.2" text-anchor="end" class="item-pt">7分</text>
+  <rect x="370.0" y="168.0" width="360.0" height="26.0" rx="5" fill="#ffffff"/>
+  <rect x="374.0" y="171.0" width="44.0" height="20.0" rx="4" fill="#eaf6f6" stroke="#1a7b7b" stroke-width="0.9"/>
+  <text x="396.0" y="185.2" text-anchor="middle" class="item-id" fill="#105454">W1B</text>
+  <text x="426.0" y="185.2" class="item-txt">waittid 线程等待与无效 TID</text>
+  <text x="724.0" y="185.2" text-anchor="end" class="item-pt">7分</text>
+  <rect x="370.0" y="198.0" width="360.0" height="26.0" rx="5" fill="#f8fafc"/>
+  <rect x="374.0" y="201.0" width="44.0" height="20.0" rx="4" fill="#eaf6f6" stroke="#1a7b7b" stroke-width="0.9"/>
+  <text x="396.0" y="215.2" text-anchor="middle" class="item-id" fill="#105454">W1C</text>
+  <text x="426.0" y="215.2" class="item-txt">空读/满写阻塞，零无效让出</text>
+  <text x="724.0" y="215.2" text-anchor="end" class="item-pt">7分</text>
+  <rect x="370.0" y="228.0" width="360.0" height="26.0" rx="5" fill="#ffffff"/>
+  <rect x="374.0" y="231.0" width="44.0" height="20.0" rx="4" fill="#eaf6f6" stroke="#1a7b7b" stroke-width="0.9"/>
+  <text x="396.0" y="245.2" text-anchor="middle" class="item-id" fill="#105454">W1D</text>
+  <text x="426.0" y="245.2" class="item-txt">端关闭 EOF/报错与退出唤醒</text>
+  <text x="724.0" y="245.2" text-anchor="end" class="item-pt">6分</text>
+  <rect x="756.0" y="90.0" width="360.0" height="190.0" rx="10" fill="#ffffff" stroke="#256780" stroke-width="1.5"/>
+  <path d="M 766.0 90.0 H 1106.0 Q 1116.0 90.0 1116.0 100.0 V 128.0 H 756.0 V 100.0 Q 756.0 90.0 766.0 90.0 Z" fill="#edf5f9"/>
+  <line x1="756.0" y1="128.0" x2="1116.0" y2="128.0" stroke="#256780" stroke-width="1" stroke-opacity="0.35"/>
+  <text x="770.0" y="114.0" class="card-title" fill="#174659">第 2 关 · 管道原子与复制</text>
+  <rect x="1012.0" y="98.0" width="92.0" height="22.0" rx="11.0" fill="#d6eaf3" stroke="#256780" stroke-width="1"/><text x="1058.0" y="113.2" text-anchor="middle" class="badge" fill="#174659">3 项 · 26 分</text>
+  <rect x="766.0" y="138.0" width="340.0" height="26.0" rx="5" fill="#f8fafc"/>
+  <rect x="770.0" y="141.0" width="44.0" height="20.0" rx="4" fill="#edf5f9" stroke="#256780" stroke-width="0.9"/>
+  <text x="792.0" y="155.2" text-anchor="middle" class="item-id" fill="#174659">P2A</text>
+  <text x="822.0" y="155.2" class="item-txt">≤64 B 多写者原子不交错</text>
+  <text x="1100.0" y="155.2" text-anchor="end" class="item-pt">10分</text>
+  <rect x="766.0" y="168.0" width="340.0" height="26.0" rx="5" fill="#ffffff"/>
+  <rect x="770.0" y="171.0" width="44.0" height="20.0" rx="4" fill="#edf5f9" stroke="#256780" stroke-width="0.9"/>
+  <text x="792.0" y="185.2" text-anchor="middle" class="item-id" fill="#174659">P2B</text>
+  <text x="822.0" y="185.2" class="item-txt">满管按剩余空间精准唤醒</text>
+  <text x="1100.0" y="185.2" text-anchor="end" class="item-pt">8分</text>
+  <rect x="766.0" y="198.0" width="340.0" height="26.0" rx="5" fill="#f8fafc"/>
+  <rect x="770.0" y="201.0" width="44.0" height="20.0" rx="4" fill="#edf5f9" stroke="#256780" stroke-width="0.9"/>
+  <text x="792.0" y="215.2" text-anchor="middle" class="item-id" fill="#174659">P2C</text>
+  <text x="822.0" y="215.2" class="item-txt">512 B 环尾回绕与失败接力</text>
+  <text x="1100.0" y="215.2" text-anchor="end" class="item-pt">8分</text>
+  <rect x="24.0" y="298.0" width="538.0" height="188.0" rx="10" fill="#ffffff" stroke="#1f7a4c" stroke-width="1.5"/>
+  <path d="M 34.0 298.0 H 552.0 Q 562.0 298.0 562.0 308.0 V 336.0 H 24.0 V 308.0 Q 24.0 298.0 34.0 298.0 Z" fill="#ebf7f0"/>
+  <line x1="24.0" y1="336.0" x2="562.0" y2="336.0" stroke="#1f7a4c" stroke-width="1" stroke-opacity="0.35"/>
+  <text x="38.0" y="322.0" class="card-title" fill="#145434">第 3 关 · 匿名共享内存（shm_map=480）</text>
+  <rect x="458.0" y="306.0" width="92.0" height="22.0" rx="11.0" fill="#d2eedf" stroke="#1f7a4c" stroke-width="1"/><text x="504.0" y="321.2" text-anchor="middle" class="badge" fill="#145434">4 项 · 27 分</text>
+  <rect x="34.0" y="346.0" width="518.0" height="26.0" rx="5" fill="#f8fafc"/>
+  <rect x="38.0" y="349.0" width="44.0" height="20.0" rx="4" fill="#ebf7f0" stroke="#1f7a4c" stroke-width="0.9"/>
+  <text x="60.0" y="363.2" text-anchor="middle" class="item-id" fill="#145434">S3A</text>
+  <text x="90.0" y="363.2" class="item-txt">参数合法性校验与内存不足分配回滚</text>
+  <text x="546.0" y="363.2" text-anchor="end" class="item-pt">7分</text>
+  <rect x="34.0" y="376.0" width="518.0" height="26.0" rx="5" fill="#ffffff"/>
+  <rect x="38.0" y="379.0" width="44.0" height="20.0" rx="4" fill="#ebf7f0" stroke="#1f7a4c" stroke-width="0.9"/>
+  <text x="60.0" y="393.2" text-anchor="middle" class="item-id" fill="#145434">S3B</text>
+  <text x="90.0" y="393.2" class="item-txt">共享页零 COW 互通 + 私有页仍写时分离</text>
+  <text x="546.0" y="393.2" text-anchor="end" class="item-pt">8分</text>
+  <rect x="34.0" y="406.0" width="518.0" height="26.0" rx="5" fill="#f8fafc"/>
+  <rect x="38.0" y="409.0" width="44.0" height="20.0" rx="4" fill="#ebf7f0" stroke="#1f7a4c" stroke-width="0.9"/>
+  <text x="60.0" y="423.2" text-anchor="middle" class="item-id" fill="#145434">S3C</text>
+  <text x="90.0" y="423.2" class="item-txt">父→子→孙三代继承与释放后帧完全回收</text>
+  <text x="546.0" y="423.2" text-anchor="end" class="item-pt">6分</text>
+  <rect x="34.0" y="436.0" width="518.0" height="26.0" rx="5" fill="#ffffff"/>
+  <rect x="38.0" y="439.0" width="44.0" height="20.0" rx="4" fill="#ebf7f0" stroke="#1f7a4c" stroke-width="0.9"/>
+  <text x="60.0" y="453.2" text-anchor="middle" class="item-id" fill="#145434">S3D</text>
+  <text x="90.0" y="453.2" class="item-txt">16 页（64 KiB）双管道同步共享内存传输</text>
+  <text x="546.0" y="453.2" text-anchor="end" class="item-pt">6分</text>
+  <rect x="578.0" y="298.0" width="538.0" height="188.0" rx="10" fill="#ffffff" stroke="#674ea7" stroke-width="1.5"/>
+  <path d="M 588.0 298.0 H 1106.0 Q 1116.0 298.0 1116.0 308.0 V 336.0 H 578.0 V 308.0 Q 578.0 298.0 588.0 298.0 Z" fill="#f3effa"/>
+  <line x1="578.0" y1="336.0" x2="1116.0" y2="336.0" stroke="#674ea7" stroke-width="1" stroke-opacity="0.35"/>
+  <text x="592.0" y="322.0" class="card-title" fill="#46317a">性能测试（附加题，加分封顶 100）</text>
+  <rect x="1012.0" y="306.0" width="92.0" height="22.0" rx="11.0" fill="#e4dbf6" stroke="#674ea7" stroke-width="1"/><text x="1058.0" y="321.2" text-anchor="middle" class="badge" fill="#46317a">5 项 · +10</text>
+  <rect x="588.0" y="346.0" width="518.0" height="22.4" rx="5" fill="#f8fafc"/>
+  <rect x="592.0" y="349.0" width="44.0" height="16.4" rx="4" fill="#f3effa" stroke="#674ea7" stroke-width="0.9"/>
+  <text x="614.0" y="361.4" text-anchor="middle" class="item-id" fill="#46317a">Q0</text>
+  <text x="644.0" y="361.4" class="item-txt">A~D 四类性能负载字段与单位完整</text>
+  <text x="1100.0" y="361.4" text-anchor="end" class="item-pt">+2分</text>
+  <rect x="588.0" y="372.4" width="518.0" height="22.4" rx="5" fill="#ffffff"/>
+  <rect x="592.0" y="375.4" width="44.0" height="16.4" rx="4" fill="#f3effa" stroke="#674ea7" stroke-width="0.9"/>
+  <text x="614.0" y="387.8" text-anchor="middle" class="item-id" fill="#46317a">Q1</text>
+  <text x="644.0" y="387.8" class="item-txt">空管道 150ms 无效切入降 ≥90%（实测归 0）</text>
+  <text x="1100.0" y="387.8" text-anchor="end" class="item-pt">+2分</text>
+  <rect x="588.0" y="398.8" width="518.0" height="22.4" rx="5" fill="#f8fafc"/>
+  <rect x="592.0" y="401.8" width="44.0" height="16.4" rx="4" fill="#f3effa" stroke="#674ea7" stroke-width="0.9"/>
+  <text x="614.0" y="414.2" text-anchor="middle" class="item-id" fill="#46317a">Q2</text>
+  <text x="644.0" y="414.2" class="item-txt">200 轮管道乒乓 + 50 轮 waittid 唤醒延迟</text>
+  <text x="1100.0" y="414.2" text-anchor="end" class="item-pt">+2分</text>
+  <rect x="588.0" y="425.2" width="518.0" height="22.4" rx="5" fill="#ffffff"/>
+  <rect x="592.0" y="428.2" width="44.0" height="16.4" rx="4" fill="#f3effa" stroke="#674ea7" stroke-width="0.9"/>
+  <text x="614.0" y="440.6" text-anchor="middle" class="item-id" fill="#46317a">Q3</text>
+  <text x="644.0" y="440.6" class="item-txt">64 KiB 管道 512B/4096B 连续切片批量复制</text>
+  <text x="1100.0" y="440.6" text-anchor="end" class="item-pt">+2分</text>
+  <rect x="588.0" y="451.6" width="518.0" height="22.4" rx="5" fill="#f8fafc"/>
+  <rect x="592.0" y="454.6" width="44.0" height="16.4" rx="4" fill="#f3effa" stroke="#674ea7" stroke-width="0.9"/>
+  <text x="614.0" y="467.0" text-anchor="middle" class="item-id" fill="#46317a">Q4</text>
+  <text x="644.0" y="467.0" class="item-txt">64/256 KiB 共享内存零数据拷贝带宽优势</text>
+  <text x="1100.0" y="467.0" text-anchor="end" class="item-pt">+2分</text>
+  <rect x="24" y="504" width="638" height="164" rx="10" fill="#ffffff" stroke="#b83b3b" stroke-width="1.5"/>
+  <path d="M 34 504 H 652 Q 662 504 662 514 V 540 H 24 V 514 Q 24 504 34 504 Z" fill="#fdeeee"/>
+  <text x="38" y="527" class="card-title" fill="#7d2222">定向反作弊负向击穿（5 类典型错误全数拦截）</text>
+  <rect x="542.0" y="511.0" width="108.0" height="22.0" rx="11.0" fill="#fad6d6" stroke="#b83b3b" stroke-width="1"/><text x="596.0" y="526.2" text-anchor="middle" class="badge" fill="#7d2222">5/5 全部击穿</text>
+  <rect x="34" y="548.0" width="618" height="20.2" rx="4" fill="#fff9f9"/>
+  <rect x="38" y="550.0" width="40" height="16.2" rx="4" fill="#fdeeee" stroke="#b83b3b" stroke-width="0.9"/>
+  <text x="58" y="562.1" text-anchor="middle" class="item-id" fill="#7d2222">N1a</text>
+  <text x="86" y="562.1" class="item-txt">管道退回忙等轮询 yield</text>
+  <text x="646" y="562.1" text-anchor="end" class="item-id" fill="#7d2222">→ W1C FAIL</text>
+  <rect x="34" y="571.2" width="618" height="20.2" rx="4" fill="#ffffff"/>
+  <rect x="38" y="573.2" width="40" height="16.2" rx="4" fill="#fdeeee" stroke="#b83b3b" stroke-width="0.9"/>
+  <text x="58" y="585.3" text-anchor="middle" class="item-id" fill="#7d2222">N1b</text>
+  <text x="86" y="585.3" class="item-txt">waitpid 返回 -2 轮询不睡眠</text>
+  <text x="646" y="585.3" text-anchor="end" class="item-id" fill="#7d2222">→ W1A FAIL</text>
+  <rect x="34" y="594.4" width="618" height="20.2" rx="4" fill="#fff9f9"/>
+  <rect x="38" y="596.4" width="40" height="16.2" rx="4" fill="#fdeeee" stroke="#b83b3b" stroke-width="0.9"/>
+  <text x="58" y="608.5" text-anchor="middle" class="item-id" fill="#7d2222">N2</text>
+  <text x="86" y="608.5" class="item-txt">满管唤醒只叫醒队首，不按空间跳过</text>
+  <text x="646" y="608.5" text-anchor="end" class="item-id" fill="#7d2222">→ P2B FAIL</text>
+  <rect x="34" y="617.6" width="618" height="20.2" rx="4" fill="#ffffff"/>
+  <rect x="38" y="619.6" width="40" height="16.2" rx="4" fill="#fdeeee" stroke="#b83b3b" stroke-width="0.9"/>
+  <text x="58" y="631.7" text-anchor="middle" class="item-id" fill="#7d2222">N3</text>
+  <text x="86" y="631.7" class="item-txt">64 B 短写被拆散交错写入</text>
+  <text x="646" y="631.7" text-anchor="end" class="item-id" fill="#7d2222">→ P2A FAIL</text>
+  <rect x="34" y="640.8" width="618" height="20.2" rx="4" fill="#fff9f9"/>
+  <rect x="38" y="642.8" width="40" height="16.2" rx="4" fill="#fdeeee" stroke="#b83b3b" stroke-width="0.9"/>
+  <text x="58" y="654.9" text-anchor="middle" class="item-id" fill="#7d2222">N4</text>
+  <text x="86" y="654.9" class="item-txt">共享页漏标 SHARED 误触发 COW</text>
+  <text x="646" y="654.9" text-anchor="end" class="item-id" fill="#7d2222">→ S3B FAIL</text>
+  <rect x="678" y="504" width="438" height="164" rx="10" fill="#ffffff" stroke="#256780" stroke-width="1.5"/>
+  <path d="M 688 504 H 1106 Q 1116 504 1116 514 V 540 H 678 V 514 Q 678 504 688 504 Z" fill="#edf5f9"/>
+  <text x="692" y="527" class="card-title" fill="#174659">OJ 容器实跑通过率（新权重 95 + 附加 10 封顶 100）</text>
+  <text x="694" y="562.0" class="bar-lbl">参考答案（lab2_answer）</text>
+  <text x="1100" y="562.0" text-anchor="end" class="bar-val" fill="#145434">19/19 PASS（必做 95 + 附加 10）</text>
+  <rect x="694" y="568.0" width="406" height="12" rx="6" fill="#edf2f7"/>
+  <rect x="694" y="568.0" width="406.0" height="12" rx="6" fill="#1f7a4c"/>
+  <text x="694" y="611.0" class="bar-lbl">学生起点（lab2）</text>
+  <text x="1100" y="611.0" text-anchor="end" class="bar-val" fill="#7c4218">3/19 PASS（必做 10 + 附加 2）</text>
+  <rect x="694" y="617.0" width="406" height="12" rx="6" fill="#edf2f7"/>
+  <rect x="694" y="617.0" width="64.1" height="12" rx="6" fill="#b86b35"/>
+  <text x="694" y="656" class="small">注：旧 OJ 镜像实跑原权重为 95/95 vs 11/95；消融 4 组×3 轮（3 张图）。</text>
+</svg>

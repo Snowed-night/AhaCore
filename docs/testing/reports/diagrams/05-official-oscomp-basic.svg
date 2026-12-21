@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="728" viewBox="0 0 1140 728" version="1.1">
+  <defs>
+    <style type="text/css">
+      text { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", Arial, sans-serif; }
+      .h1 { font-size: 22px; font-weight: 700; fill: #152536; }
+      .sub { font-size: 13px; fill: #4a5e72; }
+      .card-title { font-size: 15px; font-weight: 700; fill: #152536; }
+      .card-sub { font-size: 12px; fill: #4a5e72; }
+      .badge { font-size: 12px; font-weight: 700; }
+      .item-id { font-size: 12px; font-weight: 700; fill: #1b2a38; }
+      .item-txt { font-size: 12px; fill: #2c3e50; }
+      .item-pt { font-size: 11.5px; font-weight: 700; fill: #4a5e72; }
+      .kpi-num { font-size: 28px; font-weight: 800; }
+      .kpi-lbl { font-size: 13px; font-weight: 700; fill: #1b2a38; }
+      .kpi-desc { font-size: 11.5px; fill: #4a5e72; }
+      .small { font-size: 11.5px; fill: #4a5e72; }
+      .small-b { font-size: 12px; font-weight: 700; fill: #1b2a38; }
+      .bar-lbl { font-size: 12px; font-weight: 700; fill: #1b2a38; }
+      .bar-val { font-size: 12px; font-weight: 700; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="1140" height="728" fill="#ffffff"/>
+  <rect x="0" y="0" width="1140" height="74" fill="#f7fafc"/>
+  <line x1="0" y1="74" x2="1140" y2="74" stroke="#dde6ee" stroke-width="1.2"/>
+  <rect x="24" y="18" width="6" height="38" rx="3" fill="#256780"/>
+  <text x="42" y="38" class="h1">AhaCore 官方与上游测试集实跑全景图</text>
+  <text x="42" y="59" class="sub">上部：rCore 上游回归 100% PASS + OSComp Basic 三阶段演进 ｜ 下部：32 个官方测例逐项分布</text>
+  <rect x="24.0" y="90.0" width="480.0" height="206.0" rx="10" fill="#ffffff" stroke="#1f7a4c" stroke-width="1.5"/>
+  <path d="M 34.0 90.0 H 494.0 Q 504.0 90.0 504.0 100.0 V 128.0 H 24.0 V 100.0 Q 24.0 90.0 34.0 90.0 Z" fill="#ebf7f0"/>
+  <line x1="24.0" y1="128.0" x2="504.0" y2="128.0" stroke="#1f7a4c" stroke-width="1" stroke-opacity="0.35"/>
+  <text x="38.0" y="114.0" class="card-title" fill="#145434">上游 rCore / LearningOS 与仓库原生验收</text>
+  <rect x="380.0" y="98.0" width="112.0" height="22.0" rx="11.0" fill="#d2eedf" stroke="#1f7a4c" stroke-width="1"/><text x="436.0" y="113.2" text-anchor="middle" class="badge" fill="#145434">全部 100% PASS</text>
+  <rect x="34.0" y="138.0" width="460.0" height="26.0" rx="5" fill="#f8fafc"/>
+  <rect x="38.0" y="141.0" width="78.0" height="20.0" rx="4" fill="#ebf7f0" stroke="#1f7a4c" stroke-width="0.9"/>
+  <text x="77.0" y="155.2" text-anchor="middle" class="item-id" fill="#145434">用户态回归</text>
+  <text x="124.0" y="155.2" class="item-txt">ch5b_usertest、ch4b_sbrk、forktest</text>
+  <text x="488.0" y="155.2" text-anchor="end" class="item-pt">PASS</text>
+  <rect x="34.0" y="168.0" width="460.0" height="26.0" rx="5" fill="#ffffff"/>
+  <rect x="38.0" y="171.0" width="78.0" height="20.0" rx="4" fill="#ebf7f0" stroke="#1f7a4c" stroke-width="0.9"/>
+  <text x="77.0" y="185.2" text-anchor="middle" class="item-id" fill="#145434">并发与管道</text>
+  <text x="124.0" y="185.2" class="item-txt">pipetest、pipe_large、threads、condvar</text>
+  <text x="488.0" y="185.2" text-anchor="end" class="item-pt">PASS</text>
+  <rect x="34.0" y="198.0" width="460.0" height="26.0" rx="5" fill="#f8fafc"/>
+  <rect x="38.0" y="201.0" width="78.0" height="20.0" rx="4" fill="#ebf7f0" stroke="#1f7a4c" stroke-width="0.9"/>
+  <text x="77.0" y="215.2" text-anchor="middle" class="item-id" fill="#145434">分关脚本</text>
+  <text x="124.0" y="215.2" class="item-txt">test_baseline / cow / lab1 / ipc / fs / io</text>
+  <text x="488.0" y="215.2" text-anchor="end" class="item-pt">PASS</text>
+  <rect x="34.0" y="228.0" width="460.0" height="26.0" rx="5" fill="#ffffff"/>
+  <rect x="38.0" y="231.0" width="78.0" height="20.0" rx="4" fill="#ebf7f0" stroke="#1f7a4c" stroke-width="0.9"/>
+  <text x="77.0" y="245.2" text-anchor="middle" class="item-id" fill="#145434">主机单测</text>
+  <text x="124.0" y="245.2" class="item-txt">easy-fs：journal / links / ra / group</text>
+  <text x="488.0" y="245.2" text-anchor="end" class="item-pt">PASS</text>
+  <rect x="520" y="90" width="596" height="206" rx="10" fill="#ffffff" stroke="#674ea7" stroke-width="1.5"/>
+  <path d="M 530 90 H 1106 Q 1116 90 1116 100 V 128 H 520 V 100 Q 520 90 530 90 Z" fill="#f3effa"/>
+  <text x="534" y="114" class="card-title" fill="#46317a">OSComp 2026 官方 Basic 演进（musl = glibc）</text>
+  <rect x="976.0" y="98.0" width="128.0" height="22.0" rx="11.0" fill="#e4dbf6" stroke="#674ea7" stroke-width="1"/><text x="1040.0" y="113.2" text-anchor="middle" class="badge" fill="#46317a">32 程序 · 102 检查点</text>
+  <text x="538" y="152" class="bar-lbl">① 原版 lab4_answer 直接运行</text>
+  <text x="1098" y="152" text-anchor="end" class="bar-val" fill="#7d2222">0 / 102（缺 64B ELF 启动栈全 -2）</text>
+  <rect x="538" y="158" width="560" height="14" rx="7" fill="#edf2f7"/>
+  <rect x="538" y="158" width="8.0" height="14" rx="7" fill="#b83b3b"/>
+  <text x="538" y="200" class="bar-lbl">② 仅加 1 行启动栈补丁（stack.patch）</text>
+  <text x="1098" y="200" text-anchor="end" class="bar-val" fill="#7c4218">40 / 102（10 全过 + 8 部分过）</text>
+  <rect x="538" y="206" width="560" height="14" rx="7" fill="#edf2f7"/>
+  <rect x="538" y="206" width="219.6" height="14" rx="7" fill="#b86b35"/>
+  <text x="538" y="248" class="bar-lbl">③ 轻量 Linux ABI 兼容层（分目录一次开机）</text>
+  <text x="1098" y="248" text-anchor="end" class="bar-val" fill="#145434">64 / 102（20 全过 + 5 部分 + 7 零分）</text>
+  <rect x="538" y="254" width="560" height="14" rx="7" fill="#edf2f7"/>
+  <rect x="538" y="254" width="351.4" height="14" rx="7" fill="#1f7a4c"/>
+  <rect x="24" y="314" width="1092" height="392" rx="10" fill="#ffffff" stroke="#256780" stroke-width="1.5"/>
+  <path d="M 34 314 H 1106 Q 1116 314 1116 324 V 352 H 24 V 324 Q 24 314 34 314 Z" fill="#edf5f9"/>
+  <text x="40" y="338" class="card-title" fill="#174659">OSComp 2026 RV64 Basic 全部 32 个官方测例实跑分布（最终兼容版：64 / 102 检查点）</text>
+  <rect x="930.0" y="322.0" width="174.0" height="22.0" rx="11.0" fill="#e2e9f0" stroke="#51657a" stroke-width="1"/><text x="1017.0" y="337.2" text-anchor="middle" class="badge" fill="#263645">其余 11 类测例组员另测略过</text>
+  <rect x="40" y="364" width="522" height="148" rx="8" fill="#eaf6f6" stroke="#1a7b7b" stroke-width="1.2"/>
+  <text x="52" y="386" class="small-b" fill="#105454">完整通过（仅补启动栈即过）</text>
+  <rect x="444.0" y="370.0" width="108.0" height="20.0" rx="10.0" fill="#cfecec" stroke="#1a7b7b" stroke-width="1"/><text x="498.0" y="384.2" text-anchor="middle" class="badge" fill="#105454">10 项 · 30/30</text>
+  <rect x="52.0" y="398.0" width="118.5" height="28" rx="6" fill="#ffffff" stroke="#1a7b7b" stroke-width="1"/>
+  <text x="60.0" y="416.5" class="item-id" fill="#105454">execve</text>
+  <text x="162.5" y="416.5" text-anchor="end" class="small" fill="#105454">3/3</text>
+  <rect x="178.5" y="398.0" width="118.5" height="28" rx="6" fill="#ffffff" stroke="#1a7b7b" stroke-width="1"/>
+  <text x="186.5" y="416.5" class="item-id" fill="#105454">exit</text>
+  <text x="289.0" y="416.5" text-anchor="end" class="small" fill="#105454">2/2</text>
+  <rect x="305.0" y="398.0" width="118.5" height="28" rx="6" fill="#ffffff" stroke="#1a7b7b" stroke-width="1"/>
+  <text x="313.0" y="416.5" class="item-id" fill="#105454">fork</text>
+  <text x="415.5" y="416.5" text-anchor="end" class="small" fill="#105454">3/3</text>
+  <rect x="431.5" y="398.0" width="118.5" height="28" rx="6" fill="#ffffff" stroke="#1a7b7b" stroke-width="1"/>
+  <text x="439.5" y="416.5" class="item-id" fill="#105454">getpid</text>
+  <text x="542.0" y="416.5" text-anchor="end" class="small" fill="#105454">3/3</text>
+  <rect x="52.0" y="433.0" width="118.5" height="28" rx="6" fill="#ffffff" stroke="#1a7b7b" stroke-width="1"/>
+  <text x="60.0" y="451.5" class="item-id" fill="#105454" font-size="11px">gettimeofday</text>
+  <text x="162.5" y="451.5" text-anchor="end" class="small" fill="#105454">3/3</text>
+  <rect x="178.5" y="433.0" width="118.5" height="28" rx="6" fill="#ffffff" stroke="#1a7b7b" stroke-width="1"/>
+  <text x="186.5" y="451.5" class="item-id" fill="#105454">open</text>
+  <text x="289.0" y="451.5" text-anchor="end" class="small" fill="#105454">3/3</text>
+  <rect x="305.0" y="433.0" width="118.5" height="28" rx="6" fill="#ffffff" stroke="#1a7b7b" stroke-width="1"/>
+  <text x="313.0" y="451.5" class="item-id" fill="#105454">read</text>
+  <text x="415.5" y="451.5" text-anchor="end" class="small" fill="#105454">3/3</text>
+  <rect x="431.5" y="433.0" width="118.5" height="28" rx="6" fill="#ffffff" stroke="#1a7b7b" stroke-width="1"/>
+  <text x="439.5" y="451.5" class="item-id" fill="#105454">wait</text>
+  <text x="542.0" y="451.5" text-anchor="end" class="small" fill="#105454">4/4</text>
+  <rect x="52.0" y="468.0" width="118.5" height="28" rx="6" fill="#ffffff" stroke="#1a7b7b" stroke-width="1"/>
+  <text x="60.0" y="486.5" class="item-id" fill="#105454">write</text>
+  <text x="162.5" y="486.5" text-anchor="end" class="small" fill="#105454">2/2</text>
+  <rect x="178.5" y="468.0" width="118.5" height="28" rx="6" fill="#ffffff" stroke="#1a7b7b" stroke-width="1"/>
+  <text x="186.5" y="486.5" class="item-id" fill="#105454">yield</text>
+  <text x="289.0" y="486.5" text-anchor="end" class="small" fill="#105454">4/4</text>
+  <rect x="578" y="364" width="522" height="148" rx="8" fill="#ebf7f0" stroke="#1f7a4c" stroke-width="1.2"/>
+  <text x="590" y="386" class="small-b" fill="#145434">完整通过（Linux ABI 兼容层新增）</text>
+  <rect x="982.0" y="370.0" width="108.0" height="20.0" rx="10.0" fill="#d2eedf" stroke="#1f7a4c" stroke-width="1"/><text x="1036.0" y="384.2" text-anchor="middle" class="badge" fill="#145434">10 项 · 27/27</text>
+  <rect x="590.0" y="398.0" width="118.5" height="28" rx="6" fill="#ffffff" stroke="#1f7a4c" stroke-width="1"/>
+  <text x="598.0" y="416.5" class="item-id" fill="#145434">brk</text>
+  <text x="700.5" y="416.5" text-anchor="end" class="small" fill="#145434">3/3</text>
+  <rect x="716.5" y="398.0" width="118.5" height="28" rx="6" fill="#ffffff" stroke="#1f7a4c" stroke-width="1"/>
+  <text x="724.5" y="416.5" class="item-id" fill="#145434">clone</text>
+  <text x="827.0" y="416.5" text-anchor="end" class="small" fill="#145434">4/4</text>
+  <rect x="843.0" y="398.0" width="118.5" height="28" rx="6" fill="#ffffff" stroke="#1f7a4c" stroke-width="1"/>
+  <text x="851.0" y="416.5" class="item-id" fill="#145434">close</text>
+  <text x="953.5" y="416.5" text-anchor="end" class="small" fill="#145434">2/2</text>
+  <rect x="969.5" y="398.0" width="118.5" height="28" rx="6" fill="#ffffff" stroke="#1f7a4c" stroke-width="1"/>
+  <text x="977.5" y="416.5" class="item-id" fill="#145434">dup</text>
+  <text x="1080.0" y="416.5" text-anchor="end" class="small" fill="#145434">2/2</text>
+  <rect x="590.0" y="433.0" width="118.5" height="28" rx="6" fill="#ffffff" stroke="#1f7a4c" stroke-width="1"/>
+  <text x="598.0" y="451.5" class="item-id" fill="#145434">dup2</text>
+  <text x="700.5" y="451.5" text-anchor="end" class="small" fill="#145434">2/2</text>
+  <rect x="716.5" y="433.0" width="118.5" height="28" rx="6" fill="#ffffff" stroke="#1f7a4c" stroke-width="1"/>
+  <text x="724.5" y="451.5" class="item-id" fill="#145434">getppid</text>
+  <text x="827.0" y="451.5" text-anchor="end" class="small" fill="#145434">2/2</text>
+  <rect x="843.0" y="433.0" width="118.5" height="28" rx="6" fill="#ffffff" stroke="#1f7a4c" stroke-width="1"/>
+  <text x="851.0" y="451.5" class="item-id" fill="#145434">pipe</text>
+  <text x="953.5" y="451.5" text-anchor="end" class="small" fill="#145434">4/4</text>
+  <rect x="969.5" y="433.0" width="118.5" height="28" rx="6" fill="#ffffff" stroke="#1f7a4c" stroke-width="1"/>
+  <text x="977.5" y="451.5" class="item-id" fill="#145434">sleep</text>
+  <text x="1080.0" y="451.5" text-anchor="end" class="small" fill="#145434">2/2</text>
+  <rect x="590.0" y="468.0" width="118.5" height="28" rx="6" fill="#ffffff" stroke="#1f7a4c" stroke-width="1"/>
+  <text x="598.0" y="486.5" class="item-id" fill="#145434">unlink</text>
+  <text x="700.5" y="486.5" text-anchor="end" class="small" fill="#145434">2/2</text>
+  <rect x="716.5" y="468.0" width="118.5" height="28" rx="6" fill="#ffffff" stroke="#1f7a4c" stroke-width="1"/>
+  <text x="724.5" y="486.5" class="item-id" fill="#145434">waitpid</text>
+  <text x="827.0" y="486.5" text-anchor="end" class="small" fill="#145434">4/4</text>
+  <rect x="40" y="526" width="522" height="132" rx="8" fill="#fdf4ec" stroke="#b86b35" stroke-width="1.2"/>
+  <text x="52" y="548" class="small-b" fill="#7c4218">部分通过（缺目录 FD / 文件映射读回）</text>
+  <rect x="444.0" y="532.0" width="108.0" height="20.0" rx="10.0" fill="#f8e2ce" stroke="#b86b35" stroke-width="1"/><text x="498.0" y="546.2" text-anchor="middle" class="badge" fill="#7c4218">5 项 · 7/15</text>
+  <rect x="52.0" y="560.0" width="160.7" height="28" rx="6" fill="#ffffff" stroke="#b86b35" stroke-width="1"/>
+  <text x="60.0" y="578.5" class="item-id" fill="#7c4218">chdir</text>
+  <text x="204.7" y="578.5" text-anchor="end" class="small" fill="#7c4218">2/3</text>
+  <rect x="220.7" y="560.0" width="160.7" height="28" rx="6" fill="#ffffff" stroke="#b86b35" stroke-width="1"/>
+  <text x="228.7" y="578.5" class="item-id" fill="#7c4218">getcwd</text>
+  <text x="373.3" y="578.5" text-anchor="end" class="small" fill="#7c4218">1/2</text>
+  <rect x="389.3" y="560.0" width="160.7" height="28" rx="6" fill="#ffffff" stroke="#b86b35" stroke-width="1"/>
+  <text x="397.3" y="578.5" class="item-id" fill="#7c4218">mkdir_</text>
+  <text x="542.0" y="578.5" text-anchor="end" class="small" fill="#7c4218">2/3</text>
+  <rect x="52.0" y="595.0" width="160.7" height="28" rx="6" fill="#ffffff" stroke="#b86b35" stroke-width="1"/>
+  <text x="60.0" y="613.5" class="item-id" fill="#7c4218">mmap</text>
+  <text x="204.7" y="613.5" text-anchor="end" class="small" fill="#7c4218">1/3</text>
+  <rect x="220.7" y="595.0" width="160.7" height="28" rx="6" fill="#ffffff" stroke="#b86b35" stroke-width="1"/>
+  <text x="228.7" y="613.5" class="item-id" fill="#7c4218">munmap</text>
+  <text x="373.3" y="613.5" text-anchor="end" class="small" fill="#7c4218">1/4</text>
+  <text x="52" y="646" class="small">说明：优先补齐目录打开（dir fd）与 getcwd 即可带动多项变绿。</text>
+  <rect x="578" y="526" width="522" height="132" rx="8" fill="#fdeeee" stroke="#b83b3b" stroke-width="1.2"/>
+  <text x="590" y="548" class="small-b" fill="#7d2222">零分（未实现的 Linux 专用系统调用）</text>
+  <rect x="982.0" y="532.0" width="108.0" height="20.0" rx="10.0" fill="#fad6d6" stroke="#b83b3b" stroke-width="1"/><text x="1036.0" y="546.2" text-anchor="middle" class="badge" fill="#7d2222">7 项 · 0/30</text>
+  <rect x="590.0" y="560.0" width="118.5" height="28" rx="6" fill="#ffffff" stroke="#b83b3b" stroke-width="1"/>
+  <text x="598.0" y="578.5" class="item-id" fill="#7d2222">fstat</text>
+  <text x="700.5" y="578.5" text-anchor="end" class="small" fill="#7d2222">0/3</text>
+  <rect x="716.5" y="560.0" width="118.5" height="28" rx="6" fill="#ffffff" stroke="#b83b3b" stroke-width="1"/>
+  <text x="724.5" y="578.5" class="item-id" fill="#7d2222">getdents</text>
+  <text x="827.0" y="578.5" text-anchor="end" class="small" fill="#7d2222">0/5</text>
+  <rect x="843.0" y="560.0" width="118.5" height="28" rx="6" fill="#ffffff" stroke="#b83b3b" stroke-width="1"/>
+  <text x="851.0" y="578.5" class="item-id" fill="#7d2222">mount</text>
+  <text x="953.5" y="578.5" text-anchor="end" class="small" fill="#7d2222">0/5</text>
+  <rect x="969.5" y="560.0" width="118.5" height="28" rx="6" fill="#ffffff" stroke="#b83b3b" stroke-width="1"/>
+  <text x="977.5" y="578.5" class="item-id" fill="#7d2222">openat</text>
+  <text x="1080.0" y="578.5" text-anchor="end" class="small" fill="#7d2222">0/4</text>
+  <rect x="590.0" y="595.0" width="118.5" height="28" rx="6" fill="#ffffff" stroke="#b83b3b" stroke-width="1"/>
+  <text x="598.0" y="613.5" class="item-id" fill="#7d2222">times</text>
+  <text x="700.5" y="613.5" text-anchor="end" class="small" fill="#7d2222">0/6</text>
+  <rect x="716.5" y="595.0" width="118.5" height="28" rx="6" fill="#ffffff" stroke="#b83b3b" stroke-width="1"/>
+  <text x="724.5" y="613.5" class="item-id" fill="#7d2222">umount</text>
+  <text x="827.0" y="613.5" text-anchor="end" class="small" fill="#7d2222">0/5</text>
+  <rect x="843.0" y="595.0" width="118.5" height="28" rx="6" fill="#ffffff" stroke="#b83b3b" stroke-width="1"/>
+  <text x="851.0" y="613.5" class="item-id" fill="#7d2222">uname</text>
+  <text x="953.5" y="613.5" text-anchor="end" class="small" fill="#7d2222">0/2</text>
+  <text x="590" y="646" class="small">说明：保持诚实测试，未伪造 mount 或虚构文件内容刷分。</text>
+  <text x="40" y="686" class="small">实测环境：lab4_answer@b175c61 + rv64-linux-abi.patch + boot-groups.patch，QEMU 8.2.2 官方 RV64 参数（单核 1 GiB），原课程 fork/pipe/sbrk 抽查通过。</text>
+</svg>
