@@ -1,4 +1,4 @@
-//! Trusted guest-side observation for the Lab 2 OJ ABI.
+//! Trusted guest-side observation for the Lab 3 OJ ABI.
 
 mod fault;
 mod feed;

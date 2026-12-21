@@ -70,7 +70,7 @@ fn restart_at_each_flush_preserves_one_complete_version() {
     }
 }
 
-#[path = "support/lab3_mock_disk.rs"]
+#[path = "support/lab4_mock_disk.rs"]
 mod support;
 
 use easy_fs::{CommitError, DurableFs};

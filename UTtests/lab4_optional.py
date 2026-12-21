@@ -1,11 +1,11 @@
-"""Read-ahead and group-commit guest evidence for Lab 3."""
+"""Read-ahead and group-commit guest evidence for Lab 4."""
 
 from collections import Counter
 from pathlib import Path
 
-from fs_lab3 import BLOCK, Image, events, trace_valid
+from fs_lab4 import BLOCK, Image, events, trace_valid
 
-APP = "ch5b_lab3_perf"
+APP = "ch5b_lab4_perf"
 READ = 63
 WRITE = 64
 

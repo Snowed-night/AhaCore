@@ -1,4 +1,4 @@
-"""Run the Lab 3 filesystem ablation matrix or redraw saved measurements."""
+"""Run the Lab 4 filesystem ablation matrix or redraw saved measurements."""
 
 import argparse
 from collections import Counter, defaultdict
@@ -13,7 +13,7 @@ import subprocess
 import tempfile
 import time
 
-import fs_lab3
+import fs_lab4
 from gradelib import git_commit, git_dirty, parse_output
 from qemu import ROOT, build_kernel, qemu_command
 
@@ -55,7 +55,7 @@ def read_csv(path):
     with path.open(encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle)
         if not set(FIELDS).issubset(reader.fieldnames or ()):
-            raise ValueError("unexpected lab3_raw.csv columns")
+            raise ValueError("unexpected lab4_raw.csv columns")
         rows = []
         seen = set()
         for entry in reader:
@@ -76,7 +76,7 @@ def read_csv(path):
             seen.add(key)
             rows.append(row)
     if not rows:
-        raise ValueError("lab3_raw.csv contains no samples")
+        raise ValueError("lab4_raw.csv contains no samples")
     return rows
 
 
@@ -155,7 +155,7 @@ def rows_for(context, case, path, operation):
 def run_host(cargo_env, test, path, case):
     env = dict(os.environ, **cargo_env)
     cmd = ["cargo", "test", "--offline", "--locked", "--manifest-path",
-           "easy-fs/Cargo.toml", "--test", "lab3_perf", test, "--", "--exact", "--nocapture"]
+           "easy-fs/Cargo.toml", "--test", "lab4_perf", test, "--", "--exact", "--nocapture"]
     proc = subprocess.run(cmd, cwd=ROOT, env=env, check=False,
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=180)
     path.write_text(proc.stdout, encoding="utf-8")
@@ -168,8 +168,8 @@ def run_host(cargo_env, test, path, case):
 
 
 def sample(out, scratch, manifest, fixture_binary, mothers, config, rep, build, seed):
-    import lab3_samples as samples
-    from lab3_optional import sample_group
+    import lab4_samples as samples
+    from lab4_optional import sample_group
 
     cache, wal = config
     label = f"{cache}/{wal}"
@@ -203,7 +203,7 @@ def sample(out, scratch, manifest, fixture_binary, mothers, config, rep, build, 
         logs.mkdir(parents=True, exist_ok=True)
         disk = scratch / "sample.img"
         shutil.copyfile(mothers[fixture_kind], disk)
-        ctx = fs_lab3.Evidence(logs, fixture_path=fixture_binary, kernel=build["kernel"], cargo_env=cargo_env)
+        ctx = fs_lab4.Evidence(logs, fixture_path=fixture_binary, kernel=build["kernel"], cargo_env=cargo_env)
         print(f"rep={rep} {label} {case} {path or ''}", flush=True)
         started = time.perf_counter_ns()
         records = rows_for(context, case, path, lambda: callback(ctx, disk))
@@ -262,9 +262,9 @@ def build_direct_read_kernel(out, scratch, normal):
                 shutil.copyfile(ROOT / name, tree / name)
 
             source = tree / "os/src/fs/durable.rs"
-            build["base_source_sha256"] = fs_lab3.sha256(source)
+            build["base_source_sha256"] = fs_lab4.sha256(source)
             source.write_text(direct_read_source(source.read_text(encoding="utf-8")), encoding="utf-8")
-            build["variant_source_sha256"] = fs_lab3.sha256(source)
+            build["variant_source_sha256"] = fs_lab4.sha256(source)
             env = os.environ | build["env"]
             env.pop("CARGO_TARGET_DIR", None)
             with log.open("wb") as output:
@@ -272,7 +272,7 @@ def build_direct_read_kernel(out, scratch, normal):
                                cwd=tree, env=env, stdout=output, stderr=subprocess.STDOUT, check=True)
             kernel = scratch / "readahead-off.bin"
             shutil.copyfile(tree / KERNEL.relative_to(ROOT), kernel)
-            digest = fs_lab3.sha256(kernel)
+            digest = fs_lab4.sha256(kernel)
             if digest == normal["sha256"]:
                 raise ValueError("disabling read-ahead produced an identical kernel")
             build.update(kernel=kernel, sha256=digest)
@@ -282,7 +282,7 @@ def build_direct_read_kernel(out, scratch, normal):
 
 
 def sample_read_ahead(out, scratch, manifest, fixture_binary, mother, rep, builds):
-    from lab3_optional import sample_ra
+    from lab4_optional import sample_ra
 
     order = READ_AHEAD_PATHS if rep % 2 else READ_AHEAD_PATHS[::-1]
     for path in order:
@@ -297,7 +297,7 @@ def sample_read_ahead(out, scratch, manifest, fixture_binary, mother, rep, build
         logs.mkdir(parents=True, exist_ok=True)
         disk = scratch / "readahead.img"
         shutil.copyfile(mother, disk)
-        ctx = fs_lab3.Evidence(logs, fixture_path=fixture_binary, kernel=build["kernel"], cargo_env=build["env"])
+        ctx = fs_lab4.Evidence(logs, fixture_path=fixture_binary, kernel=build["kernel"], cargo_env=build["env"])
         print(f"rep={rep} lru/on {READ_AHEAD_CASE} {path}", flush=True)
         started = time.perf_counter_ns()
         rows = rows_for(context, READ_AHEAD_CASE, path,
@@ -310,27 +310,27 @@ def sample_read_ahead(out, scratch, manifest, fixture_binary, mother, rep, build
 
 def write_raw(out, rows):
     columns = (*FIELDS, *sorted(set().union(*(row.keys() for row in rows)) - set(FIELDS)))
-    write_csv(out / "lab3_raw.csv", rows, columns)
+    write_csv(out / "lab4_raw.csv", rows, columns)
 
 
 def collect(out, reps, seed, warmups):
     if len(os.sched_getaffinity(0)) != 1:
-        raise ValueError("the Lab 3 team ablation must run on a single CPU")
-    fixture_binary = Path(fs_lab3.fixture_binary()).resolve()
+        raise ValueError("the Lab 4 team ablation must run on a single CPU")
+    fixture_binary = Path(fs_lab4.fixture_binary()).resolve()
     manifest = {
         "format": 1, "git_commit": os.getenv("OJ_SOURCE_COMMIT") or git_commit(), "git_dirty": git_dirty(),
-        "env": fs_lab3.environment(), "reps": reps, "seed": seed, "warmups": warmups,
+        "env": fs_lab4.environment(), "reps": reps, "seed": seed, "warmups": warmups,
         "qemu": qemu_command("<kernel>", "<disk>"), "builds": {}, "runs": [],
-        "fixture_binary_sha256": fs_lab3.sha256(fixture_binary),
+        "fixture_binary_sha256": fs_lab4.sha256(fixture_binary),
     }
     rows = []
     builds = {}
-    with tempfile.TemporaryDirectory(prefix="lab3-bench-") as directory:
+    with tempfile.TemporaryDirectory(prefix="lab4-bench-") as directory:
         scratch = Path(directory)
         mothers = {kind: scratch / f"{kind}.img" for kind in FIXTURES}
         for kind, image in mothers.items():
-            fs_lab3.fixture(fixture_binary, kind, image)
-        manifest["fixture_sha256"] = {kind: fs_lab3.sha256(image) for kind, image in mothers.items()}
+            fs_lab4.fixture(fixture_binary, kind, image)
+        manifest["fixture_sha256"] = {kind: fs_lab4.sha256(image) for kind, image in mothers.items()}
         hashes = set()
         for cache, wal in MATRIX:
             label = f"{cache}/{wal}"
@@ -341,7 +341,7 @@ def collect(out, reps, seed, warmups):
                 build_kernel(chapter=8, extra_env=config)
                 path = scratch / f"{cache}-{wal}.bin"
                 shutil.copyfile(KERNEL, path)
-                digest = fs_lab3.sha256(path)
+                digest = fs_lab4.sha256(path)
                 build["sha256"] = digest
                 if digest in hashes:
                     raise ValueError("two configurations built identical kernels")
@@ -358,7 +358,7 @@ def collect(out, reps, seed, warmups):
                                       config, rep, builds[config], seed))
                 if rep > 0:
                     rows.extend(records)
-            write_json(out / "lab3_manifest.json", manifest)
+            write_json(out / "lab4_manifest.json", manifest)
             if rep > 0:
                 write_raw(out, rows)
         normal = builds["lru", "on"]
@@ -372,7 +372,7 @@ def collect(out, reps, seed, warmups):
         }
         for rep in range(1 - warmups, ra_reps + 1):
             records = list(sample_read_ahead(out, scratch, manifest, fixture_binary, mothers["ra"], rep, ra_builds))
-            write_json(out / "lab3_manifest.json", manifest)
+            write_json(out / "lab4_manifest.json", manifest)
             if rep > 0:
                 rows.extend(records)
                 write_raw(out, rows)
@@ -511,14 +511,14 @@ def main():
     try:
         if args.from_raw:
             rows = read_csv(args.from_raw)
-            manifest_path = args.from_raw.parent / "lab3_manifest.json"
+            manifest_path = args.from_raw.parent / "lab4_manifest.json"
             manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else None
         else:
             rows, manifest = collect(out, args.reps, args.seed, args.warmups)
         result = summary(rows)
         status = Counter(row["status"] for row in rows)
-        write_csv(out / "lab3_summary.csv", result, SUMMARY)
-        write_json(out / "lab3_summary.json", {"format": 1, "status": dict(status),
+        write_csv(out / "lab4_summary.csv", result, SUMMARY)
+        write_json(out / "lab4_summary.json", {"format": 1, "status": dict(status),
                                              "manifest": manifest, "statistics": result})
         if args.plot:
             plot(out, result)

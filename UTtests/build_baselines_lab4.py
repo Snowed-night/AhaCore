@@ -1,4 +1,4 @@
-"""Build and measure the official Lab 3 FIFO and direct-write baseline."""
+"""Build and measure the official Lab 4 FIFO and direct-write baseline."""
 
 import argparse
 import hashlib
@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import tempfile
 
-import fs_lab3
+import fs_lab4
 from gradelib import git_commit
 from qemu import ROOT, build_kernel, qemu_command
 
@@ -28,8 +28,8 @@ BUILD_ENV = {"FS_CACHE": "fifo", "FS_WAL": "off", "FS_LINKS": "0", "LOG": ""}
 def check_starter():
     for name, expected in OFFICIAL_SOURCES.items():
         path = ROOT / name
-        if not path.is_file() or path.is_symlink() or fs_lab3.sha256(path) != expected:
-            raise ValueError(f"baseline requires the official lab3 starter: {name}")
+        if not path.is_file() or path.is_symlink() or fs_lab4.sha256(path) != expected:
+            raise ValueError(f"baseline requires the official lab4 starter: {name}")
 
 
 def validate(cache, wal):
@@ -42,26 +42,26 @@ def validate(cache, wal):
 
 
 def build(out, reps):
-    from lab3_samples import sample_cache, sample_wal
+    from lab4_samples import sample_cache, sample_wal
 
     check_starter()
     if len(os.sched_getaffinity(0)) != 1:
         raise ValueError("the official baseline must run on a single CPU")
     out.mkdir(parents=True, exist_ok=True)
     build_kernel(chapter=8, extra_env=BUILD_ENV)
-    fixture_binary = Path(fs_lab3.fixture_binary()).resolve()
-    with tempfile.TemporaryDirectory(prefix="lab3-baseline-") as name:
+    fixture_binary = Path(fs_lab4.fixture_binary()).resolve()
+    with tempfile.TemporaryDirectory(prefix="lab4-baseline-") as name:
         scratch = Path(name)
-        kernel = scratch / "baseline_lab3_fifo.bin"
+        kernel = scratch / "baseline_lab4_fifo.bin"
         shutil.copyfile(KERNEL, kernel)
         mothers = {kind: scratch / f"{kind}.img" for kind in ("hot", "wal")}
         for kind, image in mothers.items():
-            fs_lab3.fixture(fixture_binary, kind, image)
+            fs_lab4.fixture(fixture_binary, kind, image)
         cache, wal = [], []
         for rep in range(1, reps + 1):
             logs = out / "serial" / f"rep{rep:02}"
             logs.mkdir(parents=True, exist_ok=True)
-            ctx = fs_lab3.Evidence(logs, fixture_path=fixture_binary, kernel=kernel, cargo_env=BUILD_ENV)
+            ctx = fs_lab4.Evidence(logs, fixture_path=fixture_binary, kernel=kernel, cargo_env=BUILD_ENV)
             disks = {kind: scratch / f"{kind}-run.img" for kind in mothers}
             for kind, image in mothers.items():
                 shutil.copyfile(image, disks[kind])
@@ -77,13 +77,13 @@ def build(out, reps):
                   flush=True)
         report = {
             "format": 1,
-            "source": f"lab3@{UPSTREAM_START}",
+            "source": f"lab4@{UPSTREAM_START}",
             "source_commit": os.getenv("OJ_SOURCE_COMMIT") or git_commit(),
             "official_source_sha256": OFFICIAL_SOURCES,
-            "env": fs_lab3.environment(),
-            "binary_sha256": fs_lab3.sha256(kernel),
-            "fixture_binary_sha256": fs_lab3.sha256(fixture_binary),
-            "fixture_sha256": {kind: fs_lab3.sha256(image) for kind, image in mothers.items()},
+            "env": fs_lab4.environment(),
+            "binary_sha256": fs_lab4.sha256(kernel),
+            "fixture_binary_sha256": fs_lab4.sha256(fixture_binary),
+            "fixture_sha256": {kind: fs_lab4.sha256(image) for kind, image in mothers.items()},
             "qemu": qemu_command("<kernel>", "<disk>"),
             "reps": reps,
             "seed": 37,
@@ -94,7 +94,7 @@ def build(out, reps):
         canonical = json.dumps(report, sort_keys=True, ensure_ascii=False, separators=(",", ":"),
                                allow_nan=False).encode()
         report["baseline_id"] = hashlib.sha256(canonical).hexdigest()
-        report_file = scratch / "baseline_lab3_fifo.json"
+        report_file = scratch / "baseline_lab4_fifo.json"
         report_file.write_text(json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
                                encoding="utf-8")
         for source in (kernel, report_file):

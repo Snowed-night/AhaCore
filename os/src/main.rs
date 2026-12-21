@@ -25,9 +25,9 @@
 #![feature(alloc_error_handler)]
 
 #[cfg(fs_cache = "lru")]
-compile_error!("FS_CACHE=lru is only available on lab3_answer");
+compile_error!("FS_CACHE=lru is only available on lab4_answer");
 #[cfg(fs_wal = "on")]
-compile_error!("FS_WAL=on is only available on lab3_answer");
+compile_error!("FS_WAL=on is only available on lab4_answer");
 
 #[macro_use]
 extern crate bitflags;

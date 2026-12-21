@@ -4,13 +4,13 @@ from gradelib import parse_kv
 
 def mlfq_reason(parsed):
     phases = ("demote", "preempt", "boost", "same_epoch")
-    metrics = [r for r in parsed.metric_all("lab2_reg.r2") if "phase" in r]
+    metrics = [r for r in parsed.metric_all("lab3_reg.r2") if "phase" in r]
     rows = {r["phase"]: r for r in metrics}
     if set(rows) != set(phases) or len(metrics) != 4:
         return "missing_mlfq_window"
     events = [parse_kv(t) for t in parsed.traces]
     prefix = {
-        phase: [r for r in events if r.get("case") == "lab2_reg.r2" and r.get("phase") == phase]
+        phase: [r for r in events if r.get("case") == "lab3_reg.r2" and r.get("phase") == phase]
         for phase in phases
     }
     for phase, row in rows.items():

@@ -1,4 +1,4 @@
-"""Validate Lab 3 grading against five isolated filesystem behavior variants."""
+"""Validate Lab 4 grading against five isolated filesystem behavior variants."""
 
 import argparse
 import json
@@ -9,7 +9,7 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from check_no_leak_lab3 import build_env, copy_checkout, git
+from check_no_leak_lab4 import build_env, copy_checkout, git
 from gradelib import parse_kv
 
 
@@ -137,7 +137,7 @@ def grade(tree, run_dir, items, baseline):
     run_dir.mkdir()
     output = run_dir / "grade.json"
     log = run_dir / "grader.log"
-    command = [sys.executable, str(tree / "UTtests/grade_lab3.py"), "--only", *items,
+    command = [sys.executable, str(tree / "UTtests/grade_lab4.py"), "--only", *items,
                "--output", str(output), "--baseline-json", str(baseline)]
     if any(item.startswith("EXT4.") for item in items):
         command.extend(("--extensions", "E1", "E2", "E3"))
@@ -211,9 +211,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--answer-tree", type=Path, default=ROOT)
     parser.add_argument("--baseline-json", type=Path,
-                        default=Path("/opt/oj/baselines/baseline_lab3_fifo.json"))
+                        default=Path("/opt/oj/baselines/baseline_lab4_fifo.json"))
     parser.add_argument("--only", nargs="+", choices=("N1", "N2", "N3", "N4", "N5"))
-    parser.add_argument("--output-dir", type=Path, default=Path("reports/lab3-negative"))
+    parser.add_argument("--output-dir", type=Path, default=Path("reports/lab4-negative"))
     args = parser.parse_args()
     answer = args.answer_tree.resolve()
     baseline = args.baseline_json.resolve()
@@ -225,7 +225,7 @@ def main():
         output_dir.mkdir(parents=True, exist_ok=True)
         evidence = Path(tempfile.mkdtemp(prefix="run-", dir=output_dir))
         print(f"原始轨迹与评分证据 {evidence}", flush=True)
-        with tempfile.TemporaryDirectory(prefix="aha-lab3-negative-") as work:
+        with tempfile.TemporaryDirectory(prefix="aha-lab4-negative-") as work:
             tree = Path(work) / "answer"
             copy_checkout(answer, tree)
             control_items = tuple(dict.fromkeys(item for name in chosen for item in cases[name].items))
@@ -242,7 +242,7 @@ def main():
                         verdicts = grade(tree, run_dir, variant.items, baseline)
                         verify_variant(name, variant, verdicts)
                         verify_evidence(variant, run_dir)
-                        print(f"[PASS] LAB3_NEGATIVE.{name} target={variant.target}", flush=True)
+                        print(f"[PASS] LAB4_NEGATIVE.{name} target={variant.target}", flush=True)
                     finally:
                         for path, original in originals.items():
                             path.write_bytes(original)
@@ -254,9 +254,9 @@ def main():
     for failure in failures:
         print(failure, file=sys.stderr)
     if failures:
-        print("[FAIL] LAB3_NEGATIVE reason=unexpected_result")
+        print("[FAIL] LAB4_NEGATIVE reason=unexpected_result")
         return 1
-    print(f"[PASS] LAB3_NEGATIVE variants={len(chosen)}")
+    print(f"[PASS] LAB4_NEGATIVE variants={len(chosen)}")
     return 0
 
 

@@ -137,7 +137,7 @@ pub(super) fn dump() -> isize {
             ($name:literal, $fields:literal $(, $value:expr)*) => {
                 crate::console::print(format_args!(
                     concat!(
-                        "[TRACE] case=lab2_reg.r2 event=", $name,
+                        "[TRACE] case=lab3_reg.r2 event=", $name,
                         " seq={} phase={} pid={} tid={} time_us={} ",
                         $fields, "\n"
                     ),
