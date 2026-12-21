@@ -1,4 +1,4 @@
-"""Run the Lab 2 IPC ablation matrix or redraw its saved measurements."""
+"""Run the Lab 3 IPC ablation matrix or redraw its saved measurements."""
 
 import argparse
 import csv
@@ -13,11 +13,11 @@ import time
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from grade_lab2 import PERF_FIELDS, fingerprint, is_number
+from grade_lab3 import PERF_FIELDS, fingerprint, is_number
 from gradelib import git_commit, git_dirty, parse_output
 from qemu import ROOT, build_kernel, qemu_command, run_app
 
-APP = "ch5b_lab2_perf"
+APP = "ch5b_lab3_perf"
 KERNEL = ROOT / "os/target/riscv64gc-unknown-none-elf/release/os.bin"
 OUT_DIR = ROOT / "reports/bench"
 RAW = "bench_raw.csv"
@@ -113,7 +113,7 @@ def normalize_metrics(row, case):
 
 def result_rows(output, meta, case, wanted):
     parsed = parse_output(output)
-    term = f"LAB2_PERF.Q{CASES[case]}"
+    term = f"LAB3_PERF.Q{CASES[case]}"
     markers = sum(
         line.split()[:2] == ["[PASS]", term] for line in output.splitlines()
     )
@@ -157,7 +157,7 @@ def collect(out, reps, timeout):
         "source_dirty": git_dirty(),
         "source_sha256": {
             name: sha(ROOT / "UTtests/user" / name)
-            for name in ("ch5b_lab2_perf.rs", "eval_abi.rs")
+            for name in ("ch5b_lab3_perf.rs", "eval_abi.rs")
         },
         "platform": fingerprint(),
         "qemu_command": qemu_command("<kernel>"),
@@ -172,7 +172,7 @@ def collect(out, reps, timeout):
         "runs": [],
     }
     rows = []
-    with tempfile.TemporaryDirectory(prefix="lab2-bench-") as directory:
+    with tempfile.TemporaryDirectory(prefix="lab3-bench-") as directory:
         kernels = {}
         previous_hashes = set()
         for mode, copy in MATRIX:
@@ -502,7 +502,7 @@ def main():
             plot(summary, out, raw.name)
         print(f"{len(rows)} samples {counts}; CSV/JSON results in {out}")
     except (OSError, ValueError, KeyError, subprocess.SubprocessError, ImportError) as exc:
-        cli.exit(1, f"bench_lab2: {exc}\n")
+        cli.exit(1, f"bench_lab3: {exc}\n")
     return int(counts.get("failed", 0) > 0)
 
 

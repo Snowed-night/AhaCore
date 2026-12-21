@@ -25,9 +25,9 @@
 #![feature(alloc_error_handler)]
 
 #[cfg(pipe_mode = "block")]
-compile_error!("PIPE_MODE=block is only available on lab2_answer");
+compile_error!("PIPE_MODE=block is only available on lab3_answer");
 #[cfg(pipe_copy = "slice")]
-compile_error!("PIPE_COPY=slice is only available on lab2_answer");
+compile_error!("PIPE_COPY=slice is only available on lab3_answer");
 
 #[macro_use]
 extern crate bitflags;

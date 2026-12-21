@@ -163,7 +163,7 @@ fn r1() -> Result<(), &'static str> {
     let a1 = mem_read();
     let (fork_alloc, report) = measurements?;
     println!(
-        "[METRIC] case=lab2_reg.r1 fork_alloc_delta={} private_cow_fault_delta={} private_copy_delta={} private_reuse_delta={} private_alloc_delta={} private_write_elapsed_us={} a0={} a1={} elapsed_us={}",
+        "[METRIC] case=lab3_reg.r1 fork_alloc_delta={} private_cow_fault_delta={} private_copy_delta={} private_reuse_delta={} private_alloc_delta={} private_write_elapsed_us={} a0={} a1={} elapsed_us={}",
         fork_alloc, report.delta.cow, report.delta.copy, report.delta.reuse, report.delta.alloc,
         report.delta.elapsed_us, a0.available_frames, a1.available_frames, (rd_time() - started) / 10
     );
@@ -355,7 +355,7 @@ fn r2_phase(phase: usize, name: &str, period_us: u64, a: Worker, b: Worker) -> b
     let c_pid = if phase == 2 { reap_feed() } else { 0 };
     let trace_ok = trace_end();
     println!(
-        "[METRIC] case=lab2_reg.r2 phase={} pid={} a_tid={} b_tid={} c_pid={} workers_ok={} trace_ok={} boost_us={} sleep_ms={} block_delta={} wake_delta={}",
+        "[METRIC] case=lab3_reg.r2 phase={} pid={} a_tid={} b_tid={} c_pid={} workers_ok={} trace_ok={} boost_us={} sleep_ms={} block_delta={} wake_delta={}",
         name, pid(), a_tid, b_tid, c_pid, workers_ok as u8, trace_ok as u8, period_us,
         SLEEP_MS.load(Ordering::Relaxed), SLEEP_BLOCKS.load(Ordering::Relaxed),
         SLEEP_WAKES.load(Ordering::Relaxed)
@@ -382,10 +382,10 @@ fn r2() -> Result<(), &'static str> {
     let same_epoch_ok = sleep_phase(4, "same_epoch", period_us, 1);
     if demote_ok && preempt_ok && boost_ok && same_epoch_ok {
         // The host derives the single R2 terminal verdict from the kernel's trace.
-        println!("[METRIC] case=lab2_reg.r2 workload_ok=1");
+        println!("[METRIC] case=lab3_reg.r2 workload_ok=1");
         Ok(())
     } else {
-        println!("[METRIC] case=lab2_reg.r2 workload_ok=0");
+        println!("[METRIC] case=lab3_reg.r2 workload_ok=0");
         Err("r2_workload_failed")
     }
 }
@@ -396,9 +396,9 @@ fn main() -> i32 {
     let mut passed = true;
     if selection == b'0' || selection == b'1' {
         match r1() {
-            Ok(()) => println!("[PASS] LAB2_REG.R1"),
+            Ok(()) => println!("[PASS] LAB3_REG.R1"),
             Err(reason) => {
-                println!("[FAIL] LAB2_REG.R1 reason={}", reason);
+                println!("[FAIL] LAB3_REG.R1 reason={}", reason);
                 passed = false;
             }
         }
@@ -409,12 +409,12 @@ fn main() -> i32 {
     }
     if selection == b'0' {
         if passed {
-            println!("[METRIC] case=lab2_reg workload_ok=1");
+            println!("[METRIC] case=lab3_reg workload_ok=1");
         } else {
-            println!("[FAIL] LAB2_REG reason=subtest_failed");
+            println!("[FAIL] LAB3_REG reason=subtest_failed");
         }
     } else if selection != b'1' && selection != b'2' {
-        println!("[FAIL] LAB2_REG reason=invalid_selection");
+        println!("[FAIL] LAB3_REG reason=invalid_selection");
         return 1;
     }
     (!passed) as i32

@@ -1,9 +1,9 @@
-"""验证 Lab2 原版用例或某个新增阶段。"""
+"""验证 Lab3 原版用例或某个新增阶段。"""
 
 import argparse
 from pathlib import Path
 
-from grade_lab2 import LEGACY, grade
+from grade_lab3 import LEGACY, grade
 from qemu import run_tests
 
 

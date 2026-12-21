@@ -685,7 +685,7 @@ pub fn ipc_wake_samples(buffer: &mut [WakeSample]) -> Option<usize> {
 }
 
 pub fn case_selector() -> u8 {
-    user_lib::println!("[INPUT] LAB2_CASE key=0");
+    user_lib::println!("[INPUT] LAB3_CASE key=0");
     let mut selected = [b'0'];
     if user_lib::read(0, &mut selected) == 1 {
         selected[0]
