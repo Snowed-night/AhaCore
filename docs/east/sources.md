@@ -8,7 +8,7 @@ AhaCore 从 LearningOS 训练营 rCore-Tutorial 的 ch5 开始开发。项目早
 
 | 来源 | 用途与范围 | 版本与授权 |
 | --- | --- | --- |
-| [LearningOS ch5 原始快照](https://github.com/Snowed-night/AhaCore/tree/1480adce36ca2c85e2d1b20d2d6f5c2458203c2c) | RISC-V 启动、陷阱处理、Sv39 页表、基本进程管理、轮转调度和系统调用 | `1480adc`，[GPL-3.0](../../LICENSE) |
+| [LearningOS ch5](https://github.com/Snowed-night/AhaCore/tree/1480adce36ca2c85e2d1b20d2d6f5c2458203c2c) | RISC-V 启动、陷阱处理、Sv39 页表、基本进程管理、轮转调度和系统调用 | `1480adc`，[GPL-3.0](../../LICENSE) |
 | [LearningOS 课程代码](https://github.com/LearningOS/2026s-oscamp-professional-2026s-rcore-rCore-Tutorial-Code)与 [rCore 教程](https://rcore-os.github.io/rCore-Tutorial-Book-v3/) | 参考文件接口、管道、进程与线程拆分、同步原语和设备中断模型。easy-fs 和镜像工具由 ch6 移入 | ch6 `0d0c8f1`，[导入记录](https://github.com/Snowed-night/AhaCore/commit/c9eb095)。课程代码遵循上游 GPL-3.0，其他章节的参考范围按模块列出 |
 | [rCore-Tutorial-Test](https://github.com/LearningOS/rCore-Tutorial-Test/tree/a0593662ad55d670ba8c27ce1763347cd0dd552f) | 用户库及上游用户程序，作为独立子模块获取。项目自有测例在 `UTtests/user/` | `a059366`，保留上游权利声明，未将子模块纳入本项目原创许可 |
 | [VirtIO 驱动](https://github.com/rcore-os/virtio-drivers/tree/4ee80e5) | 设备探测、描述符队列与块设备协议。项目调整请求存储、发布、通知和刷盘接口 | `4ee80e5`，[MIT 许可与来源](https://github.com/Snowed-night/AhaCore/tree/lab5_answer/third_party/virtio-drivers) |
