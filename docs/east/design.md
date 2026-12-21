@@ -1,6 +1,6 @@
 # AhaCore 的设计与开发过程
 
-[项目首页](../../README.md) · [实测与复现](testing.md) · [参照版本与增量贡献](sources.md)
+[项目首页](../../README.md) · [实测与复现](testing/README.md) · [参照版本与增量贡献](sources.md)
 
 AhaCore 从一个问题开始：**学生写出能够运行的内核后，如何判断一次优化是否有效？** 五个实验依次改变 CPU 时间、物理页帧、等待线程、缓存块和设备请求的管理方式。每一步保留上一步的接口和回归测试，要求学生解释内核状态如何改变、减少了什么操作，以及为此增加的开销。
 
@@ -10,7 +10,7 @@ AhaCore 从一个问题开始：**学生写出能够运行的内核后，如何�
 
 | 上游执行路径 | 发现的问题 | 基线修改 |
 | --- | --- | --- |
-| `fork → exec → sbrk` | 新程序替换了地址空间，堆边界仍可能指向旧程序的位置。 | [重新初始化堆边界](../exec-heap-fix.md)，并用堆起点不同的程序回归。 |
+| `fork → exec → sbrk` | 新程序替换了地址空间，堆边界仍可能指向旧程序的位置。 | [重新初始化堆边界](../reference/exec-heap-fix.md)，并用堆起点不同的程序回归。 |
 | `fork → exec` | 父进程的用户页刚复制到子进程，就随新程序加载而释放。 | [直接创建进程](https://github.com/Snowed-night/AhaCore/commit/8e30285)的 `spawn` 适合立即运行新程序。仍需继承父进程状态的场景留给 Lab 2。 |
 | 时钟中断 → 选取就绪任务 | 按同一时间片轮转无法表达不同权重。时间换算错误也会改变配额。 | [校准 10 MHz 时钟并检查跨页写回](https://github.com/Snowed-night/AhaCore/pull/1)，[实现 Stride 和匿名映射](https://github.com/Snowed-night/AhaCore/pull/4)，作为调度与内存实验的起点。 |
 
@@ -18,11 +18,11 @@ AhaCore 从一个问题开始：**学生写出能够运行的内核后，如何�
 
 | 实验 | 题目已经提供 | 学生实现与验证 | 版本差异 |
 | --- | --- | --- | --- |
-| [1 进程管理](lab1.md) | 单核时钟抢占、Stride、运行计时 | 区分主动让出、配额耗尽和高优先级抢占 | [lab1 → lab1_answer](https://github.com/Snowed-night/AhaCore/compare/2d24e9b..5d809c2) |
-| [2 内存管理](lab2.md) | 立即复制、匿名映射、独立交换盘 | 惰性分配、写时复制、共享零页、Clock 与 FIFO 对照 | [lab2 → lab2_answer](https://github.com/Snowed-night/AhaCore/compare/7e60557..e8cf593) |
-| [3 进程通信](lab3.md) | 多线程、同步原语、文件描述符、轮询管道 | 等待与唤醒、原子短写、批量传输及共享页 | [lab3 → lab3_answer](https://github.com/Snowed-night/AhaCore/compare/35f6e52..cf94243) |
-| [4 文件系统](lab4.md) | 单层目录、同步磁盘、镜像工具与刷盘接口 | 多级目录、LRU 与日志恢复，可选链接、预读和批量事务 | [lab4 → lab4_answer](https://github.com/Snowed-night/AhaCore/compare/2f4136b..87d5c90) |
-| [5 设备 I/O](lab5.md) | 外部中断、阻塞式单块读写、请求缓冲区 | 请求排队、并发读合并、批量提交与通知合并 | [lab5 → lab5_answer](https://github.com/Snowed-night/AhaCore/compare/487d7de..a65837e) |
+| [1 进程管理](guides/lab1.md) | 单核时钟抢占、Stride、运行计时 | 区分主动让出、配额耗尽和高优先级抢占 | [lab1 → lab1_answer](https://github.com/Snowed-night/AhaCore/compare/2d24e9b..5d809c2) |
+| [2 内存管理](guides/lab2.md) | 立即复制、匿名映射、独立交换盘 | 惰性分配、写时复制、共享零页、Clock 与 FIFO 对照 | [lab2 → lab2_answer](https://github.com/Snowed-night/AhaCore/compare/7e60557..e8cf593) |
+| [3 进程通信](guides/lab3.md) | 多线程、同步原语、文件描述符、轮询管道 | 等待与唤醒、原子短写、批量传输及共享页 | [lab3 → lab3_answer](https://github.com/Snowed-night/AhaCore/compare/35f6e52..cf94243) |
+| [4 文件系统](guides/lab4.md) | 单层目录、同步磁盘、镜像工具与刷盘接口 | 多级目录、LRU 与日志恢复，可选链接、预读和批量事务 | [lab4 → lab4_answer](https://github.com/Snowed-night/AhaCore/compare/2f4136b..87d5c90) |
+| [5 设备 I/O](guides/lab5.md) | 外部中断、阻塞式单块读写、请求缓冲区 | 请求排队、并发读合并、批量提交与通知合并 | [lab5 → lab5_answer](https://github.com/Snowed-night/AhaCore/compare/487d7de..a65837e) |
 
 ## 2. 从进程调度到线程等待
 
@@ -69,4 +69,4 @@ AhaCore 从一个问题开始：**学生写出能够运行的内核后，如何�
 
 早期为四实验版本，历史提交中的 IPC、文件系统、设备 I/O 曾分别编号为 Lab 2、3、4。新增独立内存实验后对应 Lab 3、4、5。旧测试脚本和测例名保留原编号。当前入口以[五份指导书](../../README.md)与各分支提交为准。
 
-实验划分、内存管理和设备 I/O 的设计讨论见 [AI 辅助设计与开发记录](sources.md#ai)。
+实验划分、内存管理和设备 I/O 的设计讨论见 [AI 辅助设计与开发记录](https://github.com/Snowed-night/AhaCore/blob/90e5a5d/docs/east/sources.md#ai)。

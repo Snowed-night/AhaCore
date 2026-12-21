@@ -29,11 +29,11 @@
 
 **思考**：结合规则与图 1，20 ms 时 A 的剩余配额是多少、去哪排队？100 ms 时 CPU 交给谁？
 
-![三级就绪队列的降级与轮转路径](assets/06-mlfq-equal-slice-quota-clean.svg)
+![三级就绪队列的降级与轮转路径](../assets/06-mlfq-equal-slice-quota-clean.svg)
 
 *图 1　新进程进 Q0 队尾；用满配额未完成时在 Q0、Q1 降级，在 Q2 回队尾。*
 
-![单核 CPU 时间线](assets/07-mlfq-ab-timeline-clean.svg)
+![单核 CPU 时间线](../assets/07-mlfq-ab-timeline-clean.svg)
 
 *图 2　横轴为 CPU 运行顺序，纵轴为进程获选时所在队列。*
 

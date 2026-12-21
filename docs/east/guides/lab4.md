@@ -24,7 +24,7 @@
 
 **例 1（路径解析与 LRU 淘汰）**：当前目录为 `/data`，打开 `./nested/../nested/record` 时如何逐段定位？若缓存简化为 3 块，依次访问 `10 → 11 → 12 → 10 → 13`，第 5 次访问 `13` 时 FIFO 与 LRU 各淘汰哪一块？
 
-![多级目录路径解析与 LRU 块缓存对比](assets/01-dir-tree-lru-cache.svg)
+![多级目录路径解析与 LRU 块缓存对比](../assets/01-dir-tree-lru-cache.svg)
 
 *图 1　左图为相对路径的逐段解析轨迹；右图对比满容量淘汰时 FIFO 与 LRU 的差异。*
 
@@ -34,7 +34,7 @@
 
 **思考**：第 2 次 `flush()` 落盘前与落盘后，恢复结果为何不同？
 
-![物理重做日志磁盘布局与四阶段刷盘提交边界](assets/02-wal-four-flushes.svg)
+![物理重做日志磁盘布局与四阶段刷盘提交边界](../assets/02-wal-four-flushes.svg)
 
 *图 2　日志区位于数据区末尾，第 2 次 `flush`（提交头落盘）是新旧版本的原子分界线。*
 
@@ -183,7 +183,7 @@ impl Journal {
 
 可先思考：为 `record` 建硬链接 `saved` 和符号链接 `latest` 后删除 `record`，通过 `saved` 仍可读数据，而打开 `latest` 会失败。
 
-![硬链接与符号链接的结构差异](assets/03-hard-vs-symlink.svg)
+![硬链接与符号链接的结构差异](../assets/03-hard-vs-symlink.svg)
 
 *图 3　硬链接共享同一索引节点，符号链接通过独立 inode 按路径名间接引用目标。*
 

@@ -34,7 +34,7 @@
 
 **思考**：父进程两次 `read()` 分别返回什么？子进程写入前，父进程会反复获得 CPU 吗？
 
-![阻塞管道的等待队列与环形缓冲区](assets/01-pipe-block-wake-flow.svg)
+![阻塞管道的等待队列与环形缓冲区](../assets/01-pipe-block-wake-flow.svg)
 
 *图 1　读者等数据、写者等空位；数据跨环尾时分两段复制。*
 
@@ -43,7 +43,7 @@
 
 **例 2（共享页、私有页与双管道）**：父进程用 `shm_map` 映射 `SHARED` 页、用 `mmap` 映射 `PRIVATE` 页（写入 `11`），建 `message`、`reply` 两条管道后 `fork()`。父写 `SHARED = 25` 经 `message` 通知子进程；子改 `SHARED = 33`、`PRIVATE = 99` 后经 `reply` 回复。
 
-![共享页与私有 COW 页的映射对比及双管道同步](assets/02-shm-cow-dual-pipe.svg)
+![共享页与私有 COW 页的映射对比及双管道同步](../assets/02-shm-cow-dual-pipe.svg)
 
 *图 2　`SHARED` 页在 `fork()` 后共用可写，`PRIVATE` 页写入触发 COW 分离，双管道负责同步。*
 

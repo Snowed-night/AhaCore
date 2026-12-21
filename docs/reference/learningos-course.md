@@ -165,4 +165,4 @@ Actions 先执行 **Test chapter and reports**，通过后执行 **Save progress
 
 运行附件包含 `rcore-grade.log` 和 `rcore-result.json`，保留 30 天。修复账号或权限问题后，可以重跑原工作流；已通过章节的记录保留，重试不会重复加分。也可以在 Actions 选择 **Run workflow** 并选择评分分支；选择 `main` 会跳过评分。
 
-本仓库由 LearningOS 组织维护，保留上游源码历史，按 [GPL-3.0](LICENSE) 许可分发。
+本仓库由 LearningOS 组织维护，保留上游源码历史，按 [GPL-3.0](../../LICENSE) 许可分发。
