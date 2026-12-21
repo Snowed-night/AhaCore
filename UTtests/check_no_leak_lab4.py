@@ -1,4 +1,4 @@
-"""核对 Lab 3 发布源码、固定评测文件与 FIFO、WAL 编译门禁。"""
+"""核对 Lab 4 发布源码、固定评测文件与 FIFO、WAL 编译门禁。"""
 
 import argparse
 import hashlib
@@ -97,13 +97,13 @@ def check_build(tree, label, output_dir, settings, rejected=None):
             cwd=tree / "UTtests", env=env, stdout=stream, stderr=subprocess.STDOUT, check=False,
         )
     if rejected:
-        diagnostic = f"error: {rejected} is only available on lab3_answer"
+        diagnostic = f"error: {rejected} is only available on lab4_answer"
         compilation = log.read_text(encoding="utf-8", errors="replace")
         passed = result.returncode != 0 and diagnostic in compilation.splitlines()
     else:
         passed = result.returncode == 0
     if passed:
-        print(f"[PASS] LAB3_NO_LEAK_BUILD label={label} log={log}", flush=True)
+        print(f"[PASS] LAB4_NO_LEAK_BUILD label={label} log={log}", flush=True)
         return None
     wanted = "编译成功" if rejected is None else f"命中 {rejected} 的 compile_error!"
     return f"{label}: 预期{wanted}，退出码 {result.returncode}，日志 {log}"
@@ -119,9 +119,9 @@ PROTECTED = (
 )
 REQUIRED = {
     Path("os/src/eval/mod.rs"), Path("os/src/disk.rs"), Path("os/src/trap/mod.rs"),
-    Path("easy-fs/src/block_io.rs"), Path("UTtests/grade_lab3.py"), Path("UTtests/gradelib.py"),
+    Path("easy-fs/src/block_io.rs"), Path("UTtests/grade_lab4.py"), Path("UTtests/gradelib.py"),
     *(Path(f"easy-fs/tests/{name}.rs") for name in (
-        "stage1_directory", "lab3_cache", "journal_recovery", "lab3_perf",
+        "stage1_directory", "lab4_cache", "journal_recovery", "lab4_perf",
         "links", "read_ahead", "group_commit",
     )),
 }
@@ -205,9 +205,9 @@ def build_matrix(student, answer, output_dir):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--student-tree", type=Path, default=ROOT.parent / "repo-lab3")
+    parser.add_argument("--student-tree", type=Path, default=ROOT.parent / "repo-lab4")
     parser.add_argument("--answer-tree", type=Path, default=ROOT)
-    parser.add_argument("--output-dir", type=Path, default=Path("reports/lab3-no-leak"))
+    parser.add_argument("--output-dir", type=Path, default=Path("reports/lab4-no-leak"))
     parser.add_argument("--source-only", action="store_true", help="仅核对工作区中的固定文件和题目源码")
     parser.add_argument("--manifest", type=Path, help="对照已发布的固定文件 SHA-256 清单")
     args = parser.parse_args()
@@ -228,7 +228,7 @@ def main():
                 json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
             )
             if not args.source_only:
-                with tempfile.TemporaryDirectory(prefix="aha-lab3-no-leak-") as work:
+                with tempfile.TemporaryDirectory(prefix="aha-lab4-no-leak-") as work:
                     student_copy, answer_copy = Path(work) / "student", Path(work) / "answer"
                     copy_checkout(student, student_copy)
                     copy_checkout(answer, answer_copy)
@@ -238,9 +238,9 @@ def main():
     for failure in failures:
         print(failure, file=sys.stderr)
     if failures:
-        print("[FAIL] LAB3_NO_LEAK reason=gate_failed")
+        print("[FAIL] LAB4_NO_LEAK reason=gate_failed")
         return 1
-    print("[PASS] LAB3_NO_LEAK_SOURCE" if args.source_only else "[PASS] LAB3_NO_LEAK")
+    print("[PASS] LAB4_NO_LEAK_SOURCE" if args.source_only else "[PASS] LAB4_NO_LEAK")
     return 0
 
 

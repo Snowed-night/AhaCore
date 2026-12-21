@@ -1,6 +1,6 @@
 //! Reproducible device counts for the cache and WAL microbenchmarks.
 
-#[path = "support/lab3_mock_disk.rs"]
+#[path = "support/lab4_mock_disk.rs"]
 mod support;
 
 use easy_fs::{Block, BlockIo, Journal, BLOCK_SZ};

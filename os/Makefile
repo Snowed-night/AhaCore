@@ -23,7 +23,7 @@ KERNEL_ENTRY_PA := 0x80200000
 OBJDUMP := rust-objdump --arch-name=riscv64
 OBJCOPY := rust-objcopy --binary-architecture=riscv64
 
-# Lab 3 使用第八章程序及文件系统测例。
+# Lab 4 使用第八章程序及文件系统测例。
 CHAPTER ?= 8
 TEST ?= $(CHAPTER)
 BASE ?= 1

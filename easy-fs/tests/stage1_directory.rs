@@ -1,7 +1,7 @@
 //! Host-side path resolution and on-disk directory layout checks.
 #![allow(unused_mut)] // Stage 1 implementations may take &mut self for writes.
 
-#[path = "support/lab3_mock_disk.rs"]
+#[path = "support/lab4_mock_disk.rs"]
 mod support;
 
 use easy_fs::{DurableFs, BLOCK_SZ};

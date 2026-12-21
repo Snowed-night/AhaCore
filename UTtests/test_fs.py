@@ -7,7 +7,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from fs_lab3 import extensions as detect_extensions, fixture, fixture_binary
+from fs_lab4 import extensions as detect_extensions, fixture, fixture_binary
 from qemu import ROOT, build_kernel, run_tests
 
 
@@ -36,12 +36,12 @@ def main():
         return
     if args.extensions:
         parser.error("--extensions applies to the legacy run")
-    from grade_lab3 import ITEMS
+    from grade_lab4 import ITEMS
 
     with TemporaryDirectory(prefix="ahacore-fs-stage-") as temp:
         report = Path(temp) / "grade.json"
         selected = [key for key in ITEMS if key.startswith(f"FS_STAGE{args.stage}.")]
-        command = [sys.executable, "UTtests/grade_lab3.py", "--output", str(report), "--only", *selected]
+        command = [sys.executable, "UTtests/grade_lab4.py", "--output", str(report), "--only", *selected]
         if args.baseline_json:
             command += ["--baseline-json", str(args.baseline_json)]
         subprocess.run(command, cwd=ROOT, check=True)

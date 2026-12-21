@@ -9,7 +9,7 @@ extern crate user_lib;
 mod eval_abi;
 
 use alloc::vec;
-use eval_abi::{case_selector, get_time_us, lab3_seed, raw_syscall};
+use eval_abi::{case_selector, get_time_us, lab4_seed, raw_syscall};
 use user_lib::{close, exit, fork, open, pipe, read, waitpid, write, yield_, OpenFlags};
 
 const AT_FDCWD: usize = -100isize as usize;
@@ -339,9 +339,9 @@ fn main() -> i32 {
     let (case, result) = match case_selector() {
         b'1' => ("FS_STAGE1.D1A", d1a()),
         b'2' => ("FS_STAGE1.D1B", d1b()),
-        b'3' => ("FS_STAGE1.D1C", lab3_seed().and_then(d1c_write)),
+        b'3' => ("FS_STAGE1.D1C", lab4_seed().and_then(d1c_write)),
         b'4' => ("FS_STAGE1.D1D", d1d()),
-        b'5' => ("FS_STAGE1.D1C", lab3_seed().and_then(d1c_read)),
+        b'5' => ("FS_STAGE1.D1C", lab4_seed().and_then(d1c_read)),
         _ => ("FS_STAGE1", Err("invalid_case")),
     };
     match result {
