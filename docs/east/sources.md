@@ -19,16 +19,18 @@ AhaCore 从 LearningOS 训练营 rCore-Tutorial 的 ch5 开始开发。项目早
 
 ## 增量贡献
 
-本项目将已有算法引入同一套教学内核，让学生能在保持其他条件一致时改变一个机制，并观察跨模块影响。各阶段的工作可由下列提交和测试核对。
+在 LearningOS ch5 的基础上，AhaCore 逐步接入调度、虚拟内存、进程通信、文件系统与设备 I/O 五组机制。团队先将上游代码移植并适配到各实验起点，再把核心机制留给学生实现。每关同时提供参考实现和对照测例。
 
-| 阶段 | 团队完成的适配 | 实验设计及参考实现 |
+| 阶段 | 团队完成的基础与适配 | 新增机制与验证 |
 | --- | --- | --- |
-| 基线 | 保留上游启动、分页与进程运行框架 | [堆边界修复](https://github.com/Snowed-night/AhaCore/pull/3)、[时间查询](https://github.com/Snowed-night/AhaCore/pull/1)、[直接创建进程](https://github.com/Snowed-night/AhaCore/pull/2)、[Stride 与匿名映射](https://github.com/Snowed-night/AhaCore/pull/4) |
-| 调度 | 暴露运行计时、调度事件和对照组 | [三级 MLFQ](https://github.com/Snowed-night/AhaCore/commit/1359371)按累计运行时间降级，区分主动让出与抢占 |
-| 内存 | [独立交换盘和交换槽引用管理](https://github.com/Snowed-night/AhaCore/commit/c077f8e) | [COW 与内核写回](https://github.com/Snowed-night/AhaCore/commit/8d97954)、[惰性映射、共享零页与局部置换](https://github.com/Snowed-night/AhaCore/commit/54b83b1)，以 FIFO 作对照 |
-| 通信 | [线程级调度、同步与描述符](https://github.com/Snowed-night/AhaCore/commit/f322fb5) | [事件等待、按可用空间唤醒写者、共享内存](https://github.com/Snowed-night/AhaCore/commit/fa212e5)，验证共享写入与私有页隔离 |
-| 文件系统 | [磁盘布局和镜像工具](https://github.com/Snowed-night/AhaCore/commit/c9eb095)，同步块设备与刷盘 | [目录、LRU 与事务恢复](https://github.com/Snowed-night/AhaCore/commit/4406052)，另有[链接、预读和合并提交](https://github.com/Snowed-night/AhaCore/commit/6462d11) |
-| 设备 | [中断与请求生命周期](https://github.com/Snowed-night/AhaCore/commit/49db2cc) | [描述符不足时排队、同块读合并、分批通知](https://github.com/Snowed-night/AhaCore/commit/c974715)，补充[写后读一致性回归](https://github.com/Snowed-night/AhaCore/commit/79ea433) |
+| 基线内核 | 保留 ch5 的启动、Sv39 分页与基本进程管理。 | **堆边界修复**，在 `exec()` 后重新初始化堆边界。新增 **`spawn()`、时间查询、Stride 调度、匿名内存映射**，回归检查进程创建、跨页写回与映射回收。[堆边界](https://github.com/Snowed-night/AhaCore/pull/3) · [时间查询](https://github.com/Snowed-night/AhaCore/pull/1) · [进程创建](https://github.com/Snowed-night/AhaCore/pull/2) · [Stride 与匿名映射](https://github.com/Snowed-night/AhaCore/pull/4) |
+| Lab 1 进程管理 | 提供运行计时、调度事件和 RR、Stride 对照组。 | **三级多级反馈队列（MLFQ）**按累计 CPU 用时降级。主动让出回本级队尾，高优先级抢占回本级队首，两者均保留剩余配额。周期性提升缓解低层等待。用混合负载比较短任务完成时间和整批完成时间。[调度实现](https://github.com/Snowed-night/AhaCore/commit/1359371) · [实验指导](lab1.md) |
+| Lab 2 内存管理 | 提供[独立交换盘和引用计数交换槽](https://github.com/Snowed-night/AhaCore/commit/c077f8e)，沿用页帧与页表接口。 | **惰性分配**在首次访问时建页。**写时复制（COW）**让父子进程先共享私有可写页，用户态写入和内核写回都检查写保护。**共享零页**服务于未分配匿名页的读访问。**Clock 页面置换**扫描当前进程的私有匿名驻留页，按访问位 A 给予第二次机会。用相同访问序列对照 FIFO，统计热点页额外换入次数。[COW 实现](https://github.com/Snowed-night/AhaCore/commit/8d97954) · [内存机制实现](https://github.com/Snowed-night/AhaCore/commit/54b83b1) · [实验指导](lab2.md) |
+| Lab 3 进程通信 | 接入[进程与线程拆分、同步原语、文件描述符和轮询管道](https://github.com/Snowed-night/AhaCore/commit/f322fb5)，将 MLFQ 计费落实到线程。 | **事件驱动等待**使进程和线程回收、管道读写按条件阻塞。**原子短写**要求不超过 64 字节的请求等空间足够后整体写入。释放空间后按需求唤醒写者，环形缓冲区以切片**批量复制**。**匿名共享内存**由父子进程继承同一可写页帧，以双管道同步。测试覆盖多写者数据完整性及共享写入的可见性与私有页隔离。[IPC 实现](https://github.com/Snowed-night/AhaCore/commit/fa212e5) · [实验指导](lab3.md) |
+| Lab 4 文件系统 | 复用 [easy-fs 磁盘布局与镜像工具](https://github.com/Snowed-night/AhaCore/commit/c9eb095)，接入同步块设备、刷盘接口和可睡眠读写锁。 | **多级树形目录**逐级解析路径。**LRU 块缓存**按访问次序淘汰，并以 FIFO 对照设备读次数。**物理重做日志（WAL）**分阶段刷盘，重启后重放已提交的修改，验收覆盖各刷盘阶段的故障。另实现**硬链接、符号链接、顺序预读和批量事务提交**，供第 4 关选做。[目录、缓存与日志](https://github.com/Snowed-night/AhaCore/commit/4406052) · [扩展实现](https://github.com/Snowed-night/AhaCore/commit/6462d11) · [实验指导](lab4.md) |
+| Lab 5 块设备 I/O | 接入 [PLIC 与 VirtIO 完成中断](https://github.com/Snowed-night/AhaCore/commit/49db2cc)，管理请求缓冲区生命周期，分离描述符发布与设备通知。 | **FIFO 请求队列**在描述符不足时等待，完成中断回收资源后继续提交。**同块并发读合并**让多个读者共享一个设备请求，同块写请求入队和完成时均撤销旧读登记。**批量提交与通知合并**按可用描述符发布同一事务阶段的多个请求，保留阶段间刷盘。A/B/C 三组对照分别测量在途并发与通知合并的影响。[驱动实现](https://github.com/Snowed-night/AhaCore/commit/c974715) · [写后读修复](https://github.com/Snowed-night/AhaCore/commit/79ea433) · [实验指导](lab5.md) |
+
+各机制的正确性、性能数据与复现命令见[教学内核测试](testing.md)和[跨内核性能报告](benchmarks/README.md)。
 
 用以下命令可分别核对基线改动、实验间适配和单个实验增量。使用双端点比较文件快照，避免把历史分支合并记录计入代码差异。
 
