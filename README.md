@@ -16,15 +16,15 @@
 
 | 实验 | 核心内容 | 实验指导 | 实验代码 | 参考实现 |
 | --- | --- | --- | --- | --- |
-| Lab 1 进程管理 | 抢占式多级反馈队列（MLFQ） | [指导书](docs/east/guides/lab1.md) | [题目](https://github.com/Snowed-night/AhaCore/tree/lab1) | [答案](https://github.com/Snowed-night/AhaCore/tree/lab1_answer) |
-| Lab 2 内存管理 | 惰性分配、写时复制（COW）、共享零页、Clock 页面置换 | [指导书](docs/east/guides/lab2.md) | [题目](https://github.com/Snowed-night/AhaCore/tree/lab2) | [答案](https://github.com/Snowed-night/AhaCore/tree/lab2_answer) |
-| Lab 3 进程通信 | 事件驱动等待、阻塞式管道、批量传输、匿名共享内存 | [指导书](docs/east/guides/lab3.md) | [题目](https://github.com/Snowed-night/AhaCore/tree/lab3) | [答案](https://github.com/Snowed-night/AhaCore/tree/lab3_answer) |
-| Lab 4 文件系统 | 多级目录、混合索引、LRU、日志恢复、链接与预读 | [指导书](docs/east/guides/lab4.md) | [题目](https://github.com/Snowed-night/AhaCore/tree/lab4) | [答案](https://github.com/Snowed-night/AhaCore/tree/lab4_answer) |
-| Lab 5 设备 I/O | 请求排队、同块读取合并、批量提交与通知合并 | [指导书](docs/east/guides/lab5.md) | [题目](https://github.com/Snowed-night/AhaCore/tree/lab5) | [答案](https://github.com/Snowed-night/AhaCore/tree/lab5_answer) |
+| Lab 1 进程管理 | 抢占式多级反馈队列（MLFQ） | [指导书](docs/guides/lab1.md) | [题目](https://github.com/Snowed-night/AhaCore/tree/lab1) | [答案](https://github.com/Snowed-night/AhaCore/tree/lab1_answer) |
+| Lab 2 内存管理 | 惰性分配、写时复制（COW）、共享零页、Clock 页面置换 | [指导书](docs/guides/lab2.md) | [题目](https://github.com/Snowed-night/AhaCore/tree/lab2) | [答案](https://github.com/Snowed-night/AhaCore/tree/lab2_answer) |
+| Lab 3 进程通信 | 事件驱动等待、阻塞式管道、批量传输、匿名共享内存 | [指导书](docs/guides/lab3.md) | [题目](https://github.com/Snowed-night/AhaCore/tree/lab3) | [答案](https://github.com/Snowed-night/AhaCore/tree/lab3_answer) |
+| Lab 4 文件系统 | 多级目录、混合索引、LRU、日志恢复、链接与预读 | [指导书](docs/guides/lab4.md) | [题目](https://github.com/Snowed-night/AhaCore/tree/lab4) | [答案](https://github.com/Snowed-night/AhaCore/tree/lab4_answer) |
+| Lab 5 设备 I/O | 请求排队、同块读取合并、批量提交与通知合并 | [指导书](docs/guides/lab5.md) | [题目](https://github.com/Snowed-night/AhaCore/tree/lab5) | [答案](https://github.com/Snowed-night/AhaCore/tree/lab5_answer) |
 
 各实验在上一实验参考实现的基础上逐步扩展。完整教学内核位于 [lab5_answer](https://github.com/Snowed-night/AhaCore/tree/lab5_answer)。
 
-[内核设计](docs/east/design/README.md) · [增量贡献](docs/east/sources.md) · [测试结果](docs/east/testing/README.md) · [跨内核性能对比](docs/east/testing/benchmarks/README.md)
+[内核设计](docs/design/README.md) · [增量贡献](docs/reference/sources.md) · [测试结果](docs/testing/README.md) · [跨内核性能对比](docs/testing/benchmarks/README.md)
 
 ## 代码树
 

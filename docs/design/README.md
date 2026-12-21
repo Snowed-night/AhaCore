@@ -1,6 +1,6 @@
 # AhaCore 实验设计
 
-[文档目录](../../README.md) · [主要工作与上游来源](../sources.md) · [实验测试](../testing/README.md)
+[文档目录](../README.md) · [主要工作与上游来源](../reference/sources.md) · [实验测试](../testing/README.md)
 
 AhaCore 从 LearningOS 的 ch5 内核出发，依次扩展调度、内存管理、进程通信、文件系统与块设备 I/O。表中版本差异比较同一关的题目与参考实现。上一阶段到本阶段题目之间的差异，可用于查阅团队预先完成的移植与适配。
 
@@ -14,7 +14,7 @@ AhaCore 从 LearningOS 的 ch5 内核出发，依次扩展调度、内存管理�
 
 ## 基线设计记录
 
-- **程序替换与用户堆**。新 ELF 替换地址空间时重新初始化堆边界，并用不同堆起点的程序验证 `sbrk()`。[堆边界修复](../../reference/exec-heap-fix.md)
+- **程序替换与用户堆**。新 ELF 替换地址空间时重新初始化堆边界，并用不同堆起点的程序验证 `sbrk()`。[堆边界修复](../reference/exec-heap-fix.md)
 - **直接创建进程**。立即执行新程序时，`spawn()` 直接从 ELF 创建进程，省去复制父进程地址空间的步骤。[实现记录](https://github.com/Snowed-night/AhaCore/commit/8e30285)
 - **调度与映射起点**。修正 QEMU virt 的计时频率并检查跨页写回，以 Stride 调度和匿名映射作为两项实验的起点。[时间查询](https://github.com/Snowed-night/AhaCore/pull/1) · [Stride 与匿名映射](https://github.com/Snowed-night/AhaCore/pull/4)
 

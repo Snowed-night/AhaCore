@@ -1,6 +1,6 @@
 # 教学内核测试与 RV64 兼容性评测
 
-[项目首页](../../../README.md) · [设计过程](../design/README.md) · [回归输出摘录](evidence/regression.txt) · [缓存与日志计数](evidence/cache-wal.txt) · [RV64 分项数据](evidence/rv64.csv) · [跨内核性能对比](benchmarks/README.md)
+[项目首页](../../README.md) · [设计过程](../design/README.md) · [回归输出摘录](evidence/regression.txt) · [缓存与日志计数](evidence/cache-wal.txt) · [RV64 分项数据](evidence/rv64.csv) · [跨内核性能对比](benchmarks/README.md)
 
 ## 1. 教学内核实测
 
@@ -39,7 +39,7 @@
 
 ### 复现方法
 
-按[构建说明](../../../README.md)准备工具链。下列命令在仓库根目录执行。使用全新克隆，避免覆盖本地实验修改。指导书在 `main` 分支，切换分支前可在浏览器中打开。
+按[构建说明](../../README.md)准备工具链。下列命令在仓库根目录执行。使用全新克隆，避免覆盖本地实验修改。指导书在 `main` 分支，切换分支前可在浏览器中打开。
 
 ```bash
 git switch --detach a65837ef0c74e6f9e0e7393aff28f6d9c7ece419
