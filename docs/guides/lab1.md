@@ -70,138 +70,180 @@ git submodule update --init
 
 ### 第 1 关　多级就绪队列
 
-**功能**：建立 Q0、Q1、Q2 三个就绪队列。新进程进 Q0 队尾，调度器从最高非空队列取队首。本关先用固定 10 ms 观察同级轮转。
-
-#### 1.1 实现三级就绪队列
-
-**新增文件**　`os/src/task/mlfq.rs`　**修改文件**　`os/src/task/mod.rs`
+**新增文件** `task/mlfq.rs`
 
 ```rust
-pub(super) enum QueuePosition {
-    Front,
-    Back,
+// 新增：Q0、Q1、Q2 的运行配额，按优先级从高到低排列，单位为微秒。
+const TIME_SLICE_US = [10_000, 20_000, 40_000];
+
+// 新增：入队位置。
+enum QueuePosition {
+    Front, // 队首。
+    Back,  // 队尾。
 }
 
-pub(super) struct MlfqScheduler {
-    ready_queue: [VecDeque<Arc<TaskControlBlock>>; TIME_SLICE_US.len()],
+struct MlfqScheduler {
+    ready_queue, // 新增：Q0 至 Q2 的就绪队列。
 }
-
 impl MlfqScheduler {
-    pub(super) fn new() -> Self {
-        // 初始化 Q0、Q1、Q2 三个空队列。
-    }
-
-    pub(super) fn enqueue(&mut self, task: Arc<TaskControlBlock>, position: QueuePosition) {
-        // 1. 从任务控制块读出 level，定位本级队列。
-        // 2. 按 position 插入队首或队尾。
-    }
-
-    pub(super) fn fetch(&mut self) -> Option<Arc<TaskControlBlock>> {
-        // 1. 依次检查 Q0、Q1、Q2。
-        // 2. 取出第一个非空队列的队首。全空时返回 None。
-    }
+    fn new();                   // 新增：创建三个空队列。
+    fn enqueue(task, position); // 新增：按任务层级 level 和入队位置 position 入队。
+    fn fetch();                 // 新增：取最高非空队列的队首。
 }
 ```
 
-#### 1.2 调整任务控制块
+**修改文件** `task/mod.rs`
 
-**修改文件**　`os/src/task/task.rs`、`os/src/syscall/process.rs`
+```rust
+mod mlfq;      // 新增：接入调度器模块。
+mod alt_sched; // 新增：接入轮转调度 RR 和步长调度 Stride 对照组。
+```
 
-保留 `priority`，移除 `stride_total`。新进程和子进程都从 Q0 开始，余额为 10 ms。`fork()` 改为返回 `Option`，失败时由 `sys_fork()` 返回 `-1`。
+**修改文件** `config.rs`
 
-#### 1.3 在任务管理器中接入 MLFQ
+```rust
+// 移除：运行配额 TIME_SLICE_US，改由 task/mlfq.rs 定义。
+```
 
-**修改文件**　`os/src/task/manager.rs`、`os/src/config.rs`
+**修改文件** `task/task.rs`
 
-让 `TaskManager` 和 `ActiveBenchScheduler` 共用队列接口。`add()` 将新任务加入队尾，`requeue_task()` 指定入队位置。保留原有的 `[AhaCore-EVAL]` 统计调用。
+```rust
+// 移除：Stride 累计步长 stride_total 及 new()、fork() 中的初值。
+// 修改：从 mlfq 模块引入 TIME_SLICE_US。
+use super::mlfq::TIME_SLICE_US;
 
-移除 `os/src/config.rs` 中对 `SCHED_ALGO=mlfq` 的 `compile_error!` 限制，默认采用 MLFQ。配额定义放在 `os/src/task/mlfq.rs`，RR 和 Stride 放在 `os/src/task/alt_sched.rs` 供对照。
+impl TaskControlBlock {
+    fn fork(); // 修改：成功时返回 Some 包装的子进程句柄。
+}
+```
+
+**修改文件** `syscall/process.rs`
+
+```rust
+// 修改：创建失败时返回 -1。
+fn sys_fork();
+```
+
+**新增文件** `task/alt_sched.rs`
+
+```rust
+struct RrScheduler {
+    ready_queue, // 新增：按入队顺序轮转。
+}
+
+struct StrideScheduler {
+    ready_queue,  // 新增：保存任务和入队时的累计步长。
+    strides,      // 新增：按进程号保存各任务的累计步长。
+    virtual_time, // 新增：保存选中任务累加前的步长。
+}
+```
+
+**修改文件** `task/manager.rs`
+
+```rust
+// 新增：统一就绪队列接口。
+trait ReadyQueue {
+    fn create();
+    fn push(task, front); // front 为 true 时放入队首，否则放入队尾。
+    fn pop();
+    fn higher_ready(level); // 新增：检查更高层就绪队列。
+    fn boost_all(now);      // 新增：检查周期性提升。
+}
+
+// 移除：TaskManager 中的步长选择逻辑。
+// 新增：按 SCHED_ALGO 选择调度器，默认使用 MlfqScheduler。
+type ActiveQueue = MlfqScheduler;
+
+struct TaskManager {
+    // 移除：虚拟时间 virtual_time 和原单队列。
+    queue, // 新增：当前调度器 ActiveQueue。
+}
+
+impl TaskManager {
+    fn new();                // 修改：调用 ActiveQueue::create()。
+    fn add(task);            // 修改：新任务放到 Q0 队尾。
+    fn fetch();              // 修改：调用 queue.pop()，保留选队开销统计。
+    fn requeue(task, front); // 修改：调用 queue.push()。
+}
+
+struct ActiveBenchScheduler; // 修改：选队测试使用同一个 ActiveQueue。
+```
+
+运行 `python3 UTtests/test_lab1.py --stage 1`。检查 Q0 同级任务的运行顺序。
 
 ### 第 2 关　累计用时与降级
 
-**功能**：把同一进程在本级的各段 CPU 用时加起来，累计用满后降一级。时钟约每 10 ms 检查一次，Q1 和 Q2 的进程可以跨多次检查继续运行。
-
-#### 2.1 记录与结算 CPU 用时
-
-**修改文件**　`os/src/task/processor.rs`
-
-沿用题目提供的计时与结算。只需在 `take_current()` 取走任务时清空 `run_started_us`，避免重复计时。下面的 `charge_current()` 步骤供阅读。
+**修改文件** `task/processor.rs`
 
 ```rust
-pub fn charge_current(now: usize) -> bool {
-    // 1. 取出并清空计时起点。没有起点或当前任务时返回 false。
-    // 2. 用 now 减起点得到本段用时。保留题目提供的超支统计。
-    // 3. 从 remaining_us 扣除用时，最多扣到 0。返回配额是否耗尽。
+impl Processor {
+    fn take_current(); // 修改：取出当前任务时清除本轮运行起点 run_started_us。
 }
 ```
 
-#### 2.2 处理主动让出与配额耗尽
-
-**修改文件**　`os/src/task/mod.rs`
-
-原来的 `reschedule_current()` 用完配额就重置为 Q0。本关按级别降级。
+**修改文件** `task/mod.rs`
 
 ```rust
-pub(crate) fn reschedule_current(reason: RescheduleReason) {
-    // 1. 结算实际运行时间，余额最低扣到 0。
-    // 2. 用满时降一级。Q2 留在本级。重置所在层的配额。
-    // 3. 用满或主动让出时，从运行器取出任务，置为 Ready 后排到队尾。仍有余额时保留层级和余额。
-    // 4. 已有入队任务的上下文指针就切回调度循环。否则重记计时起点。
+// 修改：统一处理时钟检查（Timer）和主动让出（Yield）。
+fn reschedule_current(reason) {
+    1. 结算当前任务本轮用时。
+    2. 配额耗尽时降级（Q2 留本级），重置配额并放入队尾。层级改变时记录降级日志。
+    3. 主动让出且仍有余额时，保留层级和余额，放回本级队尾。
+    4. 已入队时调用 schedule() 切回调度循环。
+    5. 否则更新计费起点，继续运行。
 }
+
+// 降级日志：[mlfq] demote pid={} from={} to={}
+
 ```
 
-#### 2.3 检查时钟中断的调度入口
-
-**阅读文件**　`os/src/trap/mod.rs`
-
-时钟中断已调用 `reschedule_current(RescheduleReason::Timer)`。
-
-**提示**　10 ms 是检查间隔，扣配额时用两次读钟的差值。
+运行 `python3 UTtests/test_lab1.py --stage 2`。检查持续运行的任务按 Q0 → Q1 → Q2 降级。
 
 ### 第 3 关　抢占与周期性提升
 
-**功能**　支持跨级抢占和周期性提升，避免低层进程长时间不能运行。
-
-#### 3.1 实现队列提升与优先级检查
-
-**修改文件**　`os/src/task/mlfq.rs`
-
-用 `has_higher_ready()` 检查比当前层级更高的队列。再给调度器增加 `last_boost_us: usize`，用于判断何时提升。
+**修改文件** `task/mlfq.rs`
 
 ```rust
-pub(super) fn boost(&mut self, now: usize) -> bool {
-    // 1. 提升关闭或未到周期时返回 false。
-    // 2. 依次取出 Q2、Q1 的队首，重置为 Q0 和 10 ms，接到 Q0 队尾。
-    // 3. 保留原 Q0 的顺序和余额，更新提升时刻并返回 true。
+struct MlfqScheduler {
+    last_boost_us, // 新增：上次全局提升时间，由 new() 初始化。
+}
+
+impl MlfqScheduler {
+    fn has_higher_ready(level); // 新增：检查更高层就绪队列。
+
+    // 新增：处理周期性提升。
+    fn boost(now) {
+        1. 提升间隔为 0 或距上次提升不足设定间隔（默认 200 ms）时返回 false。
+        2. 按 Q2、Q1 的顺序将就绪任务移至 Q0 队尾，重置配额并记录提升日志。
+        3. 更新 last_boost_us，返回 true。
+    }
 }
 ```
 
-#### 3.2 接入队列提升与抢占入队
-
-**修改文件**　`os/src/task/manager.rs`
-
-由 `boost_ready_tasks()` 和 `has_higher_ready()` 分别处理提升和优先级检查。沿用 `requeue_task()` 的队首、队尾参数，将被抢占的进程送回本级队首。
-
-#### 3.3 在调度时接入提升和抢占
-
-**修改文件**　`os/src/task/mod.rs`
+**修改文件** `task/manager.rs`
 
 ```rust
-pub(crate) fn reschedule_current(reason: RescheduleReason) {
-    // 1. 结算用时。用满或主动让出时先按第 2 关入队，暂不切换。
-    // 2. 到达周期时提升就绪队列。仍在运行的低层任务也升至 Q0 队尾，并重置配额。
-    // 3. 当前任务尚未入队且有更高层任务就绪时，保留余额回本级队首。
-    // 4. 已入队就用保存的上下文指针切换。否则重记起点。
-}
+fn boost_ready_tasks(now);  // 新增：委托调度器执行提升。
+fn has_higher_ready(level); // 新增：委托调度器检查更高层队列。
 ```
 
-**提示**　回看图 2：20 ms 时 A 被抢占，回 Q1 **队首**。100 ms 时 A 用满本级配额，回 Q2 **队尾**。若 A 用满配额仍回队首，它就会抢在 B 前面再跑一轮。
+**修改文件** `task/mod.rs`
 
-### 第 4 关　Linux 程序装载与进程退出（选做）
+```rust
+// 修改：在降级和主动让出处理后增加提升与抢占。
+fn reschedule_current(reason) {
+    1. 执行就绪队列提升。原 Q0 任务保留顺序和余额。
+    2. 若本轮发生提升且当前低层任务尚未入队，将它升至 Q0 队尾并记录日志。
+    3. 若当前任务仍未入队且有更高层任务就绪，保留余额放回本级队首，记录抢占日志。
+    4. 已入队时切回调度循环，否则更新计费起点并继续运行。
+}
 
-**功能**　装载 Linux RV64 程序，按进程使用的 ABI 分派系统调用。进程因信号终止时，按限额保存寄存器和用户栈等现场。
+// 提升日志：[mlfq] boost pid={} from={}
+// 抢占日志：[mlfq] preempt pid={} level={} remaining_us={}
 
-**自测**　按[复跑说明](https://github.com/Snowed-night/AhaCore/tree/oscomp-rv64-lab5/oscomp#镜像脚本和独立诊断)运行诊断探针，对照转储额度充足和不足时生成的文件与等待状态。程序装载另用静态链接、需要解释器和课程程序各试一次，检查能否正常退出。
+```
+
+运行 `python3 UTtests/test_lab1.py --stage 3`。检查跨级抢占时保留的余额和约 200 ms 的提升轨迹。
 
 ## 五、实验测试
 
@@ -262,5 +304,3 @@ python3 UTtests/grade_lab1.py --local-baselines
 - [OSTEP MLFQ 模拟器（mlfq.py）](https://github.com/remzi-arpacidusseau/ostep-homework/tree/master/cpu-sched-mlfq)
 
 本指导书基于 [rCore-Tutorial-Guide 第五章练习](https://learningos.cn/rCore-Tutorial-Guide/chapter5/4exercise.html)，并参考了 *周旭、刘真《计算机操作系统（第二版）》*。
-
-选做参考代码见 [oscomp-rv64-lab5 分支的 os/src 目录](https://github.com/Snowed-night/AhaCore/tree/oscomp-rv64-lab5/os/src)。
