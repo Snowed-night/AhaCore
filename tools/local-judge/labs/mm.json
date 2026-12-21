@@ -33,7 +33,8 @@
     "base_repo": "/opt/oj/platform-v3/branches/lab2",
     "base_commit": "7e605571cf0a7268ff457a2f50068c2300229948",
     "grader_sha256_allowlist": [
-      "1cabbc9c8eff612ddc0c1d154308e044f3621f7a1c9e8b63f5b09d6d57ba09b9"
+      "1cabbc9c8eff612ddc0c1d154308e044f3621f7a1c9e8b63f5b09d6d57ba09b9",
+      "b4fac075a66df5b37462b46b03a7855f44e1936c972b0b99ab19be5660d3e2b6"
     ],
     "seed_args": [
       "--seed",
@@ -44,10 +45,10 @@
     "wrapper_source": "oj/run_oj_grade_lab2_mm.sh",
     "image_tests": "/opt/oj/base/UTtests",
     "judge_repo": "/opt/oj/platform-v3/branches/lab2",
-    "judge_commit": "f257f6e6b1f4c820a4b9b0bf8629100839e83d6c"
+    "judge_commit": "fd40c4344c4936f8b788ab6ee73c2233a38ee3c6"
   },
   "local": {
-    "script": "UTtests/grade_lab2_mm.py",
+    "script": "UTtests/grade_lab2.py",
     "only_format": "args",
     "args": [],
     "baseline_path": "UTtests/baselines/baseline_lab2_mm.json",

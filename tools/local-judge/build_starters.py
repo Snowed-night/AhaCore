@@ -1,13 +1,28 @@
 """Package the whitelisted Rust files from each configured student revision."""
 
 import argparse
+import hashlib
 from io import BytesIO
 from pathlib import Path
 import subprocess
 from tempfile import NamedTemporaryFile
 import zipfile
 
-from course import HERE, artifact_name, catalogue, permits, resolve
+from course import HERE, catalogue, permits, resolve
+
+
+def artifact_name(lab):
+    """课程分支决定文件名，数据库历史编号不参与发布。"""
+    return lab["course_branch"]
+
+
+def write_zip(path, files):
+    # 固定顺序与 ZIP 时间戳，使相同版本可重复构建。
+    with zipfile.ZipFile(path, "w") as bundle:
+        for name, data in sorted(files.items()):
+            entry = zipfile.ZipInfo(name, (2026, 12, 21, 0, 0, 0))
+            entry.external_attr = 0o100644 << 16
+            bundle.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED)
 
 
 def git_start(lab):
@@ -35,9 +50,7 @@ def starter(lab, outdir):
     with NamedTemporaryFile(dir=outdir, prefix=name + "-", delete=False) as file:
         temp = Path(file.name)
     try:
-        with zipfile.ZipFile(temp, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
-            for path, content in files.items():
-                bundle.writestr(path, content)
+        write_zip(temp, files)
         temp.chmod(0o644)
         temp.replace(outdir / f"{name}.zip")
     finally:
@@ -45,7 +58,7 @@ def starter(lab, outdir):
     print(f"{lab['key']}: {len(files)} files ({lab['grader']['base_commit'][:8]})")
 
 
-def include_sources(bundle, repo, revision, paths, prefix=""):
+def include_sources(files, repo, revision, paths, prefix=""):
     contents = subprocess.check_output([
         "git", "-c", f"safe.directory={repo}", "-C", str(repo), "archive", "--format=zip",
         revision, "--", *paths,
@@ -54,8 +67,7 @@ def include_sources(bundle, repo, revision, paths, prefix=""):
         for entry in source.infolist():
             if entry.is_dir() or entry.filename == "UTtests/_run_suite.py":
                 continue
-            entry.filename = prefix + entry.filename
-            bundle.writestr(entry, source.read(entry.orig_filename))
+            files[prefix + entry.filename] = source.read(entry)
 
 
 def judge_bundle(lab, outdir):
@@ -74,9 +86,12 @@ def judge_bundle(lab, outdir):
     with NamedTemporaryFile(dir=outdir, prefix=name, delete=False) as handle:
         temp = Path(handle.name)
     try:
-        with zipfile.ZipFile(temp, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
-            include_sources(bundle, repo, revision, include)
-            include_sources(bundle, repo / "user", submodule, [], "user/")
+        files = {}
+        include_sources(files, repo, revision, include)
+        include_sources(files, repo / "user", submodule, [], "user/")
+        if lab["local"]["script"] not in files:
+            raise ValueError(f"{name} 评分脚本与课程编号不匹配")
+        write_zip(temp, files)
         temp.chmod(0o644)
         temp.replace(outdir / f"{name}-judge.zip")
     finally:
@@ -93,3 +108,7 @@ if __name__ == "__main__":
             starter(lab, args.output)
             if lab["grader"].get("judge_commit"):
                 judge_bundle(lab, args.output)
+    packages = sorted(args.output.glob("lab[1-5]*.zip"))
+    (args.output / "SHA256SUMS.txt").write_text("".join(
+        f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in packages
+    ), encoding="utf-8")

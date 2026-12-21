@@ -9,6 +9,7 @@
 ```text
 tools/local-judge/
 ├── build_starters.py          # 从实验分支白名单与 judge_commit 打包 *.zip 与 *-judge.zip
+├── verify_starters.py        # 校验发布包、评分入口、用例编号和源码一致性
 ├── labs/                      # 5 个实验的平台配置（proc/mm/ipc/fs/io.json）
 ├── UTtests/
 │   ├── judge/                 # 本地评测机核心源码（CLI、watch、hint、renderer、packer、workspace）
@@ -16,14 +17,15 @@ tools/local-judge/
 └── starters/
     ├── SHA256SUMS.txt         # 10 个压缩包的 SHA-256 校验值
     ├── lab1.zip / lab1-judge.zip   # Lab 1 · 进程管理（proc）
-    ├── mm.zip   / mm-judge.zip     # Lab 2 · 内存管理（mm）
-    ├── lab2.zip / lab2-judge.zip   # Lab 3 · 进程通信（ipc）
-    ├── lab3.zip / lab3-judge.zip   # Lab 4 · 文件系统（fs）
-    └── lab4.zip / lab4-judge.zip   # Lab 5 · 块设备 I/O（io）
+    ├── lab2.zip / lab2-judge.zip   # Lab 2 · 内存管理（mm）
+    ├── lab3.zip / lab3-judge.zip   # Lab 3 · 进程通信（ipc）
+    ├── lab4.zip / lab4-judge.zip   # Lab 4 · 文件系统（fs）
+    └── lab5.zip / lab5-judge.zip   # Lab 5 · 块设备 I/O（io）
 ```
 
 ## 维护说明
 
 - 完整包内的 `UTtests/lab.json` 指定实验标识、受测文件和评分脚本。精简包仅包含实验起始源码。
 - `build_starters.py` 依赖评测平台的 `course.py` 和实验仓库。使用已发布的评测包无需运行此脚本。
-- 校验全部发布包时，在 `starters/` 下运行 `sha256sum -c SHA256SUMS.txt`。
+- 在本目录执行 `python3 verify_starters.py` 检查全部发布包。在 `starters/` 下执行 `sha256sum -c SHA256SUMS.txt` 可单独校验文件。
+- `course_branch` 决定下载名，`key` 决定提交文件名。`legacy_id` 仅用于读取旧记录。`grader.script` 和 `parent_image` 指向已发布的服务端镜像，保留镜像内的实际路径。

@@ -33,7 +33,9 @@
     "base_repo": "/opt/oj/platform-v3/branches/lab4",
     "base_commit": "2f4136b81df612390c21c2ebb45b70aeeb31eeee",
     "grader_sha256_allowlist": [
-      "8237b4dfc42a81f877a1c0731e4f77c24acd971096605eb7d104bbf901fddff2"
+      "821f29e93ff198e177b8ab31b60de7a7bfc8c9f5f41e9183b1dabccad1b7156d",
+      "8237b4dfc42a81f877a1c0731e4f77c24acd971096605eb7d104bbf901fddff2",
+      "48a2a675474ee305bc749dcf2ede9d6c52617ef38453f97c1f66b7f735e1e3aa"
     ],
     "seed_args": [
       "--seed",
@@ -45,15 +47,15 @@
     "image_tests": "/opt/oj/official/UTtests",
     "stamp_commit": true,
     "judge_repo": "/opt/oj/platform-v3/branches/lab4",
-    "judge_commit": "c8f4a4994e54dfe4e730a39ac28a410200e534bd"
+    "judge_commit": "490f52f6eff89e04a18254e55487c0c225bfe763"
   },
   "local": {
-    "script": "UTtests/grade_lab3.py",
+    "script": "UTtests/grade_lab4.py",
     "only_format": "args",
     "args": [
       "--extensions"
     ],
-    "baseline_path": "UTtests/baselines/baseline_lab3_fifo.json",
+    "baseline_path": "UTtests/baselines/baseline_lab4_fifo.json",
     "baseline_required_args": [],
     "crate": "os"
   },
@@ -63,12 +65,12 @@
     "perf_bonus_max": 0,
     "extra_bonus_max": 20,
     "total_cap": 100,
-    "perf_item_prefix": "LAB3_PERF.",
+    "perf_item_prefix": "LAB4_PERF.",
     "extra_item_prefix": "EXT4.",
     "mandatory_items": {
-      "LAB3_REG.R1": 5,
-      "LAB3_REG.R2": 5,
-      "LAB3_REG.R3": 5,
+      "LAB4_REG.R1": 5,
+      "LAB4_REG.R2": 5,
+      "LAB4_REG.R3": 5,
       "FS_STAGE1.D1A": 8,
       "FS_STAGE1.D1B": 7,
       "FS_STAGE1.D1C": 7,
@@ -82,11 +84,11 @@
       "FS_STAGE3.J3D": 6
     },
     "perf_items": {
-      "LAB3_PERF.P0": 0,
-      "LAB3_PERF.P1": 0,
-      "LAB3_PERF.P2": 0,
-      "LAB3_PERF.P3": 0,
-      "LAB3_PERF.P4": 0
+      "LAB4_PERF.P0": 0,
+      "LAB4_PERF.P1": 0,
+      "LAB4_PERF.P2": 0,
+      "LAB4_PERF.P3": 0,
+      "LAB4_PERF.P4": 0
     },
     "extra_items": {
       "EXT4.E1": 8,
@@ -96,13 +98,13 @@
   },
   "perf_board": {
     "min_mandatory_score": 100,
-    "integrity_item": "LAB3_PERF.P0",
+    "integrity_item": "LAB4_PERF.P0",
     "baseline_id": "b525388a0515c819cffcb2879d11e3e9bf9b6876e9b25eb710c8c37ef9e00def",
     "metrics": [
       {
         "id": "f1_read_reduction",
         "label": "读盘减少比例",
-        "item": "LAB3_PERF.P1",
+        "item": "LAB4_PERF.P1",
         "path": "metrics.guest.0.read_reduction",
         "direction": "higher",
         "max_points": 20,
@@ -118,7 +120,7 @@
       {
         "id": "f2_wal_us",
         "label": "WAL 耗时（µs）",
-        "item": "LAB3_PERF.P2",
+        "item": "LAB4_PERF.P2",
         "path": "metrics.guest.0.elapsed_us",
         "direction": "lower",
         "max_points": 20,
@@ -134,7 +136,7 @@
       {
         "id": "f3_lookup_us",
         "label": "八级路径耗时（µs）",
-        "item": "LAB3_PERF.P3",
+        "item": "LAB4_PERF.P3",
         "path": "metrics.samples.2.elapsed_us",
         "direction": "lower",
         "max_points": 20,
@@ -150,7 +152,7 @@
       {
         "id": "f4_bulk_write_mib",
         "label": "大文件写（MiB/s）",
-        "item": "LAB3_PERF.P4",
+        "item": "LAB4_PERF.P4",
         "path": "metrics.samples.0.mib_s",
         "direction": "higher",
         "max_points": 20,
@@ -166,7 +168,7 @@
       {
         "id": "f5_bulk_read_mib",
         "label": "大文件读（MiB/s）",
-        "item": "LAB3_PERF.P4",
+        "item": "LAB4_PERF.P4",
         "path": "metrics.samples.1.mib_s",
         "direction": "higher",
         "max_points": 20,

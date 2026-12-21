@@ -26,7 +26,9 @@
     "base_repo": "/opt/oj/platform-v3/branches/lab3",
     "base_commit": "35f6e52702e35975de1a8c1f607898ca31874b76",
     "grader_sha256_allowlist": [
-      "af5c246c68763de7d837b28df4d1d663afab0997b98002daa255c07384440729"
+      "66a1ffa98a12c8dd0c835e29ca0ea81df62b50f3f29389c45df89bdd5a904974",
+      "af5c246c68763de7d837b28df4d1d663afab0997b98002daa255c07384440729",
+      "ab2273a495f940db9d2cfe171bd581806b57bd0780950d88c390cf3e769c3b3d"
     ],
     "seed_args": [
       "--seed",
@@ -37,13 +39,13 @@
     "wrapper_source": "oj/run_oj_grade_lab2.sh",
     "image_tests": "/opt/oj/official/UTtests",
     "judge_repo": "/opt/oj/platform-v3/branches/lab3",
-    "judge_commit": "ed3e78c6d6de1ba954f8b75f0478ac994ac53a5a"
+    "judge_commit": "f313d0d7d1b129a64e544174678ab0dc8bb8adc9"
   },
   "local": {
-    "script": "UTtests/grade_lab2.py",
+    "script": "UTtests/grade_lab3.py",
     "only_format": "args",
     "args": [],
-    "baseline_path": "UTtests/baselines/baseline_lab2_poll.json",
+    "baseline_path": "UTtests/baselines/baseline_lab3_poll.json",
     "baseline_required_args": [],
     "crate": "os"
   },
@@ -53,12 +55,12 @@
     "perf_bonus_max": 0,
     "extra_bonus_max": 0,
     "total_cap": 100,
-    "perf_item_prefix": "LAB2_PERF.",
+    "perf_item_prefix": "LAB3_PERF.",
     "extra_item_prefix": null,
     "mandatory_items": {
-      "LAB2_REG.R1": 5,
-      "LAB2_REG.R2": 5,
-      "LAB2_REG.R3": 5,
+      "LAB3_REG.R1": 5,
+      "LAB3_REG.R2": 5,
+      "LAB3_REG.R3": 5,
       "IPC_STAGE1.W1A": 7,
       "IPC_STAGE1.W1B": 7,
       "IPC_STAGE1.W1C": 8,
@@ -72,24 +74,24 @@
       "IPC_STAGE3.S3D": 6
     },
     "perf_items": {
-      "LAB2_PERF.Q0": 0,
-      "LAB2_PERF.Q1": 0,
-      "LAB2_PERF.Q2": 0,
-      "LAB2_PERF.Q3": 0,
-      "LAB2_PERF.Q4": 0
+      "LAB3_PERF.Q0": 0,
+      "LAB3_PERF.Q1": 0,
+      "LAB3_PERF.Q2": 0,
+      "LAB3_PERF.Q3": 0,
+      "LAB3_PERF.Q4": 0
     },
     "extra_items": {}
   },
   "perf_board": {
     "min_mandatory_score": 100,
-    "integrity_item": "LAB2_PERF.Q0",
+    "integrity_item": "LAB3_PERF.Q0",
     "baseline_id": "60a9ae4754674206fdb7b793a89050dbdd196d21b345806f14252dc27b5e0de9",
     "metrics": [
       {
         "id": "q1_worker_us",
         "label": "后台计算耗时（µs）",
-        "item": "LAB2_PERF.Q1",
-        "path": "metrics.ch5b_lab2_perf\\.1.0.worker_elapsed_us",
+        "item": "LAB3_PERF.Q1",
+        "path": "metrics.ch5b_lab3_perf\\.1.0.worker_elapsed_us",
         "direction": "lower",
         "max_points": 20,
         "clip": [
@@ -119,8 +121,8 @@
       {
         "id": "q3_waittid_p95",
         "label": "waittid P95（µs）",
-        "item": "LAB2_PERF.Q2",
-        "path": "metrics.ch5b_lab2_perf\\.2.1.p95_us",
+        "item": "LAB3_PERF.Q2",
+        "path": "metrics.ch5b_lab3_perf\\.2.1.p95_us",
         "direction": "lower",
         "max_points": 20,
         "clip": [
@@ -150,8 +152,8 @@
       {
         "id": "q5_shm_mib",
         "label": "共享内存吞吐（MiB/s）",
-        "item": "LAB2_PERF.Q4",
-        "path": "metrics.ch5b_lab2_perf\\.4.3.mib_s",
+        "item": "LAB3_PERF.Q4",
+        "path": "metrics.ch5b_lab3_perf\\.4.3.mib_s",
         "direction": "higher",
         "max_points": 20,
         "clip": [

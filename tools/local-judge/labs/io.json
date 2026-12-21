@@ -20,9 +20,11 @@
     "deadline_s": 1860,
     "base_mode": "image",
     "base_repo": "/opt/oj/platform-v3/branches/lab5",
-    "base_commit": "487d7def30637cd991cc7d701cd25b669a6897f5",
+    "base_commit": "f6194310a5c740b82a2b5b044de84fb3281b15c8",
     "grader_sha256_allowlist": [
-      "40c8cb02446b28855fcc602f52acbbf8b6c3f06facfad16fb6ecfb635f57f55c"
+      "337c221db63e1076441edf53f5af0be3a52baad18c9fd04061a0e2e5503a6a2d",
+      "40c8cb02446b28855fcc602f52acbbf8b6c3f06facfad16fb6ecfb635f57f55c",
+      "4667c62504c5f93ea635892f6e1900f202701b06747e6e409c7cce3b3d01ad1c"
     ],
     "seed_args": [
       "--seed",
@@ -34,13 +36,13 @@
     "image_tests": "/opt/oj/official/UTtests",
     "stamp_commit": true,
     "judge_repo": "/opt/oj/platform-v3/branches/lab5",
-    "judge_commit": "c9fc229476484ddebc8fa52f6429ad83feb312f5"
+    "judge_commit": "f6194310a5c740b82a2b5b044de84fb3281b15c8"
   },
   "local": {
-    "script": "UTtests/grade_lab4.py",
+    "script": "UTtests/grade_lab5.py",
     "only_format": "args",
     "args": [],
-    "baseline_path": "UTtests/baselines/baseline_lab4_mode_a.json",
+    "baseline_path": "UTtests/baselines/baseline_lab5_mode_a.json",
     "baseline_required_args": [],
     "crate": "os"
   },
@@ -50,12 +52,12 @@
     "perf_bonus_max": 0,
     "extra_bonus_max": 0,
     "total_cap": 100,
-    "perf_item_prefix": "LAB4_PERF.",
+    "perf_item_prefix": "LAB5_PERF.",
     "extra_item_prefix": null,
     "mandatory_items": {
-      "LAB4_REG.R1": 5,
-      "LAB4_REG.R2": 5,
-      "LAB4_REG.R3": 5,
+      "LAB5_REG.R1": 5,
+      "LAB5_REG.R2": 5,
+      "LAB5_REG.R3": 5,
       "IO_STAGE1.I1A": 9,
       "IO_STAGE1.I1B": 10,
       "IO_STAGE1.I1C": 9,
@@ -67,23 +69,23 @@
       "IO_STAGE3.I3C": 9
     },
     "perf_items": {
-      "LAB4_PERF.P0": 0,
-      "LAB4_PERF.P1": 0,
-      "LAB4_PERF.P2": 0,
-      "LAB4_PERF.P3": 0,
-      "LAB4_PERF.P4": 0
+      "LAB5_PERF.P0": 0,
+      "LAB5_PERF.P1": 0,
+      "LAB5_PERF.P2": 0,
+      "LAB5_PERF.P3": 0,
+      "LAB5_PERF.P4": 0
     },
     "extra_items": {}
   },
   "perf_board": {
     "min_mandatory_score": 100,
-    "integrity_item": "LAB4_PERF.P0",
+    "integrity_item": "LAB5_PERF.P0",
     "baseline_id": "eba42b52e3b1bf9ecb689a2f4f98f5398fce95cb1d5e2b25f3da74d58736358a",
     "metrics": [
       {
         "id": "b1_notify",
         "label": "设备门铃次数",
-        "item": "LAB4_PERF.P1",
+        "item": "LAB5_PERF.P1",
         "path": "metrics.guest.0.virtio_notify_cnt",
         "direction": "lower",
         "max_points": 20,
@@ -99,7 +101,7 @@
       {
         "id": "b2_write_mib",
         "label": "批量写吞吐(×0.01 MiB/s)",
-        "item": "LAB4_PERF.P2",
+        "item": "LAB5_PERF.P2",
         "path": "metrics.guest.0.mib_per_sec_x100",
         "direction": "higher",
         "max_points": 20,
@@ -115,7 +117,7 @@
       {
         "id": "b3_target_reads",
         "label": "同块物理读次数",
-        "item": "LAB4_PERF.P3",
+        "item": "LAB5_PERF.P3",
         "path": "metrics.guest.0.target_reads",
         "direction": "lower",
         "max_points": 20,
@@ -131,7 +133,7 @@
       {
         "id": "b4_read_us",
         "label": "并发冷读耗时（µs）",
-        "item": "LAB4_PERF.P3",
+        "item": "LAB5_PERF.P3",
         "path": "metrics.guest.0.elapsed_us",
         "direction": "lower",
         "max_points": 20,
@@ -147,7 +149,7 @@
       {
         "id": "b5_mixed_steps",
         "label": "后台计算步数",
-        "item": "LAB4_PERF.P4",
+        "item": "LAB5_PERF.P4",
         "path": "metrics.guest.0.compute_steps",
         "direction": "higher",
         "max_points": 20,
