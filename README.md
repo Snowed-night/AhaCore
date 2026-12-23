@@ -2,7 +2,7 @@
 
 杭州电子科技大学 · 愚人众先遣队　｜　2026 年操作系统设计赛华东区域赛 · OS 原理赛道 · 完整实验设计方向
 
-**[实验教学与评测平台](https://seclog.91666.icu:60000/?lab=proc)　[完整内核源码](https://github.com/Snowed-night/AhaCore/tree/lab5_answer)　[设计文档 PDF](docs/设计文档/AhaCore-设计文档.pdf)　[实验指导书](docs/实验指导书/README.md)　[测试报告](docs/内核测试/reports/00-总览与测试结果速查.md)**
+**[答辩 PPT](PPT/AhaCore.pptx)　[实验教学与评测平台](https://seclog.91666.icu:60000/?lab=proc)　[完整内核源码](https://github.com/Snowed-night/AhaCore/tree/lab5_answer)　[设计文档 PDF](docs/设计文档/AhaCore-设计文档.pdf)　[实验指导书](docs/实验指导书/README.md)　[测试报告](docs/内核测试/reports/00-总览与测试结果速查.md)**
 
 [项目概述](#项目概述) · [主要工作](#主要工作) · [性能测试](#性能测试) · [项目结构](#项目结构) · [环境与运行](#环境与运行) · [项目文档](#项目文档)
 
@@ -134,7 +134,7 @@ AhaCore 教学版与 rCore、xv6 采用相同的负载逻辑，每个配置独�
 
 ## 项目结构
 
-`main` 保存基线内核、项目文档和本地评测机，`lab1`～`lab5` 为实验题目分支，`lab1_answer`～`lab5_answer` 为参考实现分支。完整教学内核位于 [`lab5_answer`](https://github.com/Snowed-night/AhaCore/tree/lab5_answer)，`develop` 用于内核集成和回归验证。
+`main` 保存基线内核、[项目文档](docs/README.md)、[演示文稿](PPT/)和[本地评测机](tools/local-judge/)，`lab1`～`lab5` 为实验题目分支，`lab1_answer`～`lab5_answer` 为参考实现分支。完整教学内核位于 [`lab5_answer`](https://github.com/Snowed-night/AhaCore/tree/lab5_answer)，`develop` 用于内核集成和回归验证。
 
 <details>
 <summary><strong>完整教学内核代码树</strong></summary>
@@ -182,6 +182,8 @@ make run
 
 进入 QEMU 后可在 `>>` 提示符中运行 `ch5b_usertest`。按 `Ctrl+A`，再按 `X` 退出。Lab 2 的换页测试单独挂载临时交换盘。Lab 4 和 Lab 5 的磁盘测试由脚本构建并挂载临时镜像。
 
+在 `main` 分支使用 Docker 时，运行 `make build_docker` 构建开发镜像，运行 `make docker` 进入容器。容器配置见 [`.devcontainer/`](.devcontainer/)。
+
 在 `lab1_answer` 上，编译时可用 `SCHED_ALGO=rr`、`SCHED_ALGO=stride`、`SCHED_ALGO=mlfq` 选择调度器。
 
 ### 本地评测
@@ -199,6 +201,8 @@ make pack                                   # 重新评测并生成 submit_mm.zi
 [五个实验的下载包与提交文件](docs/实验指导书/README.md) · [分关测试命令](docs/实验评测机/README.md#本地评测与提交) · [原生回归测试](docs/内核测试/README.md#分支回归测试)
 
 ## 项目文档
+
+[项目答辩 PPT](PPT/AhaCore.pptx) · [系统架构与实验介绍 PPT](PPT/AhaCore-系统架构与实验介绍.pptx)
 
 | 目录 | 内容 |
 | --- | --- |

@@ -7,7 +7,7 @@ ENV RUSTUP_HOME=/usr/local/rustup \
     PATH=/usr/local/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     RUST_VERSION=nightly-2024-05-02
 
-# Match the GitHub grading environment, including the QEMU 8.2 security updates.
+# Match the QEMU 8.2.2 toolchain used by the teaching kernel.
 RUN apt-get update && apt-get install -y \
     ca-certificates curl git build-essential pkg-config python3 wget xz-utils \
     'qemu-system-misc=1:8.2.2+ds-*' 'qemu-user=1:8.2.2+ds-*' && \
