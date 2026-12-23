@@ -56,6 +56,7 @@ AhaCore 使用 Rust 开发，运行于 QEMU virt 单核 RV64 平台。团队沿�
 [实验设计记录](docs/实验设计记录/README.md) · [核心工作与上游来源](docs/核心工作与上游来源/README.md) · [内核开发记录](https://github.com/Snowed-night/AhaCore/commits/lab5_answer/)
 
 ### 实验教学与评测平台
+实验平台演示视频链接：https://pan.baidu.com/s/1Ra0j0_IUo4fkTyzx0I3BEA?pwd=3ynr
 
 [实验工作台](https://seclog.91666.icu:60000/?lab=proc)将实验资料、源码提交和评测结果集中在同一页面。学生从在线指导书进入实验，在本地按关卡验证代码，再由服务器在统一环境下复评。平台分别保存功能与性能的最佳有效提交，支持从学情画像回溯到具体测试项和源码版本。
 
