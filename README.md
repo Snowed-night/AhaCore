@@ -1,7 +1,5 @@
 # AhaCore
 
-**AhaCore 是一个基于 rCore 扩展与改进、以性能优化为主线的教学型操作系统内核。** 项目从 [rCore-Tutorial 第五章](https://learningos.cn/rCore-Tutorial-Guide/) 出发，将内核的设计、实现与优化组织为**五套递进式实验**，并配套开发了支持公网访问的**实验教学与评测平台**。
-
 杭州电子科技大学 · 愚人众先遣队　｜　2026 年操作系统设计赛华东区域赛 · OS 原理赛道 · 完整实验设计方向
 
 **[实验教学与评测平台](https://seclog.91666.icu:60000/?lab=proc)　[完整内核源码](https://github.com/Snowed-night/AhaCore/tree/lab5_answer)　[设计文档 PDF](docs/设计文档/AhaCore-设计文档.pdf)　[实验指导书](docs/实验指导书/README.md)　[测试报告](docs/内核测试/reports/00-总览与测试结果速查.md)**
@@ -10,30 +8,37 @@
 
 ## 项目概述
 
-AhaCore 采用 Rust 开发，运行在 QEMU virt 单核 RISC-V 64 平台上。内核支持抢占式多线程调度、虚拟内存管理、进程间通信、同步互斥、事务文件系统和中断驱动的块设备 I/O。
+**AhaCore 是一个基于 rCore 扩展与改进、以性能优化为主线的教学型操作系统内核。** 本项目从 rCore-Tutorial 第五章内核出发，将内核的设计、实现与优化过程组织为五套递进式实验，并配套开发了支持公网访问的实验教学与测评平台。
 
-- **内核实验**　围绕五个核心模块设计 **16 个必做关卡**，每个实验均提供可运行的起始代码、参考实现、实验指导书和算法对照测试。
-- **教学与评测平台**　集成在线实验指导、本地自测、自动评测、性能排行、学情画像与智能助教。通过 **72 项必做功能测试**和 **25 项性能指标**分别评价功能正确性与运行效率。
+**内核方面**，我们围绕操作系统五大核心模块开展增量开发。
 
-<p align="center">
-  <img src="docs/设计文档/assets/architecture.svg" width="850" alt="AhaCore 内核架构。用户程序通过系统调用访问内核，五个实验模块共用同步互斥机制，底层由 RustSBI、PLIC 和 VirtIO 提供支持。">
-</p>
+- **进程管理**：实现stride，抢占式多级反馈队列，并可切换调度方法。
+- **内存管理**：实现惰性分配、写时复制、共享零页与 Clock 页面置换，减少冗余内存分配与数据复制。
+- **进程通信**：引入事件驱动的阻塞唤醒机制，结合管道原子短写、批量传输与共享内存，提高通信效率。
+- **文件系统**：扩展多级目录与文件链接机制，引入 LRU 块缓存、顺序预读及事务日志，兼顾访问性能与崩溃一致性。
+- **设备 I/O**：在中断驱动基础上实现请求排队、同块并发读取合并及批量提交通知，减少重复设备访问与交互开销。
+
+此外，内核内置运行数据采集机制，配套多种算法的性能对照测试，支持对内核优化效果进行量化分析。
+
+**平台方面**，我们集成了在线实验指导、本地自测、自动评测、性能排行、学情画像与智能助教，支持从原理学习、代码实现、功能验证到性能分析与自主优化的全过程教学。
+
+![AhaCore 系统架构](docs/设计文档/assets/00_系统架构.png)
 
 ## 主要工作
 
 ### 教学内核与实验设计
 
-团队沿用 rCore 第五章的启动、分页和进程管理框架，修复了用户堆边界问题，补充了直接创建进程（`spawn`）、时间查询、Stride 调度和匿名内存映射，形成 [AhaCore 基线内核](https://github.com/Snowed-night/AhaCore/tree/main)。
+AhaCore 使用 Rust 开发，运行于 QEMU virt 单核 RV64 平台。团队沿用 rCore 第五章的启动、分页和进程管理框架，修复了用户堆边界问题，补充了直接创建进程（`spawn`）、时间查询、Stride 调度和匿名内存映射，形成 [AhaCore 基线内核](https://github.com/Snowed-night/AhaCore/tree/main)。
 
-后续实验依次继承上一实验的参考实现。团队在实验之间完成多线程、同步原语、文件系统和设备驱动的移植与适配，将各阶段的核心算法作为实验任务。五个实验既可连续开展，也可独立使用。
+后续实验依次继承上一实验的参考实现。团队在实验之间完成多线程、同步原语、文件系统和设备驱动的移植与适配，将各阶段的核心算法作为实验任务。五个实验共设 **16 个必做关卡**，既可连续开展，也可独立使用。
 
-| 实验 | 内核增量与优化方法 | 实验材料 |
+| 实验 | 实现要点 | 实验材料 |
 | --- | --- | --- |
-| [Lab 1 · 进程管理](https://seclog.91666.icu:60000/?lab=proc) | 实现抢占式多级反馈队列（MLFQ），按累计运行时间降级，支持跨级抢占和周期性提升。保留轮转调度（RR）与 Stride，支持编译时切换。 | [指导书](docs/实验指导书/lab1.md) · [题目](https://github.com/Snowed-night/AhaCore/tree/lab1) · [答案](https://github.com/Snowed-night/AhaCore/tree/lab1_answer) |
-| [Lab 2 · 内存管理](https://seclog.91666.icu:60000/?lab=mm) | 实现惰性分配、写时复制（COW）和共享零页，减少页帧分配与复制。引入 Clock 页面置换和独立交换盘，支持匿名页换入与换出。 | [指导书](docs/实验指导书/lab2.md) · [题目](https://github.com/Snowed-night/AhaCore/tree/lab2) · [答案](https://github.com/Snowed-night/AhaCore/tree/lab2_answer) |
-| [Lab 3 · 进程通信](https://seclog.91666.icu:60000/?lab=ipc) | 将进程回收、线程等待和管道读写从轮询改为事件驱动的阻塞与唤醒。支持管道原子短写、批量复制和匿名共享内存。 | [指导书](docs/实验指导书/lab3.md) · [题目](https://github.com/Snowed-night/AhaCore/tree/lab3) · [答案](https://github.com/Snowed-night/AhaCore/tree/lab3_answer) |
-| [Lab 4 · 文件系统](https://seclog.91666.icu:60000/?lab=fs) | 在 easy-fs 上实现多级目录、LRU 块缓存、预写日志（WAL）与崩溃恢复。选做部分扩展硬链接、符号链接、顺序预读和批量事务提交。 | [指导书](docs/实验指导书/lab4.md) · [题目](https://github.com/Snowed-night/AhaCore/tree/lab4) · [答案](https://github.com/Snowed-night/AhaCore/tree/lab4_answer) |
-| [Lab 5 · 设备 I/O](https://seclog.91666.icu:60000/?lab=io) | 在 VirtIO 中断驱动基础上实现先进先出（FIFO）请求队列、同块并发读合并、批量写入与通知合并，减少重复读盘和设备通知。 | [指导书](docs/实验指导书/lab5.md) · [题目](https://github.com/Snowed-night/AhaCore/tree/lab5) · [答案](https://github.com/Snowed-night/AhaCore/tree/lab5_answer) |
+| [Lab 1 · 进程管理](https://seclog.91666.icu:60000/?lab=proc) | 三级就绪队列按实际 CPU 用时扣减配额。主动让出保留余额，被抢占后回到原队列队首，每约 200 ms 提升低层就绪任务。 | [指导书](docs/实验指导书/lab1.md) · [题目](https://github.com/Snowed-night/AhaCore/tree/lab1) · [答案](https://github.com/Snowed-night/AhaCore/tree/lab1_answer) |
+| [Lab 2 · 内存管理](https://seclog.91666.icu:60000/?lab=mm) | 匿名页首次读取时共享零页，写入时分配私有页帧。用户缺页与内核写回共用权限检查，换出页按需从交换盘读回。 | [指导书](docs/实验指导书/lab2.md) · [题目](https://github.com/Snowed-night/AhaCore/tree/lab2) · [答案](https://github.com/Snowed-night/AhaCore/tree/lab2_answer) |
+| [Lab 3 · 进程通信](https://seclog.91666.icu:60000/?lab=ipc) | 单次不超过 64 字节的管道写入保证不与其他写者交错。父子进程通过共享页传输数据，以两条管道分别通知数据就绪和读取完成。 | [指导书](docs/实验指导书/lab3.md) · [题目](https://github.com/Snowed-night/AhaCore/tree/lab3) · [答案](https://github.com/Snowed-night/AhaCore/tree/lab3_answer) |
+| [Lab 4 · 文件系统](https://seclog.91666.icu:60000/?lab=fs) | 通过目录项和混合索引定位文件数据。LRU 管理已提交块，重做日志保障多块更新。挂载时重放已提交但尚未写完的事务。 | [指导书](docs/实验指导书/lab4.md) · [题目](https://github.com/Snowed-night/AhaCore/tree/lab4) · [答案](https://github.com/Snowed-night/AhaCore/tree/lab4_answer) |
+| [Lab 5 · 设备 I/O](https://seclog.91666.icu:60000/?lab=io) | 同块读请求共用完成结果，读失败时唤醒全部等待者。同一事务阶段的写请求按可用描述符分批发布，每批通知设备一次。 | [指导书](docs/实验指导书/lab5.md) · [题目](https://github.com/Snowed-night/AhaCore/tree/lab5) · [答案](https://github.com/Snowed-night/AhaCore/tree/lab5_answer) |
 
 五个实验共用一套内核接口。内存管理实验区分私有映射和共享映射，进程通信实验在此基础上实现共享内存。文件系统按事务阶段组织块写入，设备驱动在同一阶段内合并通知，保留日志提交与恢复所需的刷盘顺序。
 
@@ -50,7 +55,7 @@ AhaCore 采用 Rust 开发，运行在 QEMU virt 单核 RISC-V 64 平台上。�
 | 在线实验指导 | 将实验原理、机制图示、代码修改位置、分关任务和验收标准整合到各实验的在线指导书中。 |
 | 本地自测 | 提供完整实验环境包，支持按关卡或用例测试、保存源码后自动重测，以及三级调试提示。 |
 | 自动评测 | 接收源码或本地打包结果，在统一的 QEMU 环境中复评，记录用例结果、失败原因和性能数据。 |
-| 性能排行 | 功能分与性能分独立计算。必做功能满分且性能数据有效的实现可参与性能排名，每项实验设置 5 个指标，每个指标最高 20 分。 |
+| 性能排行 | 功能分与性能分独立计算。必做功能满分且性能数据有效的实现可参与性能排名，五项实验共设 25 个性能指标，每个指标最高 20 分。 |
 | 学情画像 | 根据五项实验的已核验结果展示各模块的掌握情况，关联未通过的测试项、性能薄弱项与对应提交。 |
 | 智能助教 | 支持在指导书中划词提问。助教「阿哈」结合当前章节、评测结果和学生本人的源码改动提供排查建议。 |
 | 实验报告 | 根据评测记录生成包含功能明细、性能图表和指标分析的报告，支持 Word、Markdown 和 HTML 导出。 |
@@ -88,7 +93,7 @@ AhaCore 采用 Rust 开发，运行在 QEMU virt 单核 RISC-V 64 平台上。�
 
 ## 性能测试
 
-五项实验的参考实现均通过全部必做功能测试，功能分均为 **100/100**。Lab 4 的文件链接、顺序预读和批量事务提交三项选做测试也全部通过。[功能测试与评分记录](docs/内核测试/reports/00-总览与测试结果速查.md)
+五项实验的参考实现均通过全部 **72 项必做功能测试**，功能分各为 **100/100**。Lab 4 的文件链接、顺序预读和批量事务提交三项选做测试也全部通过。[功能测试与评分记录](docs/内核测试/reports/00-总览与测试结果速查.md)
 
 ### 内核优化效果
 
