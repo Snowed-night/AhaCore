@@ -4,7 +4,7 @@
 
 杭州电子科技大学 · 愚人众先遣队　｜　2026 年操作系统设计赛华东区域赛 · OS 原理赛道 · 完整实验设计方向
 
-**[实验教学与评测平台](https://seclog.91666.icu:60000/?lab=proc)　[完整内核源码](https://github.com/Snowed-night/AhaCore/tree/lab5_answer)　[内核设计手册](docs/设计文档/AhaCore.pdf)　[实验指导书](docs/实验指导书/README.md)　[测试报告](docs/内核测试/reports/00-总览与测试结果速查.md)**
+**[实验教学与评测平台](https://seclog.91666.icu:60000/?lab=proc)　[完整内核源码](https://github.com/Snowed-night/AhaCore/tree/lab5_answer)　[设计文档 PDF](docs/设计文档/AhaCore-设计文档.pdf)　[实验指导书](docs/实验指导书/README.md)　[测试报告](docs/内核测试/reports/00-总览与测试结果速查.md)**
 
 [项目概述](#项目概述) · [主要工作](#主要工作) · [性能测试](#性能测试) · [项目结构](#项目结构) · [环境与运行](#环境与运行) · [项目文档](#项目文档)
 
@@ -16,7 +16,7 @@ AhaCore 采用 Rust 开发，运行在 QEMU virt 单核 RISC-V 64 平台上。�
 - **教学与评测平台**　集成在线实验指导、本地自测、自动评测、性能排行、学情画像与智能助教。通过 **72 项必做功能测试**和 **25 项性能指标**分别评价功能正确性与运行效率。
 
 <p align="center">
-  <img src="docs/设计文档/assets/kernel-architecture.png" width="520" alt="AhaCore 内核架构。用户程序通过系统调用访问内核，五个实验模块共用同步互斥机制，底层由 RustSBI、PLIC 和 VirtIO 提供支持。">
+  <img src="docs/设计文档/assets/architecture.svg" width="850" alt="AhaCore 内核架构。用户程序通过系统调用访问内核，五个实验模块共用同步互斥机制，底层由 RustSBI、PLIC 和 VirtIO 提供支持。">
 </p>
 
 ## 主要工作
@@ -41,7 +41,9 @@ AhaCore 采用 Rust 开发，运行在 QEMU virt 单核 RISC-V 64 平台上。�
 
 ### 实验教学与评测平台
 
-[![AhaCore 实验工作台，展示实验目录、课程进度、实验资料与成绩](docs/实验评测机/assets/lab-workspace.png)](https://seclog.91666.icu:60000/?lab=proc)
+[实验工作台](https://seclog.91666.icu:60000/?lab=proc)将实验资料、源码提交和评测结果集中在同一页面。学生从在线指导书进入实验，在本地按关卡验证代码，再由服务器在统一环境下复评。平台分别保存功能与性能的最佳有效提交，支持从学情画像回溯到具体测试项和源码版本。
+
+[![AhaCore 实验工作台，展示实验目录、课程进度、实验资料与成绩](docs/设计文档/assets/portal.png)](https://seclog.91666.icu:60000/?lab=proc)
 
 | 功能 | 实现内容 |
 | --- | --- |
@@ -54,6 +56,31 @@ AhaCore 采用 Rust 开发，运行在 QEMU virt 单核 RISC-V 64 平台上。�
 | 实验报告 | 根据评测记录生成包含功能明细、性能图表和指标分析的报告，支持 Word、Markdown 和 HTML 导出。 |
 
 [实验工作台](https://seclog.91666.icu:60000/?lab=proc) · [在线指导书](https://seclog.91666.icu:60000/guides/lab2/guide.html) · [评测规则](docs/实验评测机/README.md) · [本地评测机源码](tools/local-judge/)
+
+<details>
+<summary><strong>平台展示 · 学情画像、性能排行与智能助教</strong></summary>
+
+#### 学情画像
+
+画像按照五个内核模块汇总已核验成绩。学生可以从各维度进入复盘列表，查看未通过的功能项和得分偏低的性能指标。画像用于分析学习情况，不参与课程总分计算。
+
+![五维学情画像及复盘入口](docs/设计文档/assets/portrait.png)
+
+#### 性能排行
+
+排行榜同时展示每项指标的实测值与折算得分，便于比较不同实现的响应时间、调度开销和吞吐量。
+
+![进程管理实验性能榜及五项指标](docs/设计文档/assets/scores.png)
+
+#### 智能助教
+
+<img src="docs/设计文档/assets/aha.png" alt="阿哈实验助手" width="92" align="right">
+
+实验助手「阿哈」支持在指导书中划词提问，也可根据提交详情中的失败用例和本人源码差异给出逐级提示。助教提供原理解释和排查建议，评测程序独立判分。
+
+[平台设计与实现](docs/设计文档/README.md#第-7-章-实验教学与评测平台) · [在线实验指导书](https://seclog.91666.icu:60000/guides/lab2/guide.html)
+
+</details>
 
 ### 内核运行数据采集与性能对照
 
@@ -170,7 +197,7 @@ make pack                                   # 重新评测并生成 submit_mm.zi
 
 | 目录 | 内容 |
 | --- | --- |
-| [设计文档](docs/设计文档/README.md) | 内核总体架构、模块设计与实现，[设计手册 PDF](docs/设计文档/AhaCore.pdf) |
+| [设计文档](docs/设计文档/README.md) | 内核架构、关键机制、评测平台与性能分析，[设计文档 PDF](docs/设计文档/AhaCore-设计文档.pdf) |
 | [实验设计记录](docs/实验设计记录/README.md) | 五项实验的设计依据、算法选择和版本差异 |
 | [实验指导书](docs/实验指导书/README.md) | 实验原理、任务说明、代码指导与验收标准 |
 | [实验评测机](docs/实验评测机/README.md) | 评测环境、测试用例、评分规范和提交方法 |
