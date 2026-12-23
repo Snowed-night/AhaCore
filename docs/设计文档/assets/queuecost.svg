@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="441" viewBox="0 0 960 441"><title>一次入队与取队的平均指令计数</title>
+<rect x="0" y="0" width="960" height="441" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.7"/>
+<text x="26" y="38.28" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="700" fill="#183550">一次入队与取队的平均指令计数</text>
+<rect x="677" y="21" width="25" height="16" rx="0" fill="#245C99" stroke="none" stroke-width="1.7"/>
+<text x="711" y="35.84" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="700" fill="#183550">Stride</text>
+<rect x="820" y="21" width="25" height="16" rx="0" fill="#08796E" stroke="none" stroke-width="1.7"/>
+<text x="854" y="35.84" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="700" fill="#183550">MLFQ</text>
+<polyline points="86.00,350.00 915.00,350.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="72" y="356.48" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#526980">0</text>
+<polyline points="86.00,284.00 915.00,284.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="72" y="290.48" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#526980">700</text>
+<polyline points="86.00,218.00 915.00,218.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="72" y="224.48" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#526980">1400</text>
+<polyline points="86.00,152.00 915.00,152.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="72" y="158.48" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#526980">2100</text>
+<polyline points="86.00,86.00 915.00,86.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="72" y="92.48" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#526980">2800</text>
+<text x="102.0" y="384.84" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" fill="#526980">1</text>
+<text x="300.75" y="384.84" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" fill="#526980">10</text>
+<text x="499.5" y="384.84" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" fill="#526980">50</text>
+<text x="698.25" y="384.84" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" fill="#526980">100</text>
+<text x="897.0" y="384.84" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" fill="#526980">200</text>
+<polyline points="102.00,316.53 300.75,308.42 499.50,264.25 698.25,211.54 897.00,106.88" stroke="#245C99" stroke-width="4" stroke-dasharray="none" fill="none"/>
+<rect x="96.0" y="310.5285714285714" width="12" height="12" rx="1" fill="#245C99" stroke="#245C99" stroke-width="1.7"/>
+<rect x="294.75" y="302.42" width="12" height="12" rx="1" fill="#245C99" stroke="#245C99" stroke-width="1.7"/>
+<rect x="493.5" y="258.2471428571429" width="12" height="12" rx="1" fill="#245C99" stroke="#245C99" stroke-width="1.7"/>
+<rect x="692.25" y="205.54142857142858" width="12" height="12" rx="1" fill="#245C99" stroke="#245C99" stroke-width="1.7"/>
+<rect x="891.0" y="100.88428571428571" width="12" height="12" rx="1" fill="#245C99" stroke="#245C99" stroke-width="1.7"/>
+<polyline points="102.00,342.27 300.75,344.86 499.50,344.86 698.25,345.00 897.00,344.91" stroke="#08796E" stroke-width="4" stroke-dasharray="7 6" fill="none"/>
+<rect x="96.0" y="336.2685714285714" width="12" height="12" rx="6" fill="#FFFFFF" stroke="#08796E" stroke-width="1.7"/>
+<rect x="294.75" y="338.8614285714286" width="12" height="12" rx="6" fill="#FFFFFF" stroke="#08796E" stroke-width="1.7"/>
+<rect x="493.5" y="338.8614285714286" width="12" height="12" rx="6" fill="#FFFFFF" stroke="#08796E" stroke-width="1.7"/>
+<rect x="692.25" y="339.0028571428571" width="12" height="12" rx="6" fill="#FFFFFF" stroke="#08796E" stroke-width="1.7"/>
+<rect x="891.0" y="338.9085714285714" width="12" height="12" rx="6" fill="#FFFFFF" stroke="#08796E" stroke-width="1.7"/>
+<text x="480" y="424.84" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" fill="#526980">就绪任务数 · 读数来自模拟器内的 rdinstret</text>
+</svg>

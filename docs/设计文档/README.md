@@ -1,874 +1,1883 @@
-# AhaCore 内核设计手册
+# AhaCore 设计文档
 
-AhaCore 项目组　·　[PDF 版](AhaCore.pdf)　·　[文档目录](../README.md)
+[下载 PDF](AhaCore-设计文档.pdf) · [文档目录](../README.md) · [完整内核源码](https://github.com/Snowed-night/AhaCore/tree/02509c1)
 
-## 摘要
+杭州电子科技大学　·　2026 年 12 月
 
-AhaCore 是我们在 LearningOS 的 rCore-Tutorial 第五章内核上，用 Rust 语言扩展的一个面向 RISC-V 64 位平台的教学型操作系统。系统运行在 QEMU virt 上，采用单核、抢占式多线程的设计。
+## 目录
 
-我们在学习第五章时遇到了这样一个问题。Shell 执行一条外部命令，先通过 `fork()` 复制出一个子进程，接着子进程又通过 `exec()` 换掉整个地址空间。既然刚复制的内容马上就要回收，那么前一次复制有多少是必要的？
+- [第 1 章 概述](#第-1-章-概述)
+- [第 2 章 进程管理与调度](#第-2-章-进程管理与调度)
+- [第 3 章 内存管理](#第-3-章-内存管理)
+- [第 4 章 线程同步与进程通信](#第-4-章-线程同步与进程通信)
+- [第 5 章 文件系统](#第-5-章-文件系统)
+- [第 6 章 块设备与中断驱动](#第-6-章-块设备与中断驱动)
+- [第 7 章 实验教学与评测平台](#第-7-章-实验教学与评测平台)
+- [第 8 章 系统测试与总结](#第-8-章-系统测试与总结)
 
-对于直接启动程序的情形，我们增加了 `spawn()`。对于需要继承父进程地址空间的情形，我们保留了 `fork()` 的语义，推迟私有页的复制。这两项修改分别放在基线内核与内存管理实验中。
+## 第 1 章 概述
 
-沿着这一思路，我们把进程管理、内存管理、进程通信、文件系统和块设备 I/O 组织为五个连续的实验。每项实验都从可以运行的内核开始。下表列出了各阶段的核心增量。
+### 1.1 操作系统内核整体设计
 
-| 实验 | 题目分支 → 参考分支 | 核心增量 |
+AhaCore 是在 rCore-Tutorial 第五章基础上开发的教学型操作系统内核。系统使用 Rust 语言实现，运行于 QEMU virt 模拟的单核 RISC-V 64 平台，采用 Sv39 分页机制，支持进程间地址空间隔离和进程内多线程并发执行。
+
+用户程序通过系统调用访问内核服务。用户态访存引起的缺页异常、时钟中断和外部设备中断由陷阱处理模块接收，根据事件类型转入相应的处理过程。内核各模块通过进程控制块、地址空间、文件对象和等待队列交换运行状态。
+
+![图 1-1　AhaCore 教学内核架构](assets/architecture.svg)
+
+*图 1-1　AhaCore 教学内核架构*
+
+系统的教学实验分为进程管理、内存管理、进程通信、文件系统和块设备 I/O 五部分。各实验保留原有功能和对照实现，使同一用户程序能够在不同配置下运行。内核负责记录调度、内存和设备事件，评测程序依据事件序列和程序运行结果分别检验机制与性能。
+
+### 1.2 主要工作
+
+项目以 LearningOS 训练营第五章内核为起点。原有程序装载、页表管理和进程切换构成系统的基本运行环境。我们在此基础上修复了程序替换后的堆边界问题，补充了时间查询、直接创建进程、Stride 调度和匿名地址映射功能。
+
+**表 1-1　五项实验的基础与新增机制**
+
+| 模块 | 实验起点 | 主要增量 |
 | --- | --- | --- |
-| 进程管理 | lab1 → lab1_answer | 多级反馈队列、抢占与周期性提升 |
-| 内存管理 | lab2 → lab2_answer | 惰性分配、写时复制、共享零页与 Clock 页面置换 |
-| 进程通信 | lab3 → lab3_answer | 事件等待、阻塞式管道与匿名共享内存 |
-| 文件系统 | lab4 → lab4_answer | 多级目录、LRU 块缓存与日志恢复 |
-| 块设备 I/O | lab5 → lab5_answer | 请求排队、同块读合并与批量提交 |
+| 进程管理 | 单队列 Stride 调度 | 三级反馈队列、累计计时、跨级抢占及周期性提升 |
+| 内存管理 | 申请时分配页帧，创建进程时立即复制 | 惰性分配、写时复制、共享零页及 Clock 页面置换 |
+| 进程通信 | 多线程、文件描述符和轮询管道 | 事件驱动等待、原子短写、批量复制与匿名共享内存 |
+| 文件系统 | easy-fs 磁盘布局、单级目录和同步块设备 | 多级目录、LRU 缓存、预写日志、链接、预读与合并提交 |
+| 设备 I/O | 中断驱动的单块读写 | 请求排队、同块并发读取合并、批量发布与通知合并 |
 
-本手册以 `lab5_answer` 的 `a65837e` 为完整教学内核。介绍各项设计时，同时给出引入该机制前的实现及相应的测试结果。
+**实验组织**
 
-<!-- page -->
+每个实验均提供起始工程、参考实现和指导书。多线程、系统调用接口以及设备接入等基础适配在相邻实验之间完成。以第三个实验为例，起始工程已经提供线程、管道和阻塞接口，实验任务集中在等待条件的设计、数据传输和共享映射。
 
-## AhaCore 总览
+五个实验共设 16 个必做关卡，配套 72 项必做功能测试、3 项文件系统选做测试和 25 项性能指标。评测平台保留每次提交的源码、用例状态和运行数据，支持按提交记录分析功能变化与性能差异。
 
-### 内核结构
+### 1.3 内核初始化与系统调用
 
-AhaCore 通过 Rust 模块组织各个子系统。系统调用、异常处理和设备驱动在同一内核地址空间中执行。每个进程有自己的用户地址空间，同一进程内的各个线程共用一张用户页表。
+#### 1.3.1 内核初始化
 
-![图 1　AhaCore 教学内核的组成](assets/manual-architecture.svg)
+RustSBI 完成底层初始化后，将控制权交给内核入口。汇编入口建立启动栈，随后调用 rust_main()。内核首先清零未初始化数据区，建立堆分配器、物理页帧分配器和内核地址空间，再创建初始进程。下列代码取自第五个实验的参考实现。
 
-用户程序从系统调用进入内核。以读文件为例，系统调用层只需按文件描述符找到打开的文件对象。读端若为管道，线程可能等待另一个写者。若为普通文件，线程也可能因为一次磁盘读取而阻塞。两者在不同的地方登记等待条件，最后都由调度器把处理机交给其他就绪线程。
+[os/src/main.rs · 第 105～123 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/main.rs#L105-L123)
 
-| 模块 | 源码位置（相对于 os/src/） | 主要职责 |
+```rust
+pub fn rust_main() -> ! {
+    clear_bss();
+    kernel_log_info();
+    mm::init();
+    mm::remap_test();
+    eval::init_counters();
+    eval::sched_stat::init_window();
+    task::add_initproc();
+    println!("after initproc!");
+    trap::init();
+    eval::io_driver::register();
+    fs::durable::mount_at_boot();
+    disk::enable_interrupts();
+    trap::enable_timer_interrupt();
+    timer::set_next_trigger();
+    loader::list_apps();
+    task::run_tasks();
+    panic!("Unreachable in rust_main!");
+}
+```
+
+初始进程进入就绪队列后尚未执行。此时内核可以在固定的启动上下文中挂载文件系统，检查提交头并恢复尚未写完的事务。该阶段没有可供阻塞的请求线程，块设备通过轮询取得完成结果。
+
+挂载结束后，内核启用设备中断和时钟中断，设置下一次时钟触发时间，进入 run_tasks()。从这一时刻起，普通线程等待磁盘时可以切回调度循环。启动期与运行期共用块设备接口，但等待完成的方式不同。
+
+**时间基准**
+
+QEMU virt 的时基频率为 10 MHz。调度器将时钟读数换算成微秒后结算配额。时基频率决定计数到时间的换算关系，中断频率决定内核检查运行状态的间隔，两者分别配置。
+
+#### 1.3.2 系统调用与异常返回
+
+RISC-V 用户程序将系统调用号放入 a7，将参数依次放入 a0 至 a4，执行 ecall 后进入监管态。陷阱入口保存用户寄存器，切换到内核页表与当前线程的内核栈。trap_handler() 读取 scause 和 stval，确定陷阱原因和相关地址。
+
+[os/src/trap/mod.rs · 第 68～77 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/trap/mod.rs#L68-L77)
+
+```rust
+Trap::Exception(Exception::UserEnvCall) => {
+    // jump to next instruction anyway
+    let mut cx = current_trap_cx();
+    cx.sepc += 4;
+    // get system call return value
+    let result = syscall(cx.x[17], [cx.x[10], cx.x[11], cx.x[12], cx.x[13], cx.x[14]]);
+    // cx is changed during sys_exec, so we have to call it again
+    cx = current_trap_cx();
+    cx.x[10] = result as usize;
+}
+```
+
+系统调用正常返回时，程序计数器 sepc 应指向 ecall 的后一条指令。exec() 成功后原地址空间已被替换，因此分发函数返回后必须再次取得当前陷阱上下文，再填写返回值。
+
+缺页异常的处理不同。发生异常的访存指令尚未完成，补页成功后仍从原 sepc 执行。读、写和取指分别要求 R、W 和 X 权限。对非法地址或不允许的访问，内核结束当前进程。
+
+**表 1-2　部分系统调用及其作用**
+
+| 调用号 | 接口 | 作用 |
 | --- | --- | --- |
-| 启动与陷阱 | main.rs、trap/ | 初始化各子系统，处理异常和中断 |
-| 任务管理 | task/、timer.rs | 进程、线程、调度和定时睡眠 |
-| 内存管理 | mm/ | 页表、页帧、匿名映射与交换盘 |
-| 同步与通信 | sync/、fs/pipe.rs | 互斥、条件等待与管道传输 |
-| 文件与设备 | fs/durable.rs、disk.rs | 接入 easy-fs，处理 VirtIO 请求 |
+| 220 / 221 | fork / exec | 派生子进程或替换当前程序 |
+| 222 / 215 | mmap / munmap | 登记或解除匿名映射 |
+| 260 / 462 | waitpid / waittid | 等待并回收子进程或线程 |
+| 480 / 481 | shm_map / vm_stat | 建立共享映射或读取虚拟内存统计 |
+| 410～415 | 评测接口 | 读取等待、调度、内存、通信、文件系统及设备指标 |
 
-图中的两块磁盘各有用途。交换盘存放暂时换出的匿名页，工作盘保存文件及日志。两者分别在第 4 章和第 7 章中介绍。
+## 第 2 章 进程管理与调度
 
-<!-- page -->
+### 2.1 进程和线程的数据结构
 
-## 实验设计
+进程是地址空间和文件资源的管理单位，线程是调度器分配处理机时间的基本单位。第一个实验中每个进程只有一个执行流。引入多线程后，内核将原有控制块拆分为进程控制块与线程控制块，调度算法仍以单个可运行任务为处理对象。
 
-### 各实验之间的关系
+[os/src/task/process.rs · 第 15～33 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/task/process.rs#L15-L33)
 
-在完成进程调度实验以后，如果紧接着移植多线程，地址空间、上下文和就绪队列都需要改动。此时再引入写时复制，很难单独观察创建子进程时复制了哪些页面。因此我们将内存管理安排在多线程之前，先在每个进程只有一个线程的条件下完成缺页处理，再让同一进程的各个线程共用这套地址空间。
+```rust
+pub(crate) struct ProcessControlBlock {
+    pid: PidHandle,
+    inner: UPSafeCell<ProcessInner>,
+}
 
-| 阶段 | 在前一阶段参考实现上接入的功能 |
-| --- | --- |
-| 基线内核 | 修正用户堆边界和时钟频率，增加 Stride 调度、时间查询、直接创建进程及匿名映射 |
-| Lab 1 | 保留单队列调度作对照，接入运行计时与调度事件记录 |
-| Lab 2 | 保留立即复制的进程创建路径，接入独立交换盘和交换槽引用管理 |
-| Lab 3 | 拆分进程与线程，接入同步原语、文件描述符、等待队列和轮询管道 |
-| Lab 4 | 接入 easy-fs 磁盘布局、镜像工具、根目录读写和同步块设备接口 |
-| Lab 5 | 接入平台级中断控制器、设备完成中断及单块阻塞式读写 |
+pub(crate) struct ProcessInner {
+    pub(crate) memory_set: MemorySet,
+    pub(crate) cwd: u32,
+    pub(crate) parent: Option<Weak<ProcessControlBlock>>,
+    pub(crate) children: Vec<Arc<ProcessControlBlock>>,
+    pub(crate) threads: BTreeMap<usize, Arc<TaskControlBlock>>,
+    pub(crate) fd_table: Vec<Option<Arc<dyn File>>>,
+    pub(crate) mutex_list: Vec<Arc<dyn Mutex>>,
+    pub(crate) semaphore_list: Vec<Arc<Semaphore>>,
+    pub(crate) condvar_list: Vec<Arc<Condvar>>,
+    pub(crate) wait_children: WaitQueue,
+    pub(crate) wait_threads: WaitQueue,
+    pub(crate) exiting: Option<i32>,
+    pub(crate) exit_code: Option<i32>,
+```
 
-最后两个实验也有相同的依赖关系。文件系统先确定哪些修改需要一起提交，块设备再决定这一组修改分几次发出。这样，即使改变了同时在途的请求数和通知方式，也可以沿用同一组崩溃恢复测试。
+进程控制块通过 ProcessInner 管理地址空间、工作目录、父子关系、线程表和文件描述符表。同一进程中的线程共享上述资源。父进程持有子进程的强引用，子进程使用弱引用记录父进程，避免父子双方相互持有而无法回收。
 
-### 运行方法
+[os/src/task/task.rs · 第 11～17 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/task/task.rs#L11-L17)
 
-教学内核使用 Rust 工具链 `nightly-2024-05-02`，目标为 `riscv64gc-unknown-none-elf`，固件为 RustSBI。取得仓库并切换至对应分支后，初始化用户程序子模块。在仓库根目录运行 `make build` 和 `make run`，即可编译内核并启动 QEMU。
+```rust
+pub(crate) struct TaskControlBlock {
+    pub(crate) process: Weak<ProcessControlBlock>,
+    pub(crate) tid: usize,
+    pub(crate) trap_va: usize,
+    pub(crate) kernel_stack: KernelStack,
+    inner: UPSafeCell<TaskControlBlockInner>,
+}
+```
 
-换页测试由 `UTtests/test_vm.py` 挂载临时交换盘。文件系统和设备测试分别由 `UTtests/test_fs.py` 和 `UTtests/test_io.py` 构造工作盘。各测试自行准备所需的镜像，以便在相同的初始状态下重复运行。
+线程控制块记录所属进程、线程号、陷阱上下文地址以及内核栈。线程表中的强引用保证阻塞线程能够继续存在，等待队列只保留弱引用。一个线程退出后，即使其等待记录仍未清理，也不会仅因该记录而长期占用内核栈。
 
-<!-- page -->
+#### 2.1.1 进程创建与程序替换
 
-## 第 1 章　Boot 模块
+fork() 的语义是建立一份能够从当前指令之后继续执行的子进程环境。系统先构造子地址空间，复制文件描述符表中的对象句柄，再为子进程创建主线程。子进程主线程的陷阱上下文独立保存，父子进程从同一系统调用返回时可取得不同的返回值。
 
-### 功能介绍
+[os/src/task/process.rs · 第 122～140 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/task/process.rs#L122-L140)
 
-Boot 模块由 `os/src/entry.asm` 中的汇编入口和 `os/src/main.rs` 中的 Rust 入口组成。我们需要在这一阶段建立内核运行所需的栈、地址空间和异常处理环境，并创建第一个用户进程。
+```rust
+pub(crate) fn fork(self: &Arc<Self>) -> Option<Arc<Self>> {
+    let mut inner = self.inner_exclusive_access();
+    if inner.threads.len() != 1 {
+        return None;
+    }
+    let memory_set = inner.memory_set.fork_cow()?;
+    let ppn = memory_set
+        .translate(VirtAddr::from(TRAP_CONTEXT_BASE).floor())?
+        .ppn();
+    let child = Self::with_space(
+        memory_set,
+        inner.heap_bottom,
+        inner.program_brk,
+        inner.fd_table.clone(),
+    );
+    let thread = TaskControlBlock::new(&child, 0, TRAP_CONTEXT_BASE, ppn);
+    let cx = thread.inner_exclusive_access().get_trap_cx();
+    cx.kernel_sp = thread.kernel_stack.get_top();
+    cx.x[10] = 0;
+```
 
-### 实现分析
+多线程进程可能存在由其他线程持有的互斥锁、未完成的设备请求和正在使用的用户栈。当前实现要求线程表中仅有一个线程才能执行 fork 或 exec。已经结束但尚未回收的线程也可能仍在表中。
 
-#### 1　汇编入口与启动栈
+**exec 与 spawn**
 
-QEMU 加载固件和内核镜像以后，首先由运行在机器态的 RustSBI 完成初始化，再把处理机交给运行在监督态的内核。内核的装入地址为 0x80200000，由链接脚本 `os/src/linker.ld` 定义。
+exec 保留进程标识并重新装载 ELF。新的堆起始地址 heap_bottom 和当前堆顶 program_brk 必须同时更新，否则新程序第一次调用 sbrk 就可能沿用旧映像的边界。内核随后更新主线程的陷阱上下文页号，以新程序入口和用户栈重新初始化现场。
 
-内核从 `_start` 开始执行。此时还没有可供 Rust 函数使用的栈。我们在内核镜像中预留了 16 个页面，合计 64 KiB，将栈指针 sp 指向这段区域的高地址端，然后调用 `rust_main()`。
+若父进程只需启动一个已有程序，spawn 直接依据目标 ELF 创建新的子进程。它省去了构造父程序继承映像的步骤，适合与 fork 后立即 exec 的路径比较。两种接口提供的初始执行环境不同。
 
-进入 Rust 以后，首先需要清零 BSS 段中尚未初始化的静态数据。这里有一个容易忽略的地方。启动栈本身也放在 BSS 段中，此时它已经保存了正在使用的栈帧。为此，链接脚本将启动栈排在前面，清零范围从启动栈之后的 `sbss` 开始，到 `ebss` 为止。
+### 2.2 多级反馈队列调度算法
 
-#### 2　内核主函数
+Stride 调度为每个任务记录累计步长，每次从就绪队列中选择累计步长最小的任务，再按其优先级增加步长。单队列实现需要扫描所有就绪项。多级反馈队列根据任务运行历史调整优先级，将选取范围限制在固定数量的队列内。
 
-初始化各模块的次序取决于它们在启动时所需的资源。
+![图 2-1　三级就绪队列与配额转移](assets/mlfq.svg)
 
-| 顺序 | 初始化工作 | 此后可以进行的操作 |
+*图 2-1　三级就绪队列与配额转移*
+
+系统设置 Q0、Q1、Q2 三级双端队列，Q0 优先级最高。新任务从 Q0 开始运行，三层配额依次为 10、20、40 ms。低层任务一次可连续运行更长时间，从而减少计算任务的切换次数。
+
+[os/src/task/mlfq.rs · 第 37～49 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/task/mlfq.rs#L37-L49)
+
+```rust
+pub(super) fn enqueue(&mut self, task: Arc<TaskControlBlock>, position: QueuePosition) {
+    let level = task.inner_exclusive_access().level;
+    let queue = &mut self.ready_queue[level];
+    match position {
+        QueuePosition::Front => queue.push_front(task),
+        QueuePosition::Back => queue.push_back(task),
+    }
+}
+
+//取最高优先级的非空队列队首任务
+pub(super) fn fetch(&mut self) -> Option<Arc<TaskControlBlock>> {
+    self.ready_queue.iter_mut().find_map(VecDeque::pop_front)
+}
+```
+
+取任务时按下标递增顺序查找第一个非空队列，并取其队首。普通入队与取队的开销由队列层数决定。全局提升需要逐项移动低层就绪任务，因此不能将整个调度过程的所有操作都视为常数时间。
+
+#### 2.2.1 累计计时与任务降级
+
+处理机对象在调度任务时记录本轮计时起点 run_started_us。线程被时钟中断打断、主动让出或进入阻塞时，charge_current() 取出计时起点，计算本次占用的时间，并从当前层的剩余配额中扣除。
+
+[os/src/task/processor.rs · 第 114～136 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/task/processor.rs#L114-L136)
+
+```rust
+pub(super) fn charge_current(now: usize) -> bool {
+    let mut processor = PROCESSOR.exclusive_access();
+    let Some(started) = processor.run_started_us.take() else {
+        return false;
+    };
+    let Some(task) = processor.current.as_ref() else {
+        return false;
+    };
+    let elapsed = now.saturating_sub(started);
+    let mut inner = task.inner_exclusive_access();
+    let before = inner.remaining_us;
+    inner.remaining_us = before.saturating_sub(elapsed);
+    let key = task.key();
+    sched_stat::on_charge(key, elapsed);
+    sched_stat::record_overrun(elapsed as u64, before as u64);
+    thread_trace::push(key, now, Event::Charge {
+        level: inner.level,
+        before,
+        elapsed,
+        after: inner.remaining_us,
+    });
+    inner.remaining_us == 0
+}
+```
+
+计时起点通过 take() 取出并清空。同一段运行时间只能结算一次。减法采用饱和运算，若中断到达时任务已经超过本级配额，余额归零，同时由评测模块记录超时量。
+
+例如，Q0 的任务先运行 4 ms 后主动让出，再次执行 3 ms 后又让出，此时仍只剩 3 ms。第三次运行满 3 ms 时，任务降入 Q1，取得新的 20 ms 配额。若每次主动让出均重置配额，任务即可通过频繁调用 yield 长期占据最高优先级。
+
+进入阻塞时也要先结算已消耗的时间。线程在等待队列中停留的时间不计入运行配额，重新得到处理机时才开始下一轮计时。
+
+#### 2.2.2 抢占与周期性提升
+
+调度器在检查点先结算配额。配额耗尽的任务按新层级回到队尾，未耗尽而主动让出的任务保留余额回到本层队尾。随后检查提升周期，最后判断当前尚未入队的任务是否需要被更高层任务抢占。
+
+[os/src/task/mod.rs · 第 109～131 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/task/mod.rs#L109-L131)
+
+```rust
+if task_cx_ptr.is_none() {
+    let task = current_task().unwrap();
+    let (level, remaining_us) = {
+        let inner = task.inner_exclusive_access();
+        (inner.level, inner.remaining_us)
+    };
+    //周期性优先级提升。Q0：保留剩余配额，继续运行，Q1，Q2停止入Q0队尾
+    if boosted && level > 0 {
+        task.inner_exclusive_access().reset_mlfq_level(0);
+        debug!("[mlfq] boost pid={} from={}", task.getpid(), level);
+        task_cx_ptr = Some(requeue_current(QueuePosition::Back, "boost", now));
+    }
+    // 5、高优先级抢占， 保留原层级和剩余配额，放回原队列队首
+    else if manager::has_higher_ready(level) {
+        debug!(
+            "[mlfq] preempt pid={} level={} remaining_us={}",
+            task.getpid(),
+            level,
+            remaining_us
+        );
+        task_cx_ptr = Some(requeue_current(QueuePosition::Front, "preempt", now));
+    }
+}
+```
+
+高层任务就绪并不意味着在唤醒函数中立即发生上下文切换。检查点发现更高层队列非空时，被抢占的任务退回本层队首。该任务已经等待过一次，恢复时可优先用完本轮余额。
+
+**周期性提升**
+
+提升周期为 200 ms。原 Q0 队列中的任务保持顺序和余额，Q2、Q1 中的任务依次追加到 Q0 队尾。正在运行的低层任务在同一检查点完成提升。该过程缩短了持续有高层任务到达时低层任务可能出现的长期等待。
+
+线程阻塞期间不在就绪队列内。唤醒时，内核比较阻塞起点 blocked_at 与最近一次提升时间 last_boost_us。若阻塞跨越了提升时刻，处于低层的线程在重新入队前补做提升。
+
+### 2.3 调度循环与上下文切换
+
+系统分别保存用户态陷阱上下文 TrapContext 和内核任务上下文 TaskContext。前者记录从用户程序进入内核时的寄存器状态，后者保存内核执行流切换所必需的返回地址、栈指针及被调用者保存寄存器。
+
+![图 2-2　线程阻塞、调度与恢复](assets/switch.svg)
+
+*图 2-2　线程阻塞、调度与恢复*
+
+假设线程 A 读取空管道，写端仍处于打开状态。A 在读等待队列登记后切换到调度栈。调度循环选中线程 B，并把 B 的状态改为 Running。B 写入管道时只负责使 A 恢复就绪，B 可以继续执行到下一次调度点。
+
+[os/src/task/processor.rs · 第 85～94 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/task/processor.rs#L85-L94)
+
+```rust
+// release coming task_inner manually
+drop(task_inner);
+// release coming task TCB manually
+processor.current = Some(task);
+processor.run_started_us = Some(now);
+// release processor manually
+drop(processor);
+unsafe {
+    __switch(idle_task_cx_ptr, next_task_cx_ptr);
+}
+```
+
+线程 A 再次获选时，处理机从调度循环切回 A 的内核栈，恢复在 schedule() 内部暂停的执行流。A 返回原来的读循环，重新检查管道中的数据。系统调用完成后，陷阱返回过程才将处理机交还给用户程序。
+
+### 2.4 调度性能测试
+
+#### 2.4.1 首次响应时间
+
+测试固定进程创建方式和混合负载，分别选择 RR、Stride 与 MLFQ。对每个短任务记录从进入就绪状态到首次获得 CPU 的间隔。每轮先计算短任务平均等待时间，再取 10 轮的中位数。
+
+![图 2-3　短任务首次响应时间（ms）](assets/response.svg)
+
+*图 2-3　短任务首次响应时间（ms）*
+
+RR 将短任务加入同一就绪队列，前方的计算任务需要依次让出处理机。MLFQ 将已耗尽配额的计算任务逐级下移，新创建的短任务可优先从 Q0 获选。在本组负载下，MLFQ 的首次响应时间比 RR 减少约 77.6%。
+
+#### 2.4.2 就绪队列操作开销
+
+![图 2-4　一次入队与取队的平均指令计数](assets/queuecost.svg)
+
+*图 2-4　一次入队与取队的平均指令计数*
+
+就绪任务数为 200 时，Stride 和 MLFQ 的平均指令计数分别为 2,578.5 和 54。测试使用 rdinstret 记录模拟环境下的相对指令开销。两种算法在一次取队时需要检查的对象数量不同，响应时间接近的配置仍可表现出明显不同的取队开销。
+
+#### 2.4.3 时钟频率对配额结算的影响
+
+时间配额由实际运行时间决定，而检查点由时钟和调度事件决定。任务在两次中断之间用尽配额时，若期间未发生其他调度事件，内核要等到下一次中断才能发现配额耗尽。
+
+**表 2-1　不同检查频率下的时间误差与中断开销**
+
+| 中断频率 | 平均超时量（ms） | 最大超时量（ms） | 处理时间占比 |
+| --- | --- | --- | --- |
+| 100 Hz | 0.994 | 9.988 | 0.268% |
+| 200 Hz | 0.478 | 4.704 | 0.498% |
+| 500 Hz | 0.260 | 1.839 | 1.207% |
+| 1,000 Hz | 0.241 | 0.943 | 2.265% |
+
+从 100 Hz 提高到 500 Hz，检查间隔由 10 ms 缩短至 2 ms，最大超时量下降到 1.839 ms。进一步提高到 1,000 Hz 时，平均超时量仅减少约 0.019 ms，中断处理时间占比则继续上升。对于同一配额，检查精度和中断开销需要同时考虑。
+
+**全局提升周期的选择**
+
+对周期性提升使用另一组测试。提升周期分别为 100、200 和 500 ms 时，长任务最长等待时间的中位数为 37.868、87.214 和 128.222 ms。关闭提升时本组负载也未出现饥饿，且最长等待时间波动较大。因此，这组数据可以用于比较固定负载下的等待情况，不能据此断言关闭提升一定出现饥饿。
+
+调度测试分别记录首次响应、最长等待和调度器自身开销。前两项反映具体任务的运行状态，第三项反映每次调度操作需要执行的工作量。
+
+## 第 3 章 内存管理
+
+### 3.1 地址空间与页帧管理
+
+AhaCore 采用 Sv39 三级页表，基本页大小为 4 KiB。一个虚拟地址由三级页表索引和页内偏移组成。页表完成地址转换，地址空间对象 MemorySet 负责维护映射范围、访问权限以及物理资源的归属。
+
+**表 3-1　地址空间中的主要数据结构**
+
+| 数据结构 | 索引依据 | 主要作用 |
 | --- | --- | --- |
-| 1 | 清零静态数据，初始化日志和控制台输出 | 输出启动标识及内核各段的地址 |
-| 2 | 初始化内核堆和页帧分配器，分配全局零页，启用内核页表 | 动态分配对象，建立用户地址空间 |
-| 3 | 初始化统计项，创建初始进程，安装内核陷阱入口 | 初始线程已就绪，内核可以接收异常 |
-| 4 | 探测工作盘并挂载文件系统，开启设备和时钟中断 | 恢复日志，设置第一次时钟中断 |
-| 5 | 列出内置程序，进入调度循环 | 选取就绪线程，第一次返回用户态 |
+| PageTable | 三级虚页索引 | 保存虚页到物理页的映射和权限 |
+| MapArea | 连续虚页区间 | 管理装入段、用户栈和陷阱上下文等映射 |
+| Regions | 匿名区间起始页 | 记录申请范围与原始权限 |
+| anonymous_pages | 虚页号 | 保存当前驻留的匿名页帧引用 |
+| Clock | 虚页队列与槽位表 | 选择换出页，记录已换出页面的位置 |
 
-创建初始进程时只将它的主线程加入就绪队列。实际执行用户程序，要等到上表的最后一步。
+物理页分配器维护尚未分配的连续区间和已经归还的物理页号。分配时优先使用回收栈，回收栈为空时再从连续区间取出下一页。
 
-<!-- page -->
+[os/src/mm/frame_allocator.rs · 第 70～79 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/mm/frame_allocator.rs#L70-L79)
 
-## 第 2 章　中断、异常与系统调用
+```rust
+fn alloc(&mut self) -> Option<PhysPageNum> {
+    if let Some(ppn) = self.recycled.pop() {
+        Some(ppn.into())
+    } else if self.current == self.end {
+        None
+    } else {
+        self.current += 1;
+        Some((self.current - 1).into())
+    }
+}
+```
 
-### 功能介绍
+FrameTracker 的析构函数将页号归还给分配器。共享页面由 Arc 包装，页表项只记录物理页号。清除一条页表映射后，还必须释放地址空间中对应的页帧引用。最后一个强引用释放时，物理页才可重新分配。
 
-用户程序发出系统调用、访问受保护的页面以及时钟到期，都会使处理机转入监督态。内核首先需要保存被中断程序的现场，处理相应的事件，然后决定从哪一条指令继续执行。相关代码位于 `os/src/trap/` 和 `os/src/syscall/`。
+### 3.2 匿名映射与惰性分配
 
-### 实现分析
+原有 mmap 在申请时为整个区间建立映射。对于只访问其中少量页面的程序，分配和清零大量页帧会增加启动时间与物理内存占用。惰性分配将地址区间登记与物理页分配分为两个阶段。
 
-#### 1　跳板页
+[os/src/mm/vm.rs · 第 5～19 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/mm/vm.rs#L5-L19)
 
-用户程序运行时，处理机使用的是该进程的页表。陷入监督态以后，处理机已经改变了特权级，页表仍然是原来的用户页表。这样，最先执行的几条汇编指令必须在这张页表下就能取到。
+```rust
+#[derive(Default, Clone)]
+pub(super) struct Regions(BTreeMap<VirtPageNum, (VirtPageNum, PTEFlags)>);
 
-我们将保存现场和恢复现场的汇编代码放在同一个物理页中，并把它映射到内核和各个用户地址空间的同一虚拟地址。这一页称为跳板页。在跳板页内切换页表，切换前后的下一条指令仍位于同一位置。
+impl Regions {
+    pub(super) fn add(&mut self, pages: VPNRange, flags: PTEFlags) {
+        if pages.get_start() != pages.get_end() {
+            self.0.insert(pages.get_start(), (pages.get_end(), flags));
+        }
+    }
 
-#### 2　现场的保存与恢复
+    pub(super) fn flags(&self, page: VirtPageNum) -> Option<PTEFlags> {
+        let (_, &(end, flags)) = self.0.range(..=page).next_back()?;
+        (page < end).then_some(flags)
+    }
+```
 
-用户态运行期间，监督态暂存寄存器 `sscratch` 保存当前线程的陷阱上下文地址。发生陷阱后，入口 `__alltraps` 交换 sp 和 `sscratch`，这样既取得了保存现场的位置，又保留了原来的用户栈指针。
+Regions 使用有序映射，以区间起始虚页号为键，保存结束页号和权限。查找时先取得起点不大于目标页的最后一个区间，再根据右端点判定目标页是否落入其中。该检查依赖区间互不重叠的约束。
 
-| 寄存器 | 在陷阱处理中的用途 |
-| --- | --- |
-| stvec | 指向当前使用的陷阱入口 |
-| scause | 区分系统调用、缺页异常、时钟中断和外部中断 |
-| stval | 发生缺页异常时提供故障地址 |
-| sepc | 保存返回时应继续执行的指令地址 |
-| satp | 选择地址转换方式及当前页表 |
+**区间登记**
 
-保存用户寄存器及状态后，入口程序从陷阱上下文中取出内核页表、内核栈顶和处理函数地址，切换页表并刷新地址翻译缓存。处理结束后，`trap_return()` 将下一次用户陷阱的入口设回跳板页，由 `__restore` 切回用户页表、恢复寄存器，最后执行 `sret`。
+map_anonymous() 检查地址对齐、长度、访问权限及区间冲突。尚未分配页帧的区间也必须参与重叠检查。当前实现保留单次申请页数与可用页帧数的检查，因而延迟建立映射不等于允许任意规模的地址空间超额申请。
 
-<!-- page -->
+**局部解除映射**
 
-### 系统调用的分发
+假设申请虚页区间 [10, 20)，随后解除 [13, 16)。区域表保留 [10, 13) 与 [16, 20)，两段继承原权限。被解除的页面可能从未访问、已驻留或已经换出，分别需要撤销区间登记、释放页帧或者释放交换槽引用。
 
-我们以读取文件为例。用户库把系统调用号放入 a7，将文件描述符、缓冲区地址和要求读取的字节数依次放入 a0、a1、a2，执行 `ecall`。内核从陷阱上下文中取出这些值，交给 `syscall()` 分发。处理结束后，把返回值填回 a0。
+#### 3.2.1 首次访问的缺页处理
 
-| 调用 | 调用号 | 主要处理 |
-| --- | ---: | --- |
-| read、write | 63、64 | 根据文件描述符调用相应对象的读写方法 |
-| yield、get_time | 124、169 | 主动让出处理机，或将当前时间写回用户内存 |
-| fork、exec、waitpid | 220、221、260 | 创建子进程、装入程序、回收退出结果 |
-| munmap、mmap | 215、222 | 解除或登记匿名映射 |
-| spawn | 400 | 从内置的可执行文件直接创建进程 |
-| shm_map、vm_stat | 480、481 | 建立匿名共享映射，查询本进程的换页统计 |
+处理器访问无有效页表项的虚页时产生缺页异常。内核依据访存类型检查原始权限，并查询该虚页是否已经有交换槽。对于换出过的页面，必须先恢复原数据，不能用全零内容代替。
 
-程序装入还有一点特殊之处。执行 `exec()` 时，原来的地址空间可能已经被替换，保存在原地址空间中的陷阱上下文也随之失效。因此，系统调用返回后，我们还要重新取得当前线程的陷阱上下文，才能填入返回值。
+[os/src/mm/memory_set/anonymous.rs · 第 59～88 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/mm/memory_set/anonymous.rs#L59-L88)
 
-### 异常返回时的程序计数器
+```rust
+fn populate(&mut self, vpn: VirtPageNum, access: PTEFlags) -> Option<PhysPageNum> {
+    let flags = self.regions.flags(vpn)?;
+    if !flags.contains(access) || self.anonymous_pages.contains_key(&vpn) {
+        return None;
+    }
+    let swapped = self.clock.slots.get(&vpn).cloned();
+    let zero = swapped.is_none() && access == PTEFlags::R;
+    let (frame, perms) = if zero {
+        (Arc::clone(&ZERO_PAGE), fork_flags(flags))
+    } else {
+        let frame = self.private_frame()?;
+        if let Some(slot) = &swapped {
+            slot.load(frame.ppn)?;
+        }
+        (Arc::new(frame), flags)
+    };
+    let ppn = frame.ppn;
+    if !self.page_table.try_map(vpn, ppn, perms | PTEFlags::A) {
+        return None;
+    }
+    self.anonymous_pages.insert(vpn, frame);
+    if !zero {
+        self.clock.queue.push_back(vpn);
+    }
+    if swapped.is_some() {
+        self.clock.slots.remove(&vpn);
+        self.clock.reloads += 1;
+    }
+    Some(ppn)
+}
+```
 
-系统调用与写时复制都会使处理机进入内核，但两次返回的位置不同。对于系统调用，`ecall` 已经完成了进入内核的工作，内核将 sepc 增加 4，使程序从下一条指令继续执行。
+首次读取尚无数据的匿名页时，内核取得共享零页引用。首次写入则经 private_frame() 分配私有页帧。新映射建立成功后才登记驻留页。普通私有页加入 Clock 队列，全局零页不进入置换队列。
 
-若是写时复制，触发异常的写指令还没有把数据写入内存。内核修复页表以后应保留 sepc，重新执行这条写指令。如果也跳过 4 个字节，用户程序仍将读到原来的数据。
+若换入过程中分配页帧、读取交换盘或建立映射失败，函数不会提前删除原交换槽。这样可以避免有效数据尚未重新驻留，保存它的磁盘空间却已被回收。
 
-### 测试
+### 3.3 写时复制
 
-我们用同一页的父子写入结果检查缺页返回路径，用跨页时间查询检查内核的返回值写入路径。前者还要求父进程保留原值，后者要求两个物理页上的字节能够重新组成一个完整的时间结构。两项测试分别在第 4 章中说明。
+#### 3.3.1 父子进程的页表构造
 
-<!-- page -->
+立即复制方式为子进程分配新的用户页帧并复制全部内容。对于随后立即执行 exec 的子进程，这些页面很快会被新程序替换。写时复制使父子进程先共用物理页帧，在第一次写入时完成必要的分离。
 
-### 中断处理
+![图 3-1　父子进程写时分离](assets/cow.svg)
 
-#### 1　时钟中断
+*图 3-1　父子进程写时分离*
 
-QEMU virt 的计时器频率为 10 MHz，计数器每增加 1，就经过了 0.1 µs。AhaCore 默认每秒检查 100 次调度条件。为此，`set_next_trigger()` 取出当前计数值，加上 100,000，再通过 SBI 设定下一次中断的时刻。
+页表项使用第 8 位 COW 标记写时复制页，第 9 位 SHARED 标记显式共享页。原来允许写入的私有用户页将写权限位 W 置为 0，再设置 COW。原本只读的页面保留只读权限，避免后续将非法写入误判成写时复制。
 
-处理用户态运行期间的时钟中断时，我们先设置下一次中断，唤醒已经到达睡眠期限的线程，再检查当前线程是否应当让出处理机。先唤醒，后检查，刚刚就绪的高优先级线程便可以参加这一次调度。
+[os/src/mm/memory_set.rs · 第 569～575 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/mm/memory_set.rs#L569-L575)
 
-如果一个线程只剩 1 ms 的配额，而离下一次检查还有 10 ms，那么在它继续运行的情况下，就可能多使用约 9 ms。将检查周期改为 1 ms 可以缩短这段时间，但每秒进入中断处理程序的次数也将增至原来的十倍。我们在结算配额时取两次读钟的差值，使主动让出以前已经消耗的时间同样能被计入。
+```rust
+fn fork_flags(flags: PTEFlags) -> PTEFlags {
+    if flags.contains(PTEFlags::U | PTEFlags::W) && !flags.contains(PTEFlags::SHARED) {
+        (flags - PTEFlags::W) | PTEFlags::COW
+    } else {
+        flags
+    }
+}
+```
 
-#### 2　外部中断
+fork_cow() 为子进程建立独立页表，并为陷阱上下文分配独立页帧。父页表需要撤销写权限的项目先保存在 protect_parent 中，待子页表建立成功后再统一修改。这样，创建失败不会使父进程提前失去原有写权限。
 
-块设备处理完一项请求后，通过平台级中断控制器（PLIC）向处理机发出外部中断。若此时有用户程序在运行，处理机从跳板页进入用户陷阱处理程序。若此时所有线程都在等待，内核又怎样取得这个中断？
+#### 3.3.2 写保护异常与原地复用
 
-调度循环取不到就绪线程时，先结束对处理机状态的借用，打开监督态中断，执行等待中断指令 `wfi`。此时处理机已经在内核中，外部中断经内核陷阱入口进入 `trap_from_kernel()`。这两个入口随后均调用 `service_block_irq()`，由驱动读出完成项。
+写入 COW 页时，物理数据仍然驻留在内存中。异常由写权限不足引起。内核先确认页表项具有用户访问权限和 COW 标志，再从匿名页表或普通映射区域取得持有该页帧的句柄。
 
-| 发生中断时 | 处理结束后的执行位置 |
-| --- | --- |
-| 用户态正在执行程序 | 沿陷阱返回路径恢复用户现场，已唤醒线程进入就绪队列 |
-| 调度循环等待中断 | 返回内核的等待位置，调度器重新检查设备、定时事件和就绪队列 |
+[os/src/mm/memory_set/anonymous.rs · 第 115～138 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/mm/memory_set/anonymous.rs#L115-L138)
 
-挂载文件系统时，调度循环还没有开始运行。因而挂载及日志重放用轮询方式检查完成项，待挂载结束，再将工作盘切换到中断方式。独立交换盘仍沿用同步读写。
+```rust
+        let frame = match self.anonymous_pages.get_mut(&vpn) {
+            Some(frame) => frame,
+            None => self
+                .areas
+                .iter_mut()
+                .find_map(|area| area.data_frames.get_mut(&vpn))?,
+        };
+        if Arc::strong_count(frame) > 1 {
+            let private = frame_alloc()?;
+            private
+                .ppn
+                .get_bytes_array()
+                .copy_from_slice(frame.ppn.get_bytes_array());
+            *frame = Arc::new(private);
+        }
+        frame.ppn
+    };
+    self.page_table.replace_leaf(
+        vpn,
+        ppn,
+        (flags - PTEFlags::COW) | PTEFlags::W | PTEFlags::A,
+    );
+    Some(ppn)
+}
+```
 
-<!-- page -->
+若页帧仍有多个强引用，则生成独立副本并替换当前映射持有的句柄。若原页帧已经独占，直接复用原物理页。上述两条路径最后都清除 COW 标志并恢复写权限。内核临时持有的强引用也可能使计数增加，此时采用保守的复制策略。
 
-## 第 3 章　进程管理与多级反馈队列
+**多代进程的写入隔离**
 
-### 功能介绍
+父进程派生子进程后，子进程再次 fork，三者可指向同一原始页帧。孙进程首先写入时产生第一个副本；子进程写入时产生第二个副本。父进程最后写入时，若无其他引用，只需恢复权限。该例中发生三次写保护异常，但只复制两次数据。
 
-AhaCore 的进程管理模块位于 `os/src/task/`。在第一个实验中，每个进程只有一个执行流，因此选取一个任务也就选取了一个进程。到第三个实验，我们引入了多线程。同一个进程内的线程有各自的运行状态，调度器每次取出其中一个就绪线程运行。
+#### 3.3.3 内核向用户空间写回
 
-### 实现分析
+内核通过物理地址修改用户缓冲区时，不会自动触发用户页表的写保护异常。若系统调用直接向共享物理页写入结果，父子进程之间的隔离将被破坏。因此，系统调用写回与用户态写缺页共用 ensure_user_writable()。
 
-#### 1　进程控制块与线程控制块
+[os/src/mm/memory_set.rs · 第 389～405 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/mm/memory_set.rs#L389-L405)
 
-假设一个进程新建了两个线程。三个线程都能通过描述符 1 向控制台输出字符，也能访问同一段用户堆。但它们可能在三个不同的地方发生系统调用。此时若共用一份保存寄存器的空间，后一次陷入内核就会覆盖前一线程的现场。
+```rust
+let mut addr = start;
+let mut chunks = Vec::new();
+while addr < end {
+    let va = VirtAddr::from(addr);
+    let Some(ppn) = self.ensure_user_writable(va.floor()) else { return false; };
+    let offset = va.page_offset();
+    let len = (end - addr).min(PAGE_SIZE - offset);
+    // 固定已验证的匿名页，防止后续换入把先前记录的物理页帧淘汰。
+    let pin = self.anonymous_pages.get(&va.floor()).cloned();
+    chunks.push((ppn, offset, len, pin));
+    addr += len;
+}
+let mut src = bytes;
+for (ppn, offset, len, _pin) in chunks {
+    ppn.get_bytes_array()[offset..offset + len].copy_from_slice(&src[..len]);
+    src = &src[len..];
+}
+```
 
-| 对象 | 各自保存的内容 |
-| --- | --- |
-| 进程控制块 PCB | 进程号、地址空间、文件描述符表、当前目录、父子关系和同步对象 |
-| 线程控制块 TCB | 线程号、内核栈、上下文、运行状态、所在队列和剩余配额 |
-| 处理机 Processor | 当前运行线程的句柄、调度循环的上下文和本轮计费起点 |
+对于跨页写回，内核先计算每一段的物理页号、页内偏移和长度，把验证结果加入 chunks。已检查的匿名页由临时句柄固定，使后续页面换入时不能把前面的页面换出。全部页面检查完成后才开始复制数据。
 
-每个线程有独立的用户栈和内核栈。用户栈位于进程的地址空间中，线程的内核栈则映射在内核页表中。教学内核为每个线程分配 8 KiB 的用户栈和 32 KiB 的内核栈。相邻的内核栈之间留出一个保护页。
+例如，8 字节结果从第一页末尾前 4 字节处开始写入。若第二页只读，本次写回应当失败，第一页末尾的 4 字节也必须保持原值。预检查阶段可能已为第一页建立了新映射，保证的是用户数据没有被部分改写。
 
-#### 2　初始进程
+### 3.4 共享零页与局部页面置换
 
-编译时，构建程序将用户程序的 ELF 文件连同名称、起止地址一起链接进内核。启动时，`add_initproc()` 找到 `ch5b_initproc`，为它建立地址空间，分配进程号，装入标准输入、标准输出及标准错误三个文件描述符，最后创建线程号为 0 的主线程。
+#### 3.4.1 共享零页
 
-初始进程创建子进程，子进程装入 Shell。此后 Shell 再根据命令创建相应的进程。若一个进程先于自己的子进程退出，内核就把这些子进程交由初始进程接管。
+匿名区间对程序呈现初始值为零的存储空间。若程序只读取其中的页面，为每页保留一份相同的数据没有必要。内核启动时初始化全局零页，首次读取时由多个虚页映射到同一物理页帧。
 
-<!-- page -->
+[os/src/mm/memory_set/anonymous.rs · 第 105～113 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/mm/memory_set/anonymous.rs#L105-L113)
 
-### 进程的创建与回收
+```rust
+if !flags.contains(PTEFlags::COW) {
+    return None;
+}
+let ppn = if pte.ppn() == ZERO_PAGE.ppn {
+    let frame = self.private_frame()?;
+    let ppn = frame.ppn;
+    self.anonymous_pages.insert(vpn, Arc::new(frame));
+    self.clock.queue.push_back(vpn);
+    ppn
+```
 
-#### 1　fork、exec 和 spawn
+对于具有原始写权限的页面，首次写入会分配已清零的私有页帧。零页本身始终保持只读，不允许通过修改零页的权限来完成写入。真正的只读区间没有 COW 标志，写入时直接失败。
 
-在 rCore-Tutorial 第五章内核的基础上，我们保留了先复制进程、再装入程序的做法，并增加了从内置 ELF 直接建立进程的 `spawn()`。两种方法的区别在于子进程开始运行时已经具有什么样的地址空间。
+**表 3-2　匿名页访问过程的页帧变化**
 
-| 操作 | 地址空间 | 执行位置及结果 |
+| 操作 | 私有驻留数据页 | 主要新增资源 |
 | --- | --- | --- |
-| fork | 子进程取得独立页表，按写时复制规则继承用户页及文件描述符引用 | 从同一条系统调用之后继续。子进程得到 0，父进程得到子进程号 |
-| exec | 用新 ELF 替换当前地址空间，重新设置堆边界和主线程现场 | 从新程序入口开始，进程号保留 |
-| spawn | 直接为子进程装入指定 ELF，按新进程的规则建立描述符表 | 子进程从程序入口开始，父进程得到子进程号 |
+| 申请 1,024 页 | 0 | 区间记录 |
+| 逐步读完 1,024 页 | 0 | 累计新增 3 个页帧（含页表） |
+| 改写其中 32 页 | 32 | 32 个私有数据页 |
 
-教学内核在执行 `fork()` 和 `exec()` 前检查线程表中是否只剩主线程。这里还包括已经退出、正在等待回收的线程。如果一个工作线程已经结束，但主线程还没有取走它的退出码，线程表中仍保留着该项。
+测试分别记录实际驻留的私有数据页和包括页表在内的新增页帧。应用读取 1,024 页后，私有数据页数仍为零，但地址转换所需的页表结构已经扩展。将两类计数分开能避免低估地址空间管理本身的成本。
 
-#### 2　退出与回收
+#### 3.4.2 Clock 算法
 
-工作线程退出时，内核保存退出码，回收它的用户栈和陷阱上下文页，并唤醒等待该线程的任务。随后同进程中的其他线程通过 `waittid()` 取走退出码，删除线程表项。
+每个地址空间维护一条私有匿名页队列。安装交换盘后，当队列长度达到 64 页，下一次申请私有页帧先调用 make_room()。队首代表当前扫描位置，跳过的候选页移动到队尾。
 
-主线程退出时情况稍有不同。它还可能有正在等待管道数据的兄弟线程。此时内核先记录进程正在退出，并使这些线程有机会恢复执行，结束各自的等待。最后一个执行中的线程退出后，才统一回收用户数据页、释放文件描述符，通知父进程。
+![图 3-2　Clock 的第二次访问机会](assets/clock.svg)
 
-父进程在 `waitpid()` 中查找已经退出的子进程，先把退出码写回用户缓冲区，再从子进程表中移除对应项。如果用户给出的地址不可写，保留退出结果，父进程以后还可以重新取得它。
+*图 3-2　Clock 的第二次访问机会*
 
-### 测试
+[os/src/mm/clock.rs · 第 40～62 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/mm/clock.rs#L40-L62)
 
-`ch5b_exec_heap_probe` 通过子进程装入一个新程序，检查新程序能否取得堆末端、扩展一页并读写。该用例用来检查新地址空间与原进程堆边界的关系。
+```rust
+for _ in 0..2 * count {
+    let vpn = *self.queue.front()?;
+    let frame = frames.get(&vpn)?;
+    if Arc::strong_count(frame) != 1 {
+        self.queue.rotate_left(1);
+        continue;
+    }
+    let flags = table.translate(vpn)?.flags();
+    if !cfg!(vm_fifo) && flags.contains(PTEFlags::A) {
+        table.replace_leaf(vpn, frame.ppn, flags - PTEFlags::A);
+        // 返回用户态前 __restore 统一执行 sfence.vma。
+        self.chances += 1;
+        self.queue.rotate_left(1);
+        continue;
+    }
+    let slot = swap::Slot::store(frame.ppn)?;
+    self.slots.insert(vpn, slot);
+    table.unmap_and_reclaim(vpn);
+    frames.remove(&vpn);
+    self.queue.pop_front();
+    self.evictions += 1;
+    return Some(());
+}
+```
 
-<!-- page -->
+访问位 A 由地址转换过程记录页面是否被访问。扫描到 A 为 1 的页面时，将其清零并给予一次保留机会；再次扫描时仍未访问的独占页面可被换出。返回用户态时，跳板代码执行 sfence.vma，使后续访问使用更新后的映射。
 
-### 多级反馈队列调度
+强引用数超过 1 的页面可能由多个进程共享，或正被内核固定。一次扫描最多检查两圈，若全部候选都无法换出，允许队列暂时超过阈值。64 页限制的是局部置换的触发时机。
 
-我们在 `lab1` 中已经有了单队列的 Stride 调度器。对于进程管理模块，选用哪一种调度算法，主要影响任务以什么次序进入队列、下一次选取哪一个任务以及什么时候将处理机让给其他任务。因而原来的计时入口和任务切换过程仍然可以使用。
+#### 3.4.3 交换槽与页面生命周期
 
-| 实验关卡 | 主要工作 |
-| --- | --- |
-| 1　多级就绪队列 | 新任务加入 Q0 队尾，按 Q0 → Q1 → Q2 选取最高非空队列的队首。 |
-| 2　累计用时与降级 | 三级配额为 10、20、40 ms。主动让出不补满配额，耗尽后降一级，Q2 留在本级。 |
-| 3　抢占与周期性提升 | 被抢占任务回原层队首并保留余额。默认每约 200 ms 将低层就绪任务提升至 Q0。 |
+系统为换页保留独立的 VirtIO 块设备。交换盘签名用于识别设备，避免将普通文件系统镜像当作交换区。每个页帧大小为 4 KiB，对应 8 个 512 字节扇区。当前实现设置 2,048 个交换槽。
 
-![图 2　两个进程在三级队列上的运行次序](../实验指导书/assets/07-mlfq-ab-timeline-clean.svg)
+[os/src/mm/swap.rs · 第 81～110 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/mm/swap.rs#L81-L110)
 
-假设 A 在 0 ms 到达，需要运行 75 ms。B 在 20 ms 到达，需要运行 35 ms。图中忽略调度开销，并假设 B 在 20 ms 的调度检查之前就绪。
+```rust
+pub(super) struct Slot(usize);
 
-A 先在 Q0 运行 10 ms，降入 Q1 后又运行了 10 ms。B 到达时，A 在 Q1 中还有 10 ms 的剩余配额。由于 B 的优先级较高，A 回到 Q1 队首。30 ms 时，B 也进入 Q1，排在 A 的后面。此时 A 只要再运行 10 ms 就会降入 Q2。
+impl Slot {
+    pub(super) fn store(ppn: PhysPageNum) -> Option<Arc<Self>> {
+        let mut guard = DISK.exclusive_access();
+        let disk = guard.as_mut()?;
+        // 传输全部成功之后才占用槽。失败时原页及映射仍有效。
+        let slot = *disk.free.last()?;
+        for (i, sector) in ppn.get_bytes_array().chunks_exact(SECTOR).enumerate() {
+            disk.dev.write_block(slot * SECTORS + i, sector).ok()?;
+        }
+        disk.free.pop();
+        Some(Arc::new(Self(slot)))
+    }
 
-这样处理以后，一个进程即使每次只运行很短的时间就主动让出，也会在多次运行后用完本级配额。A 若在 20 ms 时重新取得完整的 20 ms 配额，图中 40 ms 处的降级便会推迟，B 的下一次运行也会随之延后。
+    pub(super) fn load(&self, ppn: PhysPageNum) -> Option<()> {
+        let mut guard = DISK.exclusive_access();
+        let disk = guard.as_mut()?;
+        for (i, sector) in ppn.get_bytes_array().chunks_exact_mut(SECTOR).enumerate() {
+            disk.dev.read_block(self.0 * SECTORS + i, sector).ok()?;
+        }
+        Some(())
+    }
+}
 
-### 测试
+impl Drop for Slot {
+    fn drop(&mut self) {
+        DISK.exclusive_access().as_mut().unwrap().free.push(self.0);
+    }
+}
+```
 
-在 4 个后台计算进程运行期间，前台依次创建并回收 16 个短进程。10 次冷启动中，短进程平均完成时间的中位数由轮转调度的 8.30 ms 降至 0.236 ms。与此同时，整批任务完成时间由 181.64 ms 增至 208.98 ms。两项时间分别反映短进程获得处理机的机会和整批工作的完成情况。
+换出前，系统取得候选槽号并逐扇区写入，全部写入成功后才从空闲表中取走该槽。随后记录虚页到槽位的对应关系，撤销叶页表项，释放当前驻留页帧。若写盘失败，原映射及页帧继续有效。
 
-<!-- page -->
+已经换出的页面再次参与 fork 时，父子进程各自保存同一个交换槽的强引用。子进程换入后删除自己的槽位引用，父进程仍可从原槽位恢复数据。最后一个引用释放时，槽位重新进入空闲表。这样无需在 fork 时读回整片换出区域。
 
-## 第 4 章　内存管理模块
+### 3.5 内存管理性能测试
 
-### 功能介绍
+#### 3.5.1 进程创建开销
 
-内存管理模块位于 `os/src/mm/`。在 AhaCore 中，一个进程所能访问的地址范围、此次访问所使用的物理页帧和换出后保存数据的位置，分别由地址空间、页表及交换槽记录。
+固定 MLFQ 调度策略，父进程先写入指定数量的页面。分别采用立即复制后执行新程序、写时复制后执行新程序及 spawn 直接创建三种方式，统计启动到退出回收的平均耗时。
 
-| 实验关卡 | 主要工作 |
-| --- | --- |
-| 1　惰性分配 | 登记私有匿名区间和权限，首次访问时按需建页，支持部分解除映射。 |
-| 2　写时复制（COW） | 父子先共享私有页帧并撤销写权限，写入时按引用计数复制或恢复写权限。 |
-| 3　共享零页 | 首次读新匿名页时映射全局只读零页。可写区间首次写入时分配独立页帧。 |
-| 4　Clock 页面置换 | 启用交换盘后，以每进程 64 个匿名驻留队列项为阈值，根据访问位和引用计数选择换出页。 |
+![图 3-3　预写 1,024 页后创建、执行与回收的平均耗时（ms）](assets/fork.svg)
 
-### 实现分析
+*图 3-3　预写 1,024 页后创建、执行与回收的平均耗时（ms）*
 
-#### 1　物理内存的管理
+父进程预写 1,024 页时，立即复制路径每次分配页帧数的中位数为 1,090，COW 为 28.5，spawn 为 19。28.5 是两个中间样本的平均值。COW 保留 fork 的继承语义，spawn 适用于直接装载新程序的情形。
 
-本系统把物理内存划分为大小为 4 KiB 的页帧。内核镜像的起点为 0x80200000，结束位置由链接符号 `ekernel` 给出。将结束地址向上对齐到页边界后，直到 0x88000000 以前的这段空间交给物理页帧分配器管理。
+#### 3.5.2 热点页换入次数
 
-刚开始分配时，记录下一个可用的物理页号就可以了。以后进程退出，已经分配的页帧又可以使用。因此，分配器还保存了一个回收栈。分配时先从栈顶取出页号，回收栈为空时才向后移动尚未分配的页号。
+![图 3-4　热点页累计换入次数（次）](assets/hot.svg)
 
-每次取出的页帧在交给调用者以前都要清零。我们用 `FrameTracker` 管理页帧的生命期，多个映射可以各自持有它的引用。最后一份引用释放时，物理页号才回到回收栈。
+*图 3-4　热点页累计换入次数（次）*
 
-#### 2　内核堆与内核页表
+驻留阈值为 64 页。第 10 批访问时，FIFO 重新换入了全部 8 个热点页，Clock 仍只记录了最初的 8 次换入。16 批结束后，两种算法累计换出次数分别为 144 和 136。两组采用相同页帧预算，差异来自访问位对候选页选择的影响。
 
-内核中的进程控制块、等待队列等对象大小不一。为此我们在内核镜像中预留了 32 MiB 的堆空间，交给伙伴系统管理。内核页表则分别为代码段、只读数据段和可写数据段设置读写执行权限，并将剩余物理内存按相同地址映射到内核空间。
+## 第 4 章 线程同步与进程通信
 
-<!-- page -->
+### 4.1 基于事件的等待机制
 
-### 虚拟地址空间与请求分页
+系统中存在多种持续时间不可预知的等待。父进程可能等待子进程退出，线程可能等待管道内出现数据，块设备请求则需要等待中断。在轮询方式下，等待线程每次检查条件不成立就主动让出处理机，随后又会被调度器选中。改为事件等待后，线程只有在相关条件发生变化时才有必要重新参与调度。
 
-AhaCore 使用 Sv39 三级页表。对于一个 4 KiB 的页面，虚拟地址的低 12 位为页内偏移，其余用于查表的 27 位分为三组，每组 9 位。每个页表页恰好可以放下 512 个 8 字节的页表项。
+![图 4-1　空管道读与条件复查](assets/pipe.svg)
 
-#### 1　用户程序的装入
+*图 4-1　空管道读与条件复查*
 
-`MemorySet::from_elf()` 依次读取 ELF 的可装入段，按段的虚拟地址和访问权限建立映射，并复制程序在文件中已有的内容。最后一个段结束后留出一个保护页，再映射主线程的用户栈。栈顶同时是用户堆的初始位置。
+WaitQueue 保存等待条件和指向线程控制块的弱引用。不同对象赋予条件字段不同的含义。回收操作使用目标编号，管道写者使用所需空间，普通互斥等待使用统一的占位值。
 
-| 虚拟地址中的区域 | 映射的内容 |
-| --- | --- |
-| 最高一页 | 跳板页，所有进程和内核共用同一段汇编代码 |
-| 跳板页以下 | 各线程的陷阱上下文页，仅供内核访问 |
-| 低地址区 | ELF 各段、用户栈、用户堆以及按需登记的匿名映射 |
+**表 4-1　等待队列的唤醒规则**
 
-#### 2　匿名区间的管理
-
-在立即分配的实现中，检查某一页是否已经使用，只需查找它的页表项。引入请求分页以后会遇到一个问题。一个进程已经申请了一段内存，尚未读写它，这时查询页表，得到的结果和从未申请时相同。
-
-因此我们另外用 `Regions` 按起始虚拟页号保存区间的右端点和原始权限。查找某一页时，先找到起点不大于该页号的最后一段，再判断该页是否位于段内。建立新区间时，同时检查原有映射和已登记的区间。
-
-例如，进程申请页号为 [100, 108) 的区间，只访问过第 101 页。解除 [102, 105) 后，留下 [100, 102) 和 [105, 108) 两段。若再要求解除 [101, 106)，中间有三页已经不属于该进程的匿名区间。内核先检查整个范围，因而第 101 页仍保留原映射。
-
-首次访问发生缺页时，内核依据故障地址查找区间。访问符合原权限的情况下，若已经有交换槽，就读回原内容。其余新页再按本次是读、写还是取指决定怎样分配。
-
-<!-- page -->
-
-### 写时复制
-
-假设父进程的一页数据中保存着 7。调用 `fork()` 后，父子进程都应读到 7。如果子进程随后把它改成 9，父进程还应读到 7。为了满足这两点，我们可以到子进程准备写入时才复制这一页。
-
-![图 3　父子进程的页表项及物理页帧](../实验指导书/assets/01-cow.svg)
-
-在页表项中，写权限位 W 由硬件检查。我们用软件保留位 COW 记录该页先前具有写权限，当前为了共享而暂时受到写保护。另一软件位 SHARED 留给实验三的显式共享映射。
-
-建立子页表时，先把原来私有可写的用户页映射到相同的物理页帧，清除子页表项的 W，置位 COW。待整个子地址空间建立成功后，再一次更新需要保护的父页表项。陷阱上下文中保存了各自的内核栈和返回值，因此子进程单独复制这一个页面。
-
-子进程执行写指令时，处理机因 W 为 0 产生写缺页异常。此时查看页表项，如果 COW 已置位，内核就进一步检查页帧引用。图 3 中甲仍被父进程使用，所以先分配乙并复制甲的内容，修改子页表项，再返回用户态重新执行写指令。
-
-**父进程的页表项在这一步有没有改变？** 子进程只替换了自己的映射。父进程稍后写入甲，仍要再发生一次写缺页异常。此时甲只剩父进程持有，内核只需恢复 W 并清除 COW，即可在原页上完成写入。
-
-### 测试
-
-父进程预先写入 1 MiB 数据，子进程随后退出。从创建到回收，立即复制与 COW 分别用时 1,085.85 µs 和 364.08 µs。若子进程改写全部页面，二者分别为 932.52 µs 和 3,690.58 µs。后一组逐页发生了写缺页异常，还需完成原有的页复制。
-
-<!-- page -->
-
-### 共享零页与内核写回
-
-新申请的匿名内存应当读到 0。若进程只读这些页面，为每一页准备一份完全相同的数据就没有必要了。因此内核在启动时分配一个全局零页，保留对它的引用。多个进程以及同一进程的多个虚拟页，都可以只读地映射到它。
-
-| 操作 | 该匿名区间的私有驻留页数 |
-| --- | ---: |
-| 申请 1,024 页可读写的匿名内存 | 0 |
-| 依次读取第 0～511 页 | 0 |
-| 向第 1 页写入 23 | 1 |
-| 从第 901 页起点前 4 字节写回时间 | 3 |
-| 分段解除整个匿名区间 | 0 |
-
-表中第三步写入时，内核已知原页的内容全为 0，分配一页清零的页帧即可。若原区间只允许读，则映射零页时也不赋予 COW 标志。
-
-#### 内核向用户空间写入数据
-
-前面讨论的都是用户程序执行写指令的情形。内核在处理时间查询时，却是先找到用户缓冲区所在的物理页帧，再通过内核映射写入。如果直接这样做，用户页表中的写保护就起不到作用了。
-
-为此，`copy_to_user()` 要对每个目标页做一次可写检查。以表中的第四步为例，RV64 下的时间结构由两个 8 字节的字段组成。前 4 字节落在第 900 页末尾，其余 12 字节落在第 901 页开头。即使这两个虚拟页相邻，它们对应的物理页也可能相距很远。
-
-更进一步，在检查第二页时，内核可能需要先换出一页。若此时第一块页帧恰好被换出，先前保存的物理页号便失效了。因而内核临时持有每一页的引用，检查完全部页面以后再进行复制。如果第二页不可写，第一页也不会收到半个时间值。
-
-### 测试
-
-`ch5b_vm` 同时记录私有驻留页数和实际分配的页帧数。前 512 页的读访问会使用页表页。写入第 1 页后，相对于读完时只增加了一个页帧。
-
-<!-- page -->
-
-### Clock 页面置换
-
-在实验二中，我们用一块独立的 VirtIO 磁盘保存换出的页面。磁盘上有 2,048 个交换槽，每槽占 8 个 512 字节的扇区。启用交换盘以后，每个进程按自己的驻留队列选择换出页。队列达到 64 项时，再分配私有匿名页就要先尝试腾出一个位置。
-
-#### 1　选择换出页
-
-我们用队首表示时钟指针当前的位置。若页帧还有其他引用，说明父子进程仍在共用这一页，或者内核正准备向这一页写回数据，便将它移到队尾。对于其余页面，检查页表项的访问位 A。若 A 为 1，清零后移到队尾。若 A 为 0，则选择该页换出。
-
-![图 4　用三个页框比较 FIFO 和 Clock 的淘汰次序](../实验指导书/assets/02-clock.svg)
-
-图中写入页 3 时，两种方法都淘汰了页 0。再读页 1 后，FIFO 中页 1 仍排在最前面。Clock 虽然也没有在读取时改变队列的次序，但页 1 的访问位已重新置位。因此，写入页 4 时两者分别淘汰了页 1 和页 2。
-
-#### 2　换出页的继承
-
-选中页面以后，先写完 8 个扇区，再撤销映射。进程在这时执行 `fork()`，子进程取得同一交换槽的一份引用。若子进程先把这页换入，并将内容由 1 改为 99，父进程以后仍可从原交换槽中读到 1。最后一份槽引用释放时，这个槽才能再次使用。
-
-### 测试
-
-在 64 页阈值下，先写页 0～64，再读页 1、写页 65、读页 1。Clock 清除访问位 65 次，热点页额外换入 0 次，FIFO 换入 1 次。若扫描两圈仍无可淘汰的页，内核允许驻留队列暂时超过阈值。
-
-<!-- page -->
-
-## 第 5 章　线程同步与进程通信
-
-### 功能介绍
-
-在最初的内核中，父进程等待一个子进程退出时，需要反复查询子进程的状态。假如子进程还在运行，父进程就主动让出处理机，等到下一次被选中时继续检查。在这段时间内，父进程能做的工作只有查询和让出。
-
-既然子进程退出时已经知道自己的父进程，我们就可以让父进程先登记它所等待的事件，等子进程退出时再通知它。管道和块设备也采用了相同的处理方法。
-
-| 实验关卡 | 主要工作 |
-| --- | --- |
-| 1　事件驱动等待 | 子进程、线程退出和管道状态变化时，唤醒对应等待者。 |
-| 2　原子短写与批量复制 | 保证不超过 64 字节的单次写入不与其他写者交错，环形缓冲区内最多分两段复制。 |
-| 3　匿名共享内存 | 在 `fork()` 前分配共享页，父子保留写权限，使用两条管道传递通知。 |
-
-### 实现分析
-
-#### 1　等待队列
-
-等待队列中的每一项保存一个等待条件和线程控制块的弱引用。等待子进程退出时，条件是进程号。等待管道空间时，条件是本次至少需要多少个空闲字节。唤醒时如果线程已经被回收，就清除这一项。
-
-如果一个线程刚刚检查过管道，发现里面没有数据，而在它登记之前另一个线程已经写入，读者就可能错过这一次通知。为此，我们利用单核内核执行期间的中断控制，连续完成条件检查、等待登记和阻塞。切换前要先结束对管道状态的可变借用，使写者可以取得同一个对象。
-
-#### 2　定时睡眠
-
-定时睡眠还需要知道什么时候唤醒线程。我们把截止时间和线程的弱引用放入二叉堆中，使最早到期的一项位于堆顶。时钟中断时依次取出已经到期的项。若堆顶尚未到期，其余各项也无须检查。
-
-若线程在阻塞期间跨过一次全局优先级提升，唤醒时根据阻塞时刻和最近的提升时刻补做提升。这样，因等待设备而离开就绪队列的线程也能参加优先级调整。
-
-<!-- page -->
-
-### 上下文切换
-
-线程由于管道为空而阻塞，等到另一个线程写入数据，它究竟从哪里继续运行？
-
-![图 5　读线程、调度循环和写线程之间的上下文切换](assets/manual-switch.svg)
-
-假设读线程 A 已在内核中执行了一部分读操作，现在还差一些数据。它将自己登记到读等待队列，结算运行时间，将状态置为 Blocked，调用 `schedule()`。在这里，`__switch` 保存 A 的返回地址、栈指针和 s0～s11，恢复调度循环的上下文。
-
-调度循环在上一次切入线程的位置继续执行。假设接下来选中了 B，就从调度栈切到 B 的内核栈。B 写入数据后，把 A 的状态由 Blocked 改为 Ready，并将它放入相应的就绪队列。到这里，正在运行的仍然是 B。
-
-图中假设 B 主动让出处理机，调度器恰好选中了 A。恢复 A 的栈指针和返回地址以后，A 从原来调用 `__switch` 的地方返回，沿着阻塞时的调用路径回到管道读操作中。此前已经复制的字节数仍保存在这次调用的局部状态中，因此可以接着读。
-
-### 两种上下文
-
-| 上下文 | 在什么时候保存 | 恢复以后继续执行的位置 |
+| 方法 | 触发条件 | 选择范围 |
 | --- | --- | --- |
-| TrapContext | 用户程序陷入内核时 | 用户程序中的相应指令 |
-| TaskContext | 内核在线程和调度循环之间切换时 | 该线程或调度循环先前切出的位置 |
+| wake_one | 出现一个可用资源 | 按队列次序选择一个有效等待者 |
+| wake_fitting | 管道释放写空间 | 首个满足本次空闲容量的写者 |
+| wake_matching | 指定进程或线程退出 | 匹配目标编号或等待任意目标的线程 |
+| wake_all | 端点关闭或共同请求完成 | 所有有效等待者 |
 
-初次运行的线程还没有从内核中切出过。创建它时，内核将返回地址预先设置为 `trap_return`，栈指针设置为新内核栈的栈顶。这样，第一次调度也可以使用同一段切换代码。
+#### 4.1.1 子进程等待与回收
 
-<!-- page -->
+waitpid 的参数指定目标进程，传入 −1 表示等待任意子进程。内核首先检查父子关系，再查询相应的退出码。目标存在且尚未结束时，内核登记等待条件，释放进程内部状态的可变借用，随后切换到调度循环。
 
-### 同步互斥
+[os/src/syscall/process.rs · 第 60～83 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/syscall/process.rs#L60-L83)
 
-AhaCore 为进程中的线程提供互斥锁、信号量和条件变量。进程保存这些对象，线程用各自在对象表中的编号访问它们。下面以生产者和消费者共用一段缓冲区为例，说明三种机制的用途。
+```rust
+pub fn sys_waitpid(pid: isize, exit_code_ptr: *mut i32) -> isize {
+    loop {
+        let process = current_process();
+        let mut inner = process.inner_exclusive_access();
+        let matches = |child: &ProcessControlBlock| pid == -1 || child.getpid() == pid as usize;
+        if inner.exiting.is_some() || !inner.children.iter().any(|p| matches(p)) {
+            return -1;
+        }
+        let result = inner.children.iter().enumerate().find_map(|(idx, child)| {
+            if matches(child) { child.inner_exclusive_access().exit_code.map(|code| (idx, code)) }
+            else { None }
+        });
+        if let Some((idx, code)) = result {
+            if !inner.memory_set.copy_to_user(exit_code_ptr as usize, &code.to_ne_bytes()) {
+                return -1;
+            }
+            return inner.children.remove(idx).getpid() as isize;
+        }
+        inner.wait_children.register(pid as usize);
+        drop(inner);
+        drop(process);
+        crate::task::block_current_and_run_next();
+    }
+}
+```
 
-#### 1　互斥锁
+子进程退出时先公布退出状态，再唤醒父进程中与其 PID 匹配的等待者。恢复执行的线程从循环起点重新检查。多个线程等待同一子进程时，其中一个线程可能已将该子进程回收，其他线程不能继续使用原来的索引。
 
-生产者在缓冲区中放入一项数据，需要先找到空闲位置，再写入内容并修改有效长度。如果在这几步之间允许另一生产者修改同一位置，后一次写入就可能覆盖前一次的结果。我们用同一把互斥锁保护这些操作。
+写回退出码和删除子进程记录的次序同样重要。若调用者提供的缓冲区不可写，copy_to_user 返回失败，子进程仍留在列表内。调用者可提供合法地址再次回收，既不会丢失退出码，也不会提前释放 PID。
 
-教学内核保留了两种互斥锁的实现。`MutexSpin` 在加锁失败后主动让出处理机，下一次运行时重新尝试。`MutexBlocking` 把调用线程加入等待队列，解锁时清除占用标志，并唤醒一个等待者。被唤醒的线程要重新竞争这把锁。
+#### 4.1.2 线程退出与同步原语
 
-#### 2　信号量
+普通线程退出后，内核回收该线程的用户栈等独立映射，唤醒等待相应线程号的线程。主线程退出时，内核先设置进程退出状态，唤醒仍在等待的其他线程。只有当运行中的线程数归零后，才能释放整个地址空间，并向父进程公布进程退出码。
 
-若缓冲区可以容纳 8 项数据，初始时空位计数为 8，数据计数为 0。生产者先对空位信号量执行 P 操作，取得一个空位，再在互斥锁保护下写入数据。写入结束后，对数据信号量执行 V 操作。消费者按相反的次序取得数据并归还空位。
+[os/src/task/mod.rs · 第 241～254 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/task/mod.rs#L241-L254)
 
-P 操作在计数大于 0 时将其减 1，计数为 0 时阻塞。V 操作增加计数，并唤醒一个等待的线程。若生产者在取得互斥锁以后一直持锁等待空位，消费者也就无法进入临界区归还空位。因此这里取得空位和修改缓冲区的次序十分重要。
+```rust
+let mut inner = process.inner_exclusive_access();
+if task.tid == 0 {
+    inner.exiting = Some(exit_code);
+    inner.wait_children.wake_all();
+    inner.wait_threads.wake_all();
+    for sibling in inner.threads.values() {
+        if sibling.tid != 0 {
+            wakeup_task(Arc::clone(sibling));
+        }
+    }
+} else {
+    inner.reclaim_thread_pages(task.tid);
+    inner.wait_threads.wake_matching(task.tid);
+}
+```
 
-#### 3　条件变量
+**条件变量**
 
-条件变量用于等待由共享数据决定的条件。消费者持有互斥锁，发现缓冲区为空，就先登记到条件变量的等待队列，再释放互斥锁并阻塞。收到通知后，消费者重新取得互斥锁，检查缓冲区是否仍有数据。另一个消费者可能已在此之前取走了这项数据。
+线程等待条件变量时必须先加入等待队列，再释放保护共享状态的互斥锁。若交换这两步，另一线程可能在等待者尚未登记时发出通知，导致等待者无法恢复。
 
-### 测试
+[os/src/sync/blocking.rs · 第 111～116 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/sync/blocking.rs#L111-L116)
 
-线程参数测例 `ch8b_threads_arg` 检查同一进程的不同线程能否从各自的入口参数开始执行。`ch8b_test_condvar` 则检查条件变量等待、释放互斥锁、唤醒和重新加锁的过程。两项测例均已通过。
+```rust
+pub(crate) fn wait(&self, mutex: Arc<dyn Mutex>) {
+    self.0.exclusive_access().register(0);
+    mutex.unlock();
+    block_current_and_run_next();
+    mutex.lock();
+}
+```
 
-<!-- page -->
+唤醒后需重新取得互斥锁，再由调用方检查共享状态。该等待协议依赖单核内核的临界区和调度约束。扩展到多核时，登记等待者与切换为阻塞状态之间还需要跨核同步。
 
-### 管道
+### 4.2 阻塞式管道与原子短写
 
-一条管道的两个端点共用一个 512 字节的环形缓冲区。读端从头部取出数据，写端从尾部加入数据。进程调用 `fork()` 后，父子进程的文件描述符表各有一份对原端点的引用。同一条管道因此可以有多个写者和多个读者。
+管道由读端、写端和一个 512 字节环形缓冲区组成。两端共用同一份状态。读者从队首取走数据，写者依据队首位置和当前有效长度计算队尾。空缓冲区与满缓冲区均可能出现首尾下标相等的情况，内核使用有效长度区分两者。
 
-![图 6　管道的读写条件与环形缓冲区](../实验指导书/assets/01-pipe-block-wake-flow.svg)
+[os/src/fs/pipe.rs · 第 13～30 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/fs/pipe.rs#L13-L30)
 
-#### 原子短写
+```rust
+const CAPACITY: usize = 512;
+const ATOMIC_WRITE: usize = 64;
 
-我们把原子短写上限定为 64 字节。对于不超过这个长度的请求，只有能够容纳整段数据时才写入。超过上限的请求，可以在一轮内写完，也可以分多轮提交。下表假设起初已有 472 字节，写者 A、B、C 分别请求写入 64、50、100 字节，R 为读者。
+struct PipeState {
+    data: [u8; CAPACITY],
+    head: usize,
+    len: usize,
+    read_open: bool,
+    write_open: bool,
+    readers: WaitQueue,
+    writers: WaitQueue,
+}
 
-| 执行次序 | 本次处理 | 空闲字节 | 写等待队列 |
-| --- | --- | ---: | --- |
-| A、B | 空位均不足以放下整条记录，依次阻塞 | 40 | A、B |
-| C | 先写 40 字节，余下 60 字节等待 | 0 | A、B、C |
-| R | 读走 50 字节，跳过 A，唤醒 B | 50 | A、C |
-| B | 假设此时获得 CPU，整体写入 50 字节 | 0 | A、C |
-| R | 再读走 30 字节，唤醒 C | 30 | A |
-| C | 继续写入 30 字节，仍余 30 字节 | 0 | A、C |
+/// IPC pipe
+pub struct Pipe {
+    reader: bool,
+    state: Arc<UPSafeCell<PipeState>>,
+}
+```
 
-C 第二次等待时只余 30 字节，仍按原来 100 字节的请求处理。可见，决定能否分段的是一次系统调用的原始请求长度。B 的记录可以出现在 C 的两段数据中间，B 自己的 50 字节却不会被其他写者拆开。
+当缓冲区为空且仍有写端时，读者加入读等待队列。最后一个写端关闭后，内核唤醒全部读者。剩余数据仍可读取，数据耗尽后读取返回 0。最后一个读端关闭时，所有等待空间的写者都应被唤醒，重新判断能否继续写入。
 
-管道按字节流传递数据。若接收方需要知道发送者及每条消息的长度，通信双方还需约定记录格式。
+**多读者与多写者**
 
-<!-- page -->
+多个线程可通过复制或继承的文件描述符访问同一管道。并发写入的数据按提交次序进入共同的字节流。读者从管道头部消费已有数据，内核不按发送进程筛选，也不向每个读者广播相同内容。需要定向投递时，应用可以为各接收方建立独立管道。
 
-### 匿名共享内存
+#### 4.2.1 写入长度与等待条件
 
-管道读写需要经过内核中的环形缓冲区。对于一段较大的数据，如果父子进程都能访问同一组物理页帧，管道中就只需传递通知。我们在实验二的匿名映射上增加了 `shm_map()`，并用 SHARED 标记这一类映射。
+本实验将原子短写上限设置为 64 字节。长度不超过此值的单次写请求必须等到全部数据都能放入缓冲区后再提交。较长请求只要存在可用空间就允许开始传输，提交长度由剩余数据量和空闲空间共同决定。
 
-![图 7　父子进程的共享页、私有页和两条通知管道](../实验指导书/assets/02-shm-cow-dual-pipe.svg)
+[os/src/fs/pipe.rs · 第 119～136 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/fs/pipe.rs#L119-L136)
 
-父进程在创建子进程以前先建立共享区。此时就为共享区分配物理页帧。如果只登记一段地址范围，父子进程以后各自发生缺页，便可能分别得到两组不同的页帧。因此，共享区在创建时就建立可写映射，`fork()` 继承时保留写权限。
+```rust
+let needed = if len <= ATOMIC_WRITE { len } else { 1 };
+let mut done = 0;
+while done < len {
+    if current_is_exiting() {
+        return -1;
+    }
+    let mut state = self.state.exclusive_access();
+    if !state.read_open {
+        break;
+    }
+    let free = CAPACITY - state.len;
+    if free < needed {
+        state.writers.register(needed);
+        drop(state);
+        block_current_and_run_next();
+        continue;
+    }
+    let count = (len - done).min(free);
+```
 
-图 7 中，私有页最初存放 11。父进程把 25 写入共享页，通过 message 管道通知子进程。子进程把共享页改为 33，又把私有页改为 99，最后通过 reply 管道通知父进程。父进程收到通知后，读到的两个值依次为 33 和 11。
+![图 4-2　按空闲空间选择写者](assets/waitspace.svg)
 
-### 测试
+*图 4-2　按空闲空间选择写者*
 
-我们用相同的数据生成及校验过程，分别测量管道和共享内存的传输带宽。每次处理 4 KiB 数据，双方用两条管道通知本次数据已经准备好和读取已经完成。
+队列中的写者 A 需要 64 字节，写者 B 需要 32 字节。缓冲区初始空闲 40 字节，A 此时无法写入，B 可以完成提交。读者再释放 56 字节后，空闲容量达到 64 字节，A 可以被唤醒。
 
-| 传输量 | 管道（MiB/s） | 共享内存（MiB/s） |
-| --- | ---: | ---: |
-| 64 KiB | 15.88 | 35.99 |
-| 256 KiB | 22.87 | 44.21 |
+若单次请求为 100 字节，空闲容量为 120 字节，则允许一次写完。若只剩 40 字节，则先写入 40 字节。该请求并不保证前 50 字节原子提交。需要此保证的应用应将前 50 字节单独作为一次短写。
 
-传送 256 KiB 数据需要处理 64 批。每批就绪和确认各发一个字节，通知管道一共写入 128 字节。共享内存组的主体数据由父子进程直接读写，管道组还需另外传输 262,144 字节。两组仍然都要等对方处理完成。
+#### 4.2.2 条件匹配与批量复制
 
-<!-- page -->
+缓冲区释放空间后，若简单唤醒等待队首，可能出现队首请求仍然无法写入，而后面的请求具备写入条件却继续等待的情况。wake_fitting() 从队首开始扫描，跳过条件尚未满足的写者。
 
-## 第 6 章　文件系统模块
+[os/src/task/wait.rs · 第 46～64 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/task/wait.rs#L46-L64)
 
-### 功能介绍
+```rust
+pub(crate) fn wake_fitting(&mut self, available: usize) {
+    let mut i = 0;
+    while i < self.tasks.len() {
+        let (needed, task) = &self.tasks[i];
+        let task = task
+            .upgrade()
+            .filter(|t| t.inner_exclusive_access().task_status == TaskStatus::Blocked);
+        if let Some(task) = task {
+            if *needed > available {
+                i += 1;
+                continue;
+            }
+            self.tasks.remove(i);
+            wakeup_task(task);
+            break;
+        }
+        self.tasks.remove(i);
+    }
+}
+```
 
-我们沿用了 easy-fs 的磁盘布局及镜像制作工具，在它的基础上实现了 `DurableFs`。一个文件从创建到写入，先后涉及目录项、索引节点、位图和数据块。在这些内容之间保持一致，是文件系统设计中需要解决的一个问题。
+等待队列决定哪些线程可以恢复就绪，MLFQ 决定这些线程何时获得 CPU。线程真正运行前，可用空间可能已被其他写者消耗。因此唤醒不预留缓冲区，被唤醒的线程仍需重新判断空间。
 
-| 实验关卡 | 主要工作 |
+**环形缓冲区的数据复制**
+
+若管道容量为 512 字节，队首为 500，本次取出 32 字节，则先复制下标 500～511 的 12 字节，再从下标 0 复制剩余 20 字节。新的队首为 20。两段连续复制替代了逐字节取模。
+
+读端先将数据复制到临时缓冲区，待用户空间写回成功后再移动队首。若写回失败，原数据仍可供后续读者使用，并唤醒其他读者，避免一次错误阻断整个读队列。
+
+### 4.3 匿名共享内存
+
+普通匿名映射在 fork 后按写时复制规则处理，任何一方写入都可能建立自己的副本。进程通信要求父子进程继续访问同一份物理数据，因此 shm_map() 在创建映射时即分配页帧，并在页表中设置 SHARED 标志。
+
+[os/src/mm/memory_set.rs · 第 99～112 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/mm/memory_set.rs#L99-L112)
+
+```rust
+let flags = PTEFlags::from_bits_truncate((prot as u16) << 1) | PTEFlags::U | kind;
+// 显式共享映射必须在 fork 前建立同一组可写页帧。
+if kind.contains(PTEFlags::SHARED) {
+    for page in pages {
+        let mapped =
+            frame_alloc().filter(|frame| self.page_table.try_map(page, frame.ppn, flags));
+        let Some(frame) = mapped else {
+            self.release_anonymous(VPNRange::new(pages.get_start(), page));
+            return false;
+        };
+        self.anonymous_pages.insert(page, Arc::new(frame));
+    }
+}
+self.regions.add(pages, flags);
+```
+
+共享映射创建途中可能因页帧不足而失败。系统按已成功映射的前缀撤销页表项和页帧引用，待所有页面就绪后再登记整个区间。子进程继承地址空间时沿用共享映射的写权限，也不会将其加入私有页的 Clock 置换队列。
+
+![图 4-3　一页共享缓冲区的交接](assets/shared.svg)
+
+*图 4-3　一页共享缓冲区的交接*
+
+本实现用于通过 fork 继承共享区域的进程。发送者写完数据后通过第一条管道通知接收者，接收者处理完毕后再经第二条管道确认。第二次通知保证发送者不会在前一批数据尚未读完时提前覆盖共享页。
+
+### 4.4 通信性能测试
+
+#### 4.4.1 轮询与阻塞
+
+空管道等待约 150 ms 时，采用切片复制的轮询组记录约 8.70 万次无效调度，阻塞组为 0。阻塞消除了等待期间的反复运行。实际传输速度还取决于管道容量、每次请求长度和复制方式。
+
+![图 4-4　4 KiB 写入请求的管道吞吐量（MiB/s）](assets/pipebw.svg)
+
+*图 4-4　4 KiB 写入请求的管道吞吐量（MiB/s）*
+
+请求长度为 4 KiB 时，一次调用跨越多个缓冲区。阻塞方式下，将逐字节复制改为批量复制，吞吐量从 31.20 MiB/s 提高到 34.00 MiB/s。该结果描述本次读写交替的负载，不能直接推广到所有生产者与消费者组合。
+
+#### 4.4.2 管道与共享内存
+
+![图 4-5　按 4 KiB 分块传输的有效吞吐量（MiB/s）](assets/transfer.svg)
+
+*图 4-5　按 4 KiB 分块传输的有效吞吐量（MiB/s）*
+
+传输 256 KiB 时，管道数据先写入再读出内核缓冲区，共涉及 512 KiB 的缓冲区数据复制。共享内存通过管道传递控制信息，数据载荷留在共享页中。两端仍需访问和校验数据，实测吞吐量约为管道组的 1.95 倍。
+
+## 第 5 章 文件系统
+
+### 5.1 文件系统总体结构
+
+AhaCore 沿用 easy-fs 的基本磁盘布局与镜像工具。原有单级目录把所有文件放在根目录中，目录扩展后，内核需要依次解析路径分量，并同时维护目录内容、索引节点和分配位图。一次文件操作可能更新多个盘块，因此将路径管理、块缓存和日志提交统一在 DurableFs 中处理。
+
+![图 5-1　文件访问的分层结构](assets/filesystem.svg)
+
+*图 5-1　文件访问的分层结构*
+
+[easy-fs/src/durable.rs · 第 60～69 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/easy-fs/src/durable.rs#L60-L69)
+
+```rust
+/// easy-fs 磁盘格式上的目录、LRU 和支持合并提交的日志。
+pub struct DurableFs {
+    dev: Arc<dyn BlockIo>,
+    layout: Layout,
+    journal: Journal,
+    open_inodes: Mutex<LinkState>,
+    cache: Mutex<VecDeque<(u32, Block)>>,
+    writers: Mutex<WriteGroup>,
+    yield_task: fn(),
+}
+```
+
+系统调用层通过文件描述符找到打开的文件对象。文件对象保存访问方式和当前偏移，向文件系统传递索引节点号及需要访问的字节范围。文件系统负责将逻辑文件偏移转换成盘块号，底层块设备只接收块号和数据。
+
+文件系统与设备之间使用 BlockIo 接口。同步驱动可以依次写入多个盘块，中断驱动则可将一组盘块同时提交。两种实现必须遵循相同的完成及刷盘语义。
+
+### 5.2 多级目录与路径解析
+
+目录文件按固定长度保存目录项，每个目录项将名称与索引节点号联系起来。进程控制块中的 cwd 保存当前工作目录的索引节点号。目录的层次关系和单个文件内部的块索引是两个独立问题。
+
+[easy-fs/src/durable/links.rs · 第 81～102 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/easy-fs/src/durable/links.rs#L81-L102)
+
+```rust
+let mut dir = if path.starts_with('/') { 0 } else { cwd };
+let mut parts: VecDeque<String> = path
+    .split('/')
+    .filter(|s| !s.is_empty())
+    .map(str::to_string)
+    .collect();
+let mut final_dir = path.ends_with('/');
+let mut follows = 0;
+while let Some(name) = parts.pop_front() {
+    if self.inode(changes, dir)?.kind != DIRECTORY {
+        return Err(IoError::Invalid);
+    }
+    if name == "." || (name == ".." && dir == 0) {
+        continue;
+    }
+    let Some(id) = self.slot(changes, dir, &name)?.1 else {
+        return if parts.is_empty() && !final_dir && valid_name(&name) {
+            Ok(PathEnd::Missing(dir, name))
+        } else {
+            Err(IoError::Invalid)
+        };
+    };
+```
+
+解析绝对路径从根目录开始，解析相对路径从 cwd 开始。路径按照斜线拆分，空分量被忽略。处理每个分量前检查当前节点是否为目录。单点表示当前目录，双点表示上级目录，在根目录继续向上仍停留在根目录。
+
+设当前目录为 /data，访问 ./nested/../nested/record 时，第一次查找 nested 确认其为目录，随后经双点返回 /data，再进入 nested 查找 record。路径解析不能在检查节点类型前简单抵消一对名称与双点，否则普通文件后接双点也可能被错误接受。
+
+若只有末级名称不存在，解析器可返回父目录与待创建名称。若中间分量不存在或末尾斜线要求目录，则不会把失败路径当成普通文件创建请求。
+
+#### 5.2.1 索引节点和混合索引
+
+文件系统使用 512 字节盘块和 128 字节索引节点。普通文件首先使用 28 个直接指针，随后使用一级和二级间接索引。每个盘块号占 4 字节，一个完整的索引块能够容纳 128 个块号。
+
+[easy-fs/src/durable.rs · 第 150～164 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/easy-fs/src/durable.rs#L150-L164)
+
+```rust
+fn data_id(&self, changes: &Changes, inode: &Inode, index: usize) -> Result<u32, IoError> {
+    let id = if index < DIRECT {
+        inode.blocks[index]
+    } else if index < DIRECT + POINTERS {
+        get(&self.read_block(changes, inode.blocks[DIRECT])?, (index - DIRECT) * 4)
+    } else {
+        let index = index - DIRECT - POINTERS;
+        if index >= POINTERS * POINTERS { return Err(IoError::Invalid); }
+        let outer = self.read_block(changes, inode.blocks[DIRECT + 1])?;
+        let inner = self.read_block(changes, get(&outer, index / POINTERS * 4))?;
+        get(&inner, index % POINTERS * 4)
+    };
+    if id < self.layout.data_start || id >= self.layout.end { return Err(IoError::Invalid); }
+    Ok(id)
+}
+```
+
+**表 5-1　逻辑块号与索引层次**
+
+| 索引方式 | 逻辑块号范围 | 寻址规则 |
+| --- | --- | --- |
+| 直接索引 | 0～27 | 直接读取索引节点中的数据块号 |
+| 一级间接 | 28～155 | 先读取一级索引块，再查找第 i−28 项 |
+| 二级间接 | 156～16,539 | 从 i 中减去 156，以商和余数确定两级下标 |
+
+例如，访问逻辑块 300 时，减去前两段可直接覆盖的 156 块，得到相对序号 144。以 128 为除数，商为 1，余数为 16。先读外层索引块的第 1 项，再读对应内层索引块的第 16 项，得到实际数据块号。以上下标均从 0 开始。
+
+教学版的理论索引范围还受磁盘空间和分配条件限制。独立国赛适配分支扩展的文件能力不计入这里的教学版实现。
+
+#### 5.2.2 文件链接与延迟回收
+
+硬链接在目标目录增加一个新的目录项，并将其指向已有索引节点。目录项和链接计数必须在同一事务中更新，否则中途断电可能导致名称数量与链接计数不符。
+
+[easy-fs/src/durable/links.rs · 第 225～238 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/easy-fs/src/durable/links.rs#L225-L238)
+
+```rust
+    self.transaction(|changes| {
+        let id = self.resolve(changes, cwd, source, false)?;
+        let mut inode = self.inode(changes, id)?;
+        if inode.kind == DIRECTORY || inode.links == 0 {
+            return Err(IoError::Invalid);
+        }
+        if inode.links == MAX_LINKS {
+            return Err(IoError::NoSpace);
+        }
+        self.append_name(changes, parent, name, id)?;
+        inode.links += 1;
+        self.put_inode(changes, id, &inode)
+    })
+}
+```
+
+符号链接使用独立索引节点保存目标路径，可以指向尚未创建的文件。解析器将目标路径的分量放回待处理序列。绝对目标从根开始，相对目标从符号链接所在目录开始。实现限制跟随次数为 16，避免循环引用导致无限解析。
+
+**最后一个名称被删除时的处理**
+
+目录中的链接数只反映名称引用。若进程已经打开文件，删除最后一个目录项后，打开的文件对象仍须能够访问原数据。系统分别管理磁盘链接计数和内存中的打开引用。
+
+当链接数降至零时，文件系统将其作为待回收对象。最后一次打开引用释放后才可回收数据块、索引块和索引节点。若系统在目录项删除后、资源回收前中断，挂载时先恢复日志，再清理没有有效链接的遗留节点。
+
+### 5.3 LRU 块缓存
+
+缓存以盘块号为键，使用容量为 16 的双端队列维护最近访问次序。命中时将相应项移动到队尾；新块进入已满的缓存时，从队首移出最久未使用的项。缓存内保存的是已提交版本，尚未提交的修改保存在事务的暂存区。
+
+[easy-fs/src/durable/transactions.rs · 第 80～95 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/easy-fs/src/durable/transactions.rs#L80-L95)
+
+```rust
+{
+    let mut cache = self.cache.lock();
+    if let Some(i) = cache.iter().position(|entry| entry.0 == id) {
+        let entry = cache.remove(i).unwrap();
+        cache.push_back(entry);
+        return Ok(entry.1);
+    }
+}
+let mut block = [0; BLOCK_SZ];
+self.dev.read_block(id, &mut block)?;
+// 读盘期间可能有写者完成提交。旧的读结果不能覆盖已更新的缓存。
+let group = self.writers.lock();
+if !group.committing && !group.recovery_required && group.epoch == changes.epoch {
+    self.remember(id, block);
+}
+Ok(block)
+```
+
+当普通读取未命中时，文件系统释放缓存锁后再发起设备读。等待期间其他线程仍可更新文件。若读盘完成后直接把旧结果写入缓存，就可能覆盖已经提交的新版本。因此，重新进入缓存前要检查事务版本和提交状态。
+
+**淘汰次序**
+
+设缓存只能保存 3 块，依次读取 10、11、12、10、13。第四次访问命中 10，LRU 将其移到队尾，队列变为 11、12、10。插入 13 时淘汰 11。FIFO 不调整命中项的位置，会淘汰最早进入的 10。
+
+查找采用线性扫描，开销随缓存容量增长。当前容量较小，这一实现便于直接观察命中与淘汰顺序。扩大缓存后，查找代价需要单独测量。
+
+### 5.4 物理重做日志
+
+#### 5.4.1 日志布局与提交流程
+
+创建目录、分配文件块等操作需要多个相关盘块共同生效。系统在数据区之后预留日志区，首块保存提交头，其后保存目标块修改后的完整内容。单次提交最多容纳 24 个不同的目标块。
+
+![图 5-2　日志写入的持久化顺序](assets/wal.svg)
+
+*图 5-2　日志写入的持久化顺序*
+
+[easy-fs/src/journal.rs · 第 62～72 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/easy-fs/src/journal.rs#L62-L72)
+
+```rust
+    dev.write_blocks(&logged)
+        .and_then(|()| dev.flush())
+        .map_err(BeforeCommit)?;
+    dev.write_block(self.start, &header)
+        .and_then(|()| dev.flush())
+        .map_err(NeedsRecovery)?;
+    dev.write_blocks(changed)
+        .and_then(|()| dev.flush())
+        .map_err(NeedsRecovery)?;
+    self.initialize(dev).map_err(NeedsRecovery)
+}
+```
+
+第一阶段先把修改后的数据写入日志槽。第二阶段记录日志标识、目标块数量与目标块号。提交头持久化后，即使第三阶段只完成部分目标块写入，挂载恢复仍可根据日志完整重放。目标块全部持久化以后，第四阶段将提交头清零并刷盘。
+
+一次 write_block 调用返回成功只说明设备请求完成。各阶段还需调用 flush 建立先后持久化的边界。若提前清除提交头，旧目标块与新目标块可能同时存在，而恢复过程已经无法取得重放依据。
+
+#### 5.4.2 错误处理与崩溃恢复
+
+日志数据写入阶段失败时，系统尚未尝试发布提交头，可以放弃本次暂存修改。开始写提交头之后，错误返回不能说明提交头一定没有落盘。此后任一阶段失败都需要进入恢复状态。
+
+[easy-fs/src/durable/transactions.rs · 第 199～221 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/easy-fs/src/durable/transactions.rs#L199-L221)
+
+```rust
+    let blocks: Vec<_> = pending.iter().map(|(&id, block)| (id, **block)).collect();
+    let committed = self.journal.commit(&*self.dev, &blocks);
+    let mut group = self.writers.lock();
+    let result = match committed {
+        Ok(()) => {
+            for (id, block) in blocks {
+                self.remember(id, block);
+            }
+            Ok(())
+        }
+        Err(CommitError::BeforeCommit(err)) => Err(err),
+        Err(CommitError::NeedsRecovery(_)) => {
+            group.recovery_required = true;
+            self.cache.lock().clear();
+            Err(IoError::RecoveryRequired)
+        }
+    };
+    *ticket.lock() = Some(result);
+    group.epoch = group.epoch.wrapping_add(1);
+    group.committing = false;
+    group.ticket = None;
+    result
+}
+```
+
+系统进入恢复状态时清空已提交块缓存，阻止后续操作从可能不一致的目标区继续读写。恢复程序读取日志头，检查标识、块数、目标范围以及重复块号，确认日志能够完整解释后再开始修改目标区。
+
+重放使用完整块覆盖。若恢复过程再次断电，下一次挂载仍能按同一份日志重复写入相同数据。所有目标块写入并刷盘后才清空提交头。重复执行恢复不会把同一次追加或计数修改重复计算。
+
+#### 5.4.3 并发事务准备与合并提交
+
+若每个小写请求都独立提交，多个线程会重复支付提交头写入和刷盘的开销。文件系统允许写者先在各自的 Changes 中准备修改，再把没有冲突的修改加入当前事务组。每组共享一个提交结果对象。
+
+[easy-fs/src/durable/transactions.rs · 第 31～53 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/easy-fs/src/durable/transactions.rs#L31-L53)
+
+```rust
+impl Changes {
+    fn snapshot(group: &WriteGroup, for_write: bool) -> Self {
+        Self {
+            epoch: group.epoch,
+            prior: for_write.then(|| Arc::clone(&group.pending)),
+            observed: RefCell::new(BTreeSet::new()),
+            writes: Overlay::new(),
+        }
+    }
+
+    fn still_current(&self, pending: &Overlay) -> bool {
+        let prior = self.prior.as_ref().unwrap();
+        self.observed
+            .borrow()
+            .iter()
+            .chain(self.writes.keys())
+            .all(|id| match (prior.get(id), pending.get(id)) {
+                (None, None) => true,
+                (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+                _ => false,
+            })
+    }
+}
+```
+
+准备过程中，prior 指向取得快照时已有的组内修改，observed 保存本次操作读过的块号，writes 保存本次写入的新块。合并前需要核对读集和写集。即使两个线程写入的文件不同，也可能共同修改同一分配位图。
+
+检查版本发生变化时，线程重新取得快照并准备。若合并后目标块数超过日志容量，先完成已有事务组，再重试当前请求。第一个加入组的写者提供一次调度机会，其他写者可在提交开始前加入。最终由取得提交权的线程执行日志提交，组内其他写者读取同一个结果。
+
+### 5.5 文件系统性能与可靠性测试
+
+#### 5.5.1 缓存命中与实际设备访问
+
+使用相同的 576 次读取请求，交替访问热点数据和冷数据。两种缓存策略下的块读取计数取自 QEMU 中的设备访问记录，统计范围包括数据块和索引节点所在盘块。
+
+![图 5-3　相同访问序列下实际读取的设备块数（块）](assets/lrureads.svg)
+
+*图 5-3　相同访问序列下实际读取的设备块数（块）*
+
+LRU 减少了 80 次热点数据块读取和 20 次索引节点块读取，总数从 180 降至 80，降幅为 55.6%。另一个主机模拟盘测试共进行 36 次缓存访问，FIFO 命中率为 50.00%，LRU 命中率为 55.56%。两项测试使用不同访问序列，不能用主机命中率反推来宾设备读取次数。
+
+#### 5.5.2 顺序预读与写入合并
+
+ReadAhead 为每个打开文件保存上次读取的结束位置。当一次读取跨入新块，或连续两次读取恰好衔接至新块边界时，内核尝试经正常索引与缓存路径预取下一块。
+
+**表 5-2　选做扩展的对照测量**
+
+| 工作负载 | 基础方式 | 启用扩展 |
+| --- | --- | --- |
+| 顺序读取 | 1.486 MiB/s | 1.415 MiB/s |
+| 多笔事务写入 | 139.86 次/秒 | 195.29 次/秒 |
+
+预读在当前线程中同步执行。本轮额外读取没有带来吞吐提升。合并事务则使多笔修改共享一轮日志提交，减少了每笔写入分摊的持久化操作。
+
+#### 5.5.3 日志成本与故障注入
+
+固定更新两个不同的目标块，分别记录直接写入和启用日志时的块写入次数、刷盘次数及写入窗口耗时。直接写入只需写两个目标块并刷盘。预写日志还要保存两个日志块、写入提交头并最终清空提交头。
+
+**表 5-3　两个目标块的更新成本**
+
+| 实现方式 | 块写入次数 | 刷盘次数 | 耗时中位数 |
+| --- | --- | --- | --- |
+| 直接写入 | 2 | 1 | 5.887 ms |
+| 预写日志 | 6 | 4 | 9.984 ms |
+
+故障注入在主机模拟块设备上进行。模拟设备将已收到的写入与已持久化的状态分开保存，在每次 flush 生效之前和之后分别中断执行。重新挂载文件系统后，同时读取两个目标块，检查它们是否属于同一个版本。
+
+**表 5-4　八个断电位置的恢复结果**
+
+| 中断所在阶段 | 本次刷盘生效前 | 本次刷盘生效后 |
+| --- | --- | --- |
+| 日志数据 | 两个目标均为旧版 | 两个目标均为旧版 |
+| 提交头 | 两个目标均为旧版 | 两个目标均为新版 |
+| 目标块 | 两个目标均为新版 | 两个目标均为新版 |
+| 清除提交头 | 两个目标均为新版 | 两个目标均为新版 |
+
+八个位置均未观察到新旧版本混用。第二次刷盘是这组模拟条件下的版本分界。若实际设备不能按约定执行刷盘，或提交头所在扇区发生部分写入，则需要进一步的故障检测机制。
+
+## 第 6 章 块设备与中断驱动
+
+### 6.1 块设备请求的数据结构
+
+文件系统通过同步接口等待本次操作结束，设备内部可以同时处理多项已发布请求。为使一个调用能够等待多个设备结果，内核将单项请求的存储空间与整个调用的完成状态分开管理。
+
+[os/src/disk.rs · 第 48～69 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/disk.rs#L48-L69)
+
+```rust
+struct Completion {
+    read_id: Option<u32>,
+    remaining: usize,
+    error: Option<IoError>,
+    data: Block,
+    waiter: WaitQueue,
+}
+
+type Request = (Box<BlockRequest>, Arc<UPSafeCell<Completion>>);
+
+struct Driver {
+    block: VirtIOBlk<'static, KernelHal>,
+    in_flight: BTreeMap<u16, Request>,
+    pending: VecDeque<Request>,
+    reads: BTreeMap<u32, Arc<UPSafeCell<Completion>>>,
+    use_interrupts: bool,
+}
+
+pub(crate) struct Disk {
+    irq: u32,
+    driver: UPSafeCell<Driver>,
+}
+```
+
+pending 按接收顺序保存尚未提交给设备的请求。in_flight 保存已经发布但尚未回收的请求，用设备返回的描述符链头编号 token 作为键。reads 以盘块号为键，登记可以由多个读者共同等待的读请求。
+
+Box 保证请求对象移动于不同容器之间时，其实际存储位置稳定。设备需要访问的请求头、数据和响应状态在请求完成之前不能释放。完成对象通过 Arc 在提交线程、驱动和其他等待线程之间共享。
+
+同一批写入中的每个请求持有相同的完成对象，remaining 记录尚未结束的项数。读请求则通过 data 保存返回的盘块内容，避免多个等待读者分别访问已释放的设备缓冲区。
+
+### 6.2 请求发布与中断完成
+
+驱动通过 publish 将描述符链加入可用环，并记录 token。设备完成后把相应编号写入已用环。内核通过 PLIC 取得外部中断源编号，调用对应块设备的完成处理函数，最后向 PLIC 写回中断源编号。
+
+![图 6-1　设备发布与中断完成](assets/irq.svg)
+
+*图 6-1　设备发布与中断完成*
+
+[os/src/disk.rs · 第 280～291 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/disk.rs#L280-L291)
+
+```rust
+pub(crate) fn service_interrupt() {
+    let id = unsafe { read_volatile(PLIC_CLAIM) };
+    if id == 0 {
+        return;
+    }
+    if let Some(disk) = DISK.as_ref().filter(|disk| disk.irq == id) {
+        disk.complete();
+    }
+    unsafe {
+        write_volatile(PLIC_CLAIM, id);
+    }
+}
+```
+
+token 标识队列中的具体请求，PLIC 返回的编号标识产生中断的设备。一次外部中断可能对应多项完成请求，驱动需循环读取已用环。一次通知也可以发布多个请求，因此提交次数、通知次数和中断次数需要分别统计。
+
+当处理机没有就绪线程时，调度循环仍须响应外部中断。否则，所有线程都因设备访问而睡眠时，已经完成的请求就得不到处理。调度器在空闲栈等待中断，并在恢复调度前处理到期事件。
+
+#### 6.2.1 描述符不足时的排队
+
+VirtIO 请求使用描述符描述设备可读或可写的内存区域。普通写请求包括请求头、数据和响应状态，共需 3 个描述符。队列共提供 16 个描述符，因此空队列最多同时容纳 5 个这样的请求。
+
+[os/src/disk.rs · 第 233～264 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/disk.rs#L233-L264)
+
+```rust
+fn pump(&mut self) {
+    let each = option_env!("UTCORE_IO_MODE") == Some("B");
+    let mut published = 0;
+    while let Some((request, _)) = self.pending.front() {
+        let free = self.block.available_descriptors();
+        if free < request.descriptors() {
+            debug!(
+                "[virtio] descriptor wait free={} pending={}",
+                free,
+                self.pending.len()
+            );
+            break;
+        }
+        let (mut request, completion) = self.pending.pop_front().unwrap();
+        match unsafe { self.block.publish(&mut request) } {
+            Ok(token) => {
+                self.in_flight.insert(token, (request, completion));
+                published += 1;
+                if each {
+                    self.block.notify();
+                    debug!("[virtio] notify requests=1");
+                }
+            }
+            Err(_) => self.finish(&completion, Err(IoError::Device)),
+        }
+    }
+    // 任何已发布项必须在调用者阻塞之前得到设备通知。
+    if !each && published != 0 {
+        self.block.notify();
+        debug!("[virtio] notify requests={}", published);
+    }
+}
+```
+
+驱动检查队首请求所需的描述符数。若当前资源不足，队首继续保留在 pending 中，驱动结束本轮发布。此前已成功发布的请求仍需通知设备。若先等待资源再通知，设备可能根本没有开始处理这批请求。
+
+完成中断回收描述符后，再次调用 pump() 继续发布。与唤醒全部资源等待者并重新竞争的方式相比，请求顺序由待提交队列维护，内核可以直接利用刚归还的描述符。
+
+#### 6.2.2 批量写入与通知合并
+
+文件系统的一次事务由若干有先后关系的提交阶段组成。日志数据对应多个独立盘块，能够使用 write_blocks() 一次交给设备层。提交头必须在此前的日志内容已经持久化后才能写入，因此不同阶段之间不能任意合并。
+
+![图 6-2　描述符分配及两次通知](assets/batch.svg)
+
+*图 6-2　描述符分配及两次通知*
+
+一次实际事件记录中，第 73～77 号事件连续发布 5 个写请求。此时仅余 1 个描述符，第 78 号事件记录资源不足，随后第 79 号事件通知设备。第 91～94 号事件发布剩余 4 项，第 95 号事件再次通知设备。
+
+[os/src/disk.rs · 第 311～326 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/disk.rs#L311-L326)
+
+```rust
+fn write_blocks(&self, blocks: &[(u32, Block)]) -> Result<(), IoError> {
+    if blocks.is_empty() {
+        return Ok(());
+    }
+    let interrupts = self.driver.exclusive_access().use_interrupts;
+    if !interrupts || option_env!("UTCORE_IO_MODE") == Some("A") {
+        for (id, block) in blocks {
+            self.write_block(*id, block)?;
+        }
+        return Ok(());
+    }
+    let requests = blocks
+        .iter()
+        .map(|(id, block)| Box::new(BlockRequest::write(*id, *block)));
+    self.submit(requests, blocks.len(), None).map(|_| ())
+}
+```
+
+批量大小由请求所需的描述符数和当前可用资源共同决定。图中的 5 项和 4 项来自该轮运行。若发生并发请求或较早的完成中断，单次发布的项数可能变化。验收时同时核对发布记录、设备通知和每个目标块最终写入的内容。
+
+### 6.3 同块并发读取合并
+
+多个线程可能在相近时刻访问同一未缓存盘块。第一个读请求已经发往设备，但数据尚未写入缓存，后续读取仍可能发生缓存未命中。驱动利用 reads 表登记正在读取的盘块，将这些读取合并到同一完成对象上。
+
+[os/src/disk.rs · 第 130～145 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/disk.rs#L130-L145)
+
+```rust
+let mut driver = self.driver.exclusive_access();
+let completion = if let Some(existing) = read_id.filter(|_| option_env!("UTCORE_IO_COALESCE") != Some("0")).and_then(|id| driver.reads.get(&id)) {
+    debug!("[virtio] coalesced block={}", read_id.unwrap());
+    Arc::clone(existing)
+} else {
+    let state = Completion {
+        read_id,
+        remaining: count,
+        error: None,
+        data: [0; 512],
+        waiter: WaitQueue::new(),
+    };
+    let completion = Arc::new(unsafe { UPSafeCell::new(state) });
+    if let Some(id) = read_id {
+        driver.reads.insert(id, Arc::clone(&completion));
+    }
+```
+
+首个读者创建 Completion，并将待完成项数设为 1。后续读者发现登记项后只取得同一对象的引用。无论有多少等待线程，设备实际承担的读取请求仍只有一项。
+
+[os/src/disk.rs · 第 166～179 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/disk.rs#L166-L179)
+
+```rust
+loop {
+    let mut state = completion.exclusive_access();
+    if state.remaining == 0 {
+        return if let Some(err) = state.error {
+            Err(err)
+        } else {
+            Ok(state.data)
+        };
+    }
+    state.waiter.register(0);
+    drop(state);
+    block_current_and_run_next();
+
+}
+```
+
+完成对象同时表达结果和等待条件。若中断在调用者登记等待之前已经结束，线程可以直接取得结果。若尚未完成，线程先登记再阻塞，恢复运行后重新检查 remaining。读失败也必须通知全部等待者，避免只有第一个调用者能够返回。
+
+#### 6.3.1 写后读一致性
+
+假设盘块 7 中原先保存数值 17，写者将其改为 34。若写请求进入队列时已有读请求，驱动必须解除旧读登记。否则，写入后发起的读操作可能错误地复用写入前的旧结果。
+
+![图 6-3　写入前后重叠的两个读请求](assets/race.svg)
+
+*图 6-3　写入前后重叠的两个读请求*
+
+仅在写入排队时解除登记仍然不够。读者 A 可在写请求入队后、写完成前新建读请求 R1。由于设备完成顺序可能变化，R1 的结果不一定包含写入后的新值。写完成时必须再次移除该盘块的读登记。
+
+[os/src/disk.rs · 第 182～193 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/disk.rs#L182-L193)
+
+```rust
+fn complete(&self) {
+    let mut driver = self.driver.exclusive_access();
+    driver.block.ack_interrupt();
+    while let Ok(token) = driver.block.pop_used() {
+        let (request, completion) = driver
+            .in_flight
+            .remove(&token)
+            .expect("unknown descriptor token");
+        // 与写入重叠的读也可能取得旧值，写完成后的读者须重新读取。
+        if let Some(id) = request.write_sector() {
+            driver.reads.remove(&id);
+        }
+```
+
+写完成后，读者 B 为同一盘块建立新请求 R2。若 R1 随后才完成，不能仅按块号删除登记，否则会把 R2 一并删除。完成路径使用 Arc::ptr_eq 核对当前登记的对象身份，再决定是否移除。撤销登记只影响后续合并，原有等待者仍持有自己的完成对象。
+
+#### 6.3.2 批次中的部分失败
+
+一个批次可以同时包含已成功完成、已交付设备以及仍在排队的请求。若其中一项失败，驱动既不能将整批立即视作成功，也不能直接释放设备仍然使用的请求内存。
+
+[os/src/disk.rs · 第 208～231 行](https://github.com/Snowed-night/AhaCore/blob/02509c1/os/src/disk.rs#L208-L231)
+
+```rust
+fn finish(&mut self, completion: &Arc<UPSafeCell<Completion>>, result: Result<Block, IoError>) {
+    let mut state = completion.exclusive_access();
+    state.remaining -= 1;
+    match result {
+        Ok(data) => state.data = data,
+        Err(err) if state.error.is_none() => {
+            state.error = Some(err);
+            let before = self.pending.len();
+            self.pending
+                .retain(|(_, item)| !Arc::ptr_eq(item, completion));
+            state.remaining -= before - self.pending.len();
+        }
+        Err(_) => {}
+    }
+    if state.remaining == 0 {
+        // 较早的读完成时，同一块可能已经有新的读请求。
+        if let Some(id) = state.read_id {
+            if self.reads.get(&id).is_some_and(|entry| Arc::ptr_eq(entry, completion)) {
+                self.reads.remove(&id);
+            }
+        }
+        state.waiter.wake_all();
+    }
+}
+```
+
+假定 9 项写入中已发布 5 项，剩余 4 项仍在等待。若首个完成的请求返回错误，remaining 先由 9 减为 8。随后删除同一批次未发布的 4 项，待完成数变为 4。其余 4 项仍须等设备返回后逐项回收。
+
+当 remaining 降至零，驱动返回所记录的首个错误。已经成功写入的块不会因同批其他请求失败而自动撤销。文件系统根据错误所处的日志阶段决定是否需要恢复，驱动仅负责收齐完成状态并维护资源生命周期。
+
+### 6.4 设备 I/O 性能测试
+
+#### 6.4.1 同块并发读取
+
+测试使不同线程分别打开文件，读取同一未缓存的数据块。固定设备提交模式，对比开启与关闭同块合并时的设备读请求数和全部读者完成读取所需的时间。
+
+![图 6-4　同一冷块的并发读取总耗时（ms）](assets/readtime.svg)
+
+*图 6-4　同一冷块的并发读取总耗时（ms）*
+
+**表 6-1　目标块的设备读请求数**
+
+| 读者数量 | 关闭合并 | 开启合并 | 减少比例 |
+| --- | --- | --- | --- |
+| 1 | 1 次 | 1 次 | 0% |
+| 2 | 2 次 | 1 次 | 50% |
+| 4 | 4 次 | 1 次 | 75% |
+
+4 个读者并发运行时，设备请求由 4 次减少到 1 次，所有线程完成读取的耗时中位数由 2.568 ms 降至 2.505 ms。两组时间的四分位区间有重叠。该测量能够确认重复设备请求减少，端到端时间还受到线程调度和完成通知的影响。
+
+#### 6.4.2 请求并发度与宿主运行条件
+
+模式 A 逐块提交并等待完成，模式 B 允许多个请求同时在途但逐项通知，模式 C 在相同资源上限下合并设备通知。A 与 B 比较请求并发度，B 与 C 比较通知方式。
+
+**表 6-2　32 KiB 写入负载的设备交互**
+
+| 提交方式 | 通知次数 | 写入耗时 |
+| --- | --- | --- |
+| A 逐块等待 | 257 | 59.94 ms |
+| B 逐项通知 | 257 | 73.62 ms |
+| C 合并通知 | 145 | 99.07 ms |
+
+在另一组混合负载中，模式 A 的峰值在途数为 1，模式 B 和 C 均为 5。在表中的写入负载下，合并通知减少了 112 次设备交互，本轮写入时间却有所增加。为检验宿主调度条件的影响，另用相同的三份测试内核与空盘进行 128 KiB 复核。
+
+![图 6-5　128 KiB 写入窗口的耗时（ms）](assets/iotime.svg)
+
+*图 6-5　128 KiB 写入窗口的耗时（ms）*
+
+QEMU 来宾始终只有一个虚拟 CPU。宿主仅允许逻辑 CPU 6 时，A 的耗时最短；放宽至逻辑 CPU 6 和 8 时，C 的耗时最短。该结果说明不同宿主执行条件下三种模式的耗时排序会发生变化。
+
+## 第 7 章 实验教学与评测平台
+
+### 7.1 平台总体设计
+
+AhaCore 将实验环境、实验指导和自动评测结合起来。每项实验由起始工程、参考实现、实验指导书、用户程序、评测脚本和评分配置组成。网页提供实验资料及提交入口，完整评测包支持在 Linux 或 WSL 中独立构建、运行和调试。
+
+<p align="center"><img src="assets/portal.png" width="920" alt="图 7-1　AhaCore 实验工作台"></p>
+
+*图 7-1　AhaCore 实验工作台*
+
+工作台左侧按实验显示已核验进度，右侧给出当前实验的起始代码、最高功能分、性能榜得分和提交次数。实验标识与界面序号分别管理。平台使用 proc、mm、ipc、fs、io 识别五个实验，下载包和题目分支统一使用 lab1 至 lab5。
+
+[AhaCore在线实验工作台](https://seclog.91666.icu:60000/?lab=proc)
+
+**实验之间的继承关系**
+
+以进程通信实验为例，其起始内核已经具有写时复制和页面置换能力。引入进程与线程控制块后，基础程序能够调度线程并通过管道交换数据。学生的改动集中在等待、传输和共享映射。评测除本章新增用例外，还检查已有的调度与内存隔离机制。
+
+#### 7.1.1 评测程序与配置
+
+评测包内的 UTtests/lab.json 记录实验标识、必需文件、可选文件、评分入口、测试权重和性能计分区间。评测脚本负责启动内核、运行工作负载并提取输出。评分模型按用例编号汇总状态和分值，界面据此展示判分明细。
+
+![图 7-2　教学平台与评测执行流程](assets/judge.svg)
+
+*图 7-2　教学平台与评测执行流程*
+
+**表 7-1　各实验的测试项组成**
+
+| 实验 | 必做功能 | 选做功能 | 性能采集 | 性能指标 |
+| --- | --- | --- | --- | --- |
+| 进程管理 | 13 | 0 | 3 | 5 |
+| 内存管理 | 19 | 0 | 1 | 5 |
+| 进程通信 | 14 | 0 | 5 | 5 |
+| 文件系统 | 14 | 3 | 5 | 5 |
+| 设备 I/O | 12 | 0 | 5 | 5 |
+
+五个实验共有 94 条结果记录。其中 72 条必做、3 条选做，另外 19 条负责采集性能数据。一次性能采集可以提供多个指标。例如内存管理的同一套负载同时记录页面分配、复制和换入数据。
+
+### 7.2 本地自测与分层提示
+
+完整评测包内置用户程序、内核代码、固件和判分器。运行 make judge 时，评测机在独立的工作目录中构建被测版本。指定用例或关卡时只执行相应测试，完整评测才会更新 local_grade.json。
+
+**表 7-2　以内存管理为例的本地操作**
+
+| 命令或参数 | 运行行为 |
 | --- | --- |
-| 1　多级目录 | 按路径分量逐级查找，支持创建子目录和修改工作目录。 |
-| 2　最近最少使用（LRU）块缓存 | 读取命中时移到队尾，缓存满时淘汰队首。 |
-| 3　日志提交与恢复 | 预写日志（WAL）依次持久化日志数据、提交头、目标块和清零后的提交头。 |
-| 4　文件系统功能扩展（选做） | 硬链接与符号链接、顺序预读、组提交。 |
+| make judge | 运行全部功能回归和性能采集 |
+| --only MM_STAGE2 | 在 JUDGE_ARGS 中限定为写时复制测试 |
+| --only MM_STAGE4.K4B | 单独检查 Clock 的第二次机会规则 |
+| make judge-watch | 监听允许修改的源文件，根据改动选择相关测试 |
+| make pack | 重新完整评测并生成 submit_mm.zip |
 
-### 实现分析
+**失败用例的定位**
 
-#### 1　文件名与索引节点
+以 Clock 测试 K4B 为例，页面成功换出并不说明算法正确。FIFO 也可以腾出同样多的页帧。测试让部分页面在进入候选队列后再次被访问，再检查访问位的清除情况和热点页的换入次数。
 
-文件名保存在目录项中。目录项用前 28 个字节存放以 0 结尾的名字，最后 4 个字节存放索引节点号。每个磁盘块有 512 字节，因而可以存放 16 个目录项。目录中记录的文件再多一些，便要继续为目录分配数据块。
+第一级提示指出需要满足的置换规则，第二级提示定位清除访问位与移动队首的条件，第三级提示进一步说明需要跟踪的状态。监听模式下，在被测源文件中写入 //?2 K4B 并保存即可查看对应提示。
 
-索引节点（inode）保存文件类型、大小和数据块索引。目录也有自己的 inode，只是它的数据块中按顺序存放的是目录项。我们从空镜像开始，建立目录 /work，切换到该目录后再创建文件 note，得到下表所示的结果。
+**成绩与源码的对应关系**
 
-| 操作 | 根目录中的名字 | work 中的名字 | 当前目录的 inode 号 |
-| --- | --- | --- | ---: |
-| 初始 | 空 | 尚未建立 | 0 |
-| 创建 /work | work → 1 | . → 1，.. → 0 | 0 |
-| 切换至 /work | work → 1 | . → 1，.. → 0 | 1 |
-| 创建 note | work → 1 | . → 1，.. → 0，note → 2 | 1 |
+打包器按文件清单提取 Rust 源码，计算源码摘要和判分器版本摘要，再对成绩记录计算摘要。构建过程中若源文件发生变化，本轮结果不能继续用于打包。摘要用于核对提交内容和版本，实际功能与性能仍需由服务器独立执行验证。
 
-路径查找时，每取出一个分量都要确认上一步得到的是一个目录。例如，note 是普通文件，因而查找 note/.. 应当失败。如果在处理字符串时预先消去这两个分量，反而会把一个无效路径解释成当前目录。
+#### 7.2.1 用例设计与错误定位
 
-<!-- page -->
+Clock 实验的第四关由四项测试组成。若只观察程序退出码，学生即使使用 FIFO，也可能读回全部写入的数据。为此，测试程序将数据正确性、置换次序、换出页继承和资源释放分别验证。
 
-#### 2　文件的打开与共享
+**表 7-3　Clock 页面置换测试项**
 
-进程打开文件时，根据路径得到 inode 号，建立一个打开文件对象，并在自己的文件描述符表中找一个空位。以后读写时，内核通过文件描述符取得该对象，按其中保存的偏移查找数据块。
+| 用例 | 分值 | 检查内容 | 演示记录 |
+| --- | --- | --- | --- |
+| K4A | 8 | 64 页阈值与换出、换入 | 通过 |
+| K4B | 10 | 访问位与第二次机会 | 未通过 |
+| K4C | 8 | 换出页的继承及数据隔离 | 通过 |
+| K4D | 6 | 解除映射后回收页帧与交换槽 | 通过 |
 
-两次独立的打开操作即使找到了同一个 inode，也各自保存文件偏移。若通过 `dup()` 复制文件描述符，两项则引用同一个打开文件对象。其中一项向后读了 100 字节，另一项接着读时看到的偏移也增加了 100。
+表中的结果来自本地评测演示。其余三项通过，表明换页路径能够保存和恢复数据，并能完成继承与回收。K4B 未通过，说明本次访问序列下的候选页选择没有满足第二次机会规则。该记录不足以直接认定某一行代码有误。
 
-![图 8　删除原目录项后，硬链接与符号链接的访问结果](../实验指导书/assets/03-hard-vs-symlink.svg)
+**从测试结果回到实现**
 
-硬链接为同一个 inode 增加一个名字。图中删除 record 后，saved 仍然指向原来的 inode。符号链接 latest 另外占用一个 inode，里面保存的是路径 record。再次打开 latest，路径查找就会失败。
+程序先构造超过驻留阈值的匿名区间，重新读取热点页，再引入新的页面。内核记录清除访问位的次数和热点页的额外换入次数。若热点页刚被访问便遭换出，应检查编译选项、候选页轮转以及清除访问位的操作是否保留了其他权限位。
 
-文件的最后一个名字被删除时，已有的打开文件对象可能仍然在使用这个 inode。我们把链接计数和打开引用分开处理，等到最后一个打开引用也被释放，才回收相应的 inode 和数据块。若在此期间发生重启，挂载时再检查链接计数已经为零的 inode。
+定位过程中可单独运行 MM_STAGE4.K4B，并保留同一访问序列作为回归输入。修复后再执行完整测试，确认未影响已有的写时复制与共享零页。局部测试结果仅用于定位，打包时重新全量验证。
 
-#### 3　混合索引
+### 7.3 在线复评与成绩管理
 
-一个 inode 占 128 字节，含有 28 个直接索引、一个一级间接索引和一个二级间接索引。每个块号占 4 字节，因此一个间接索引块恰好能保存 128 个块号。
+平台采用 FastAPI 提供课程、提交、排行与报告接口，使用 SQLite 保存提交记录和核验状态。评测工作进程按照队列次序取得作业，在隔离环境中将学生提交的源码覆盖到课程起始工程，运行指定镜像中的测试程序。
 
-| 文件逻辑块号 | 取得磁盘块号的途径 |
+![图 7-3　提交、核验与成绩表更新](assets/progress.svg)
+
+*图 7-3　提交、核验与成绩表更新*
+
+首次提交、可能提高已核验功能最高分的提交、符合榜单或抽查条件的提交以及只含源码的压缩包进入复评队列。复评时逐项比较必做项状态与得分。若本地已通过的必做项在线失败，或功能分差达到判定阈值，平台保留差异记录并将其标记为复评不符。
+
+排队中的本地满分可以在提交详情中查看，课程进度和榜单仍取已核验成绩。人工复评开始时保留原有有效排名，完成后在同一数据库事务内更新核验结果、功能榜与性能榜。功能最高分和性能最高分可来自不同提交。
+
+**回归验证**
+
+在隔离数据库中同时提交五份本地满分的参考答案，复评开始前课程累计分为 0。依次回放实际镜像的复评结果后，总分增加到 500。对内存管理再次发起复评时，原有总分保持不变。该测试检查状态转换和数据可见性，不用于比较处理机性能。
+
+#### 7.3.1 功能评价与独立性能排行
+
+每个实验的必做功能满分为 100 分。文件系统的三项选做合计 20 分，计入后功能分仍以 100 分为上限。性能榜要求必做项达到满分、性能采集有效且测量基线一致，避免由选做加分掩盖必做机制的缺失。
+
+<p align="center"><img src="assets/scores.png" width="920" alt="图 7-4　进程管理实验的独立性能榜"></p>
+
+*图 7-4　进程管理实验的独立性能榜*
+
+每个实验选取五项性能指标，各占 20 分。设实测值为 x，线性区间的下限和上限分别为 L 与 H，函数 clamp 将计算结果限制在 0 至 1。吞吐量等数值越高越好的指标按正向公式计算，时延等数值越低越好的指标按反向公式计算。
+
+**表 7-4　性能指标的线性折算**
+
+| 指标方向 | 单项得分 | 满分条件 |
+| --- | --- | --- |
+| 越高越好 | 20 × clamp((x − L) / (H − L)) | x ≥ H |
+| 越低越好 | 20 × clamp((H − x) / (H − L)) | x ≤ L |
+
+图中第一名的提交的切换次数比约为 0.6782，区间为 0.35 至 1.15，按反向公式得到约 11.8 分，平台显示 11.79 分。五项得分 18.88、11.79、9.87、20.00 和 14.62 相加，得到 75.16 分。运行读数、单项得分与性能总分在界面上分别显示。
+
+### 7.4 学情画像
+
+学情画像将进程调度、内存管理、进程通信、文件系统与设备 I/O 分别作为一个能力维度。对于每个维度，平台从已核验的功能成绩和有效性能记录中提取证据，保留相应提交编号，便于回溯到具体用例。
+
+<p align="center"><img src="assets/portrait.png" width="920" alt="图 7-5　五项实验的学情画像与复盘入口"></p>
+
+*图 7-5　五项实验的学情画像与复盘入口*
+
+若某项实验同时具备功能分 F 与性能分 P，该维度按 0.7F ＋ 0.3P 计算。若只有功能成绩，则使用功能分。没有有效记录的维度暂不参与平均。综合能力分为有效维度的算术平均值。
+
+示例中，进程管理的功能分为 100，性能分为 75.16，折算后为 92.55。其余四个维度为 90、10、15 和 52，平均得到 51.91。该分值用于描述学习情况，不改变课程总分或独立性能榜。
+
+下方复盘区域列出未通过的测试项和得分偏低的性能指标。用户可根据指标名称、实测值和目标区间定位需要进一步检查的模块。
+
+### 7.5 智能助教与实验报告
+
+<p align="center"><img src="assets/aha.png" width="135" alt="图 7-6　实验助手「阿哈」标识"></p>
+
+*图 7-6　实验助手「阿哈」标识*
+
+在实验指导书中选中文字后，学生可以把选中的原文与当前章节一并作为提问背景。在提交详情页发起提问时，平台还可关联本人提交的测试结果、相关源码差异和用例提示。不同入口使用同一套课程知识与实验标识。
+
+![图 7-7　实验助手的上下文组织与答疑流程](assets/assistant.svg)
+
+*图 7-7　实验助手的上下文组织与答疑流程*
+
+例如，用户引用 Clock 的访问位说明并追问某次换出结果，助手可根据章节与 K4B 的检查条件，引导其比较扫描前后的访问位、队列顺序和换入次数。提示内容服务于定位问题，功能分和性能分均由独立判分程序计算。
+
+**实验报告**
+
+报告首页列出核验状态、功能结果和性能测量，附录给出各功能项的结果。生成 Word 报告时，系统依据评测结果、核验状态、评语和模板版本判断已有报告能否复用。生成过程中若状态变化，旧报告不再发布。自动分析不可用时保留原始实测表格与用例明细。
+
+#### 7.5.1 上下文选择与结果追溯
+
+同一问题可能出现在指导书、成绩详情、排行榜或学情画像中。指导书需要定位当前章节，成绩详情需要关联具体的失败项，排行榜需要解释同一项测量在不同实现之间的差异。因此，平台将实验标识、页面类型、引用内容与提交编号作为上下文选择条件。
+
+**表 7-5　不同入口的上下文与反馈内容**
+
+| 入口 | 主要依据 | 反馈内容 |
+| --- | --- | --- |
+| 在线指导书 | 选中文本、章节标题 | 解释术语、触发条件与相邻代码的作用 |
+| 本人提交 | 失败编号、原因和代码差异 | 指出需要核对的状态与最小验证步骤 |
+| 性能排行 | 实测值、优化方向、计分区间 | 解释分值并提供控制变量的对照建议 |
+| 学情画像 | 薄弱模块、低分指标 | 定位相关实验与应复查的用例 |
+
+**源码上下文**
+
+助手先核对提交记录是否属于当前用户，再比较本次源码与对应实验起始包。输入材料按相关文件、用例标识和关键词组织。历史消息用于承接后续提问，不能代替当前提交中的实测数据。
+
+**答疑与评测的边界**
+
+在性能问题中，助手需要同时区分指标的原始读数、计分区间、优化方向与折算得分。以第 7.3.1 节的切换次数比为例，原始比值用于说明运行行为，折算分值只用于比较该指标在给定计分区间内的位置。报告中的测量表和性能图直接从评测数据生成，自动分析只用于补充正文。核验状态、榜单和成绩仍以评测记录为准。
+
+## 第 8 章 系统测试与总结
+
+### 8.1 测试环境与方法
+
+内核功能测试首先对各实验起点和参考实现运行相同的用例，通过调度事件、映射状态、管道传输结果和设备计数检查关键机制。性能测试进一步固定工作负载，改变待比较的实现。跨内核测试则使用相同的测试逻辑，分别适配各教学内核的调用约定。
+
+**表 8-1　单内核算法对照的测试条件**
+
+| 项目 | 配置与方法 |
 | --- | --- |
-| 0～27 | 直接从 inode 取出 |
-| 28～155 | 通过一级间接索引块查找 |
-| 156～16,539 | 先查二级索引的外层块，再查相应的内层块 |
+| 主机 | AMD Ryzen 9 7945HX，WSL2 Ubuntu |
+| 虚拟平台 | QEMU virt 8.2.2，TCG，单个 RV64 虚拟 CPU |
+| 构建环境 | Rust nightly-2024-05-02，RustSBI |
+| 统计方法 | 各组 10 轮，使用中位数和第 25、第 75 百分位 |
+| 控制条件 | 同组固定程序、CPU 绑定范围与输入，轮换执行顺序 |
 
-例如，要从文件偏移 600 开始读 100 字节，600 除以 512 商 1 余 88。取第 1 号直接索引指向的盘块，从块内偏移 88 读出即可。相邻逻辑块在磁盘上的位置可以相隔很远。
+**表 8-2　五个实验的起始工程与参考实现**
 
-<!-- page -->
+| 实验 | 起始功能分 | 参考功能分 | 本轮参考性能分 |
+| --- | --- | --- | --- |
+| 进程管理 | 36 | 100 | 74.49 |
+| 内存管理 | 16 | 100 | 74.88 |
+| 进程通信 | 10 | 100 | 69.21 |
+| 文件系统 | 15 | 100 | 65.90 |
+| 设备 I/O | 52 | 100 | 77.03 |
 
-### 块缓存与顺序预读
+起始分取各完整包的功能测试，参考成绩取隔离评测记录，内存管理取最近一次人工复评结果。性能分由该次提交的五个指标折算，前文的十轮对照用于研究算法变化。两组数据的负载和统计方法分别保留。
 
-解析路径需要多次读取目录项和 inode。如果在同一目录下先后打开几个文件，内核可能反复访问相同的盘块。我们用一个容量为 16 块的缓存保存最近读取的内容，以磁盘块号作为查找依据。目录块、位图块、inode 所在块和文件数据块都可以进入缓存。
+### 8.2 跨内核性能对比
 
-![图 9　路径查找及容量为三块时的缓存淘汰次序](../实验指导书/assets/01-dir-tree-lru-cache.svg)
+横向对照采用 AhaCore 教学内核、rCore 第五章与第九章内核以及 xv6-riscv。每种配置独立冷启动 10 次，内存设置为 128 MiB。测试程序读取来宾时钟，排除引导与串口打印时间。不同内核保留自身的调度策略和系统调用实现。
 
-上图右侧把容量缩小到三块。先后读入 10、11、12，再读 10。此时两种缓存都有命中，区别在于最近最少使用算法（LRU）把 10 移到了队尾。接着读 13，FIFO 淘汰 10，LRU 淘汰 11。只有下一次又读到 10，刚才更新次序的作用才体现出来。
+**表 8-3　进程创建与回收及管道传输**
 
-#### 1　预读
+| 内核 | 4 MiB 不改写 | 1 MiB 改写一半 | 管道吞吐量 |
+| --- | --- | --- | --- |
+| AhaCore | 1.087 ms | 1.995 ms | 44.55 MiB/s |
+| rCore ch5 | 3.933 ms | 0.810 ms | 未参测 |
+| rCore ch9 | 4.323 ms | 0.941 ms | 9.53 MiB/s |
+| xv6-riscv | 19.467 ms | 5.400 ms | 1.06 MiB/s |
 
-我们还在打开文件对象中记录了上一次读取的结束偏移。连续跨块读取时，可以提前把下一逻辑块读入缓存。例如，进程从文件起点开始，每次读 512 字节。第二次读取紧接上次的结束位置，又正好从新块的开头读起，就可以同时预读第 2 号逻辑块。
+**进程创建与写入比例**
 
-这里的预读在当前读取路径中同步完成。它可能延长本次读取的时间，换取以后一次缓存命中。预读不改变用户看到的文件偏移，即使预读失败，本次已经读出的数据仍然有效。
+父进程预写 4 MiB 数据，子进程创建后直接退出。此时 AhaCore 可以共享大部分用户数据页。改用预写 1 MiB、子进程改写一半页面的负载后，AhaCore 耗时超过两个 rCore 版本。两组负载同时改变了数据规模和写入比例，因此另需利用固定规模的组内对照判断写时复制的成本。
 
-#### 2　缓存块的淘汰
+在固定 1 MiB、采用相同调度策略的对照中，子进程不改写时，立即复制与 COW 的耗时分别为 1.086 和 0.364 ms；子进程写满数据区时，分别为 0.933 和 3.691 ms。后者承担了逐页触发异常并建立副本的额外开销。
 
-若正在修改的块恰好位于队首，淘汰时是否要先写回磁盘？在 AhaCore 中，尚未提交的修改另存于事务的暂存块里，缓存中的旧副本可以直接淘汰。只有事务成功提交以后，新内容才进入已提交的缓存。
+**管道容量与吞吐量**
 
-### 测试
+管道单次请求为 4 KiB，校验总量为 256 KiB。将 rCore ch9 的容量从 32 B 增至 512 B 后，吞吐量由 9.53 提高至 28.61 MiB/s。同为 512 B 时，AhaCore 的吞吐量约为其 1.56 倍。该对照排除了容量差异，仍包含调度和复制实现等多项差异。
 
-在主机模拟盘上，18 次读取共访问缓存 36 次。FIFO 需要读盘 18 次，LRU 需要 16 次。测试同时记录热点数据块的读取次数，以确认第二次访问确实由缓存提供。
+### 8.3 设计迭代与问题分析
 
-<!-- page -->
+#### 8.3.1 内存分配与进程创建的边界
 
-### 预写日志与崩溃恢复
+早期版本把写时复制与调度放在同一个实验中。引入匿名区间和交换槽后，创建进程时需要分别处理尚未建立页表项的区间、只读页、共享零页、私有驻留页和已经换出的页面。若仅遍历当前有效的叶页表项，将遗漏未访问区间和换出页。
 
-#### 1　向空文件写入 2,048 字节
+五实验版本把写时复制移入内存管理实验。地址空间统一负责继承映射和页帧引用，进程模块只处理子进程资源、返回值和父子关系。后续的共享内存实验可以直接使用映射属性区分共享页与私有页。
 
-接着前面创建文件的例子。假设 /work/note 已经存在，长度为 0。进程从偏移 0 写入 2,048 字节，需要四个数据块。此时位图、inode 和文件内容都要发生变化。下表给出了这一镜像中需要修改的六个盘块。
+#### 8.3.2 文件系统与设备层的职责划分
 
-| 目标块号 | 所在区域 | 要保存的内容 |
+在每次单块写入后立即等待完成，即使设备支持多请求并发，单个写者也很难产生稳定的批量负载。为此，文件系统把同一日志阶段的独立目标块组织成一批，驱动依据描述符余量分次发布。通过保留默认逐块实现，可以在日志流程不变时分别比较三种设备提交策略。
+
+#### 8.3.3 事件计数与应用耗时
+
+减少无效调度、减少页帧复制和减少设备通知都可以在内核中直接计数。应用完成时间还包含调度等待、异常处理与设备排队。测试同时保存机制计数和实际耗时，并对影响较大的宿主绑定范围做复核。由此可分别判断预期机制是否生效，以及该机制在特定负载下是否产生可测量的收益。
+
+#### 8.3.4 兼容性验证的范围
+
+面向国赛 RV64 测例的 Linux ABI 适配在独立分支完成。该分支额外提供用户程序装载和系统调用兼容能力。其本地分批判分结果与课程功能分、独立性能分分别记录，教学内核的设计与测试以五个实验分支为准。
+
+### 8.4 工作总结与后续设计
+
+本项目在同一套 RISC-V 教学内核上实现了调度、虚拟内存、进程间通信、文件系统与设备管理五个实验。各实验共用内核资源管理和事件采集机制，具有独立的起始版本、参考版本和验证条件。教学平台将源码修改、测试项、性能读数与提交记录关联起来。
+
+**表 8-4　后续设计方向**
+
+| 模块 | 当前限制 | 后续设计 |
 | --- | --- | --- |
-| 2 | inode 区 | inode 2 的文件长度及四个直接索引 |
-| 1026 | 数据块位图 | 将刚分配的四个数据块标为已占用 |
-| 1036～1039 | 数据区 | 每块保存 512 字节的文件内容 |
+| 进程调度 | 各层配额与提升周期预先确定 | 依据就绪队列长度和等待时间调整调度参数，比较响应时间与切换成本 |
+| 内存管理 | 各进程使用相同的驻留阈值 | 依据近期工作集和缺页频率调整进程的驻留预算 |
+| 进程通信 | 共享页读写顺序由应用维护 | 在共享内存中组织有边界的消息队列，记录长度、发送者与提交状态 |
+| 文件系统 | 同步预读的额外访问可能占用当前线程时间 | 按顺序访问的连续程度控制预读窗口，统计预读命中和无效读盘 |
+| 设备 I/O | 大批写入可能延长小读请求的等待时间 | 在保留刷盘顺序和同块依赖的前提下，为读请求预留描述符并限制最长等待时间 |
 
-这里 inode 的编号和它所在的磁盘块号恰好都是 2。实际上 inode 区从块 2 开始，一个块内有四个 inode，因而 inode 2 在块内的偏移为 256 字节。
+功能扩展仍以可重复的实验为基础。以动态驻留预算为例，两进程分别访问 96 页和 32 页的工作集。在物理页帧总量相同的条件下，先比较固定配额与动态配额的换入次数，再交换两进程的访问规模，观察配额重新分配所需的时间，以及原有热点页面被换出的比例。
 
-为四个数据块分配空间时，要修改四次位图。第二次分配必须先取得第一次改过的位图副本，否则同一块可能被分配两次。因此我们按块号暂存修改，最终只须提交一份含有四次修改的位图。
+### 8.5 版本与参考资料
 
-#### 2　提交的次序
+本文的 Rust 代码段取自 AhaCore 完整教学内核的参考提交 02509c1。代码框左侧标注源文件行号，路径从仓库根目录起算。调度和内存在接入多线程后继续沿用前序实验的算法，文中以最终的线程级调度路径说明跨模块关系。
 
-假设新的文件长度和索引已经写回，位图却还保留着原来的内容。若在此时断电，重启后就可能把上述四个数据块再次分配给其他文件。为此，我们在盘上预留一块提交头和 24 个日志数据块，把整个目标块修改以后的内容先写入日志区。
+**表 8-5　算法复测所用版本**
 
-| 阶段 | 本例中的写入位置 | 刷盘以后可以进行的工作 |
+| 参考分支 | 复测提交 | 对照配置 |
 | --- | --- | --- |
-| 写日志数据 | 块 32769～32774 | 写入指明六个目标位置的提交头 |
-| 写提交头 | 块 32768 | 按记录覆盖目标块 |
-| 写目标块 | 块 2、1026、1036～1039 | 清除提交头 |
-| 清提交头 | 块 32768 | 为下一次事务复用日志区 |
+| lab1_answer | 5d809c2 | RR、Stride、MLFQ |
+| lab2_answer | e8cf593 | 立即复制、COW、FIFO、Clock |
+| lab3_answer | 8de6359 | 轮询与阻塞、管道与共享内存 |
+| lab4_answer | 3be0cc1 | FIFO、LRU、日志与扩展 |
+| lab5_answer | 687f27f | 设备模式 A、B、C 及读合并 |
 
-每个阶段都以一次刷盘结束。设备报告写请求完成时，数据仍可能在易失缓存中。刷盘成功返回后，我们才能据此确定下一步可以写哪些块。
+跨内核测试采用另一组冻结版本，其中教学内核为 a65837e。平台交互与学情画像依据实验教学平台版本 b3e9fcb。工作台、排行榜和画像均为演示环境的界面记录，来自不同操作阶段。
 
-<!-- page -->
+**参考资料**
 
-#### 3　日志的恢复
+[1] LearningOS，rCore-Tutorial-Guide，第五至第九章。开发基线 1480adc，用户程序子模块 a059366。
 
-如果第二次刷盘刚刚完成，六个目标块一个都还没有更新，此时断电，重新打开 note 应当读到多少数据？
+[2] rCore-Tutorial-Book-v3。参考页表切换、线程同步、文件系统与设备中断的实现。
 
-提交头中已经保存了六个目标块的块号，日志区内保存了六个块的新内容。挂载时只需按记录重新写回这些块，完成刷盘后再清空提交头。因此恢复以后的文件长度为 2,048 字节。
+[3] Arpaci-Dusseau，Operating Systems: Three Easy Pieces。参考多级反馈队列、虚拟内存和文件系统一致性章节。
 
-![图 10　用两个目标块说明日志的提交与重放](../实验指导书/assets/02-wal-four-flushes.svg)
+[4] rcore-os，virtio-drivers，版本 4ee80e5。参考块设备队列、描述符与完成通知。
 
-图中以两个块的旧值 11、12 和新值 21、22 表示一次修改。如果安装目标块时只写完第一块，重放会再次写入 21，随后写入 22。由于日志保存的是块的完整内容，多次覆盖同一位置的结果相同。恢复过程中再次断电，也可以从有效的提交头重新开始。
+[5] MIT，xv6-riscv，版本 fa2ddcb。作为教学内核横向测试的对照实现。
 
-#### 4　刷盘出错的处理
+[内核实验逐轮数据与复测条件](https://github.com/Snowed-night/AhaCore/tree/main/docs/内核测试/lab-benchmarks)
 
-第二次刷盘返回错误时，提交头可能已经写到磁盘。此时若简单地认为本次提交失败，立即让下一次事务覆盖日志数据，重启时原提交头就可能指向另一组内容。
+[跨内核对照报告与复现材料](https://github.com/Snowed-night/AhaCore/tree/main/docs/内核测试/benchmarks)
 
-因此，在尝试写提交头以前发生错误，可以放弃本批修改。从开始写提交头起发生错误，文件系统就清空相关缓存并进入需要恢复的状态。挂载时检查提交头，空头表示无须重放，有效头按日志恢复。若标识、数量或目标块号非法，则停止恢复并报告错误。
 
-### 测试
-
-我们在模拟盘上分别在四次刷盘处注入故障，重启后检查两个目标块能否保持同一版本。正常提交两个目标块需要六次块写入和四次刷盘，其中两次写日志数据，两次写目标块，另外两次写入和清除提交头。
-
-组提交使多个写者可以共用一份提交头。若两次写入合并后没有超过 24 个不同的目标块，又通过了块版本检查，便可以共用这四次刷盘。参加同一批次的写者取得相同的提交结果。
-
-<!-- page -->
-
-## 第 7 章　块设备 I/O 模块
-
-### 功能介绍
-
-前面介绍了文件系统怎样确定一次事务中各个块的写入次序。对于同一阶段的六个日志数据块，文件系统在提交以前就已经知道了它们的内容和目的位置。将第一块交给设备后，还需不需要等这一块完成再提交第二块？
-
-在实验四的同步驱动中，CPU 循环检查请求是否完成。实验五的题目已经支持完成中断，线程等待时可以让其他线程运行。在此基础上，我们把整组请求交给驱动，由驱动根据设备队列的空位决定每次发出多少项。
-
-| 实验关卡 | 主要工作 |
-| --- | --- |
-| 1　请求排队与完成处理 | 按队首需求分配描述符，回收完成项后继续发布，整组结束后唤醒等待者。 |
-| 2　同一块的并发读取合并 | 同一块尚未完成的读可共用结果，同块写入排队和回收时分别清除旧读登记。 |
-| 3　批量写入与通知合并 | 同阶段允许多项在途，一轮发布后合并通知，保留 WAL 阶段之间的刷盘。 |
-
-### 实现分析
-
-#### 1　VirtIO 描述符
-
-描述符记录设备可以访问的内存地址、长度与访问方向。我们将同一请求使用的描述符连接成一条链。以写入一个盘块为例，设备先读取请求头，取得要写入的扇区号，再读取一个 512 字节的数据区，最后将处理结果写入状态字节。
-
-| 请求 | 请求头 | 数据区 | 状态字节 | 描述符数 |
-| --- | --- | --- | --- | ---: |
-| 读一块 | 设备读 | 设备写 | 设备写 | 3 |
-| 写一块 | 设备读 | 设备读 | 设备写 | 3 |
-| 刷盘 | 设备读 | 无 | 设备写 | 2 |
-
-教学内核的设备队列有 16 个描述符，空队列可容纳五个普通单块请求，还余一个空位。内核把描述符链首编号写入可用环，通知设备检查队列。设备完成后，将链首编号填入已用环。
-
-请求头、数据区和状态字节都保存在堆上分配的请求对象中。即使提交线程已经阻塞，驱动仍持有这个对象。只有内核取回完成项以后，才可以回收相应的存储空间。
-
-<!-- page -->
-
-#### 2　一次提交六个写请求
-
-六个日志块依次编号为 W1～W6。这六项共用一份完成状态。待发布队列 pending 保存等待空位的请求，在途请求表 in_flight 按描述符链首编号 token 保存已发出的请求。完成状态中的 remaining 记录这一组尚未结束的请求数。
-
-假设设备队列初始为空，第一次中断只回收 W1，第二次中断回收其余五项。在合并通知模式下，提交和回收的过程如下表所示。
-
-| 操作 | 待发布 | 在途 | 空闲描述符 | 未结束 |
-| --- | --- | --- | ---: | ---: |
-| 六项入队 | W1～W6 | 空 | 16 | 6 |
-| 发布前五项并通知 | W6 | W1～W5 | 1 | 6 |
-| 第一次中断回收 W1 | W6 | W2～W5 | 4 | 5 |
-| 在中断中发布 W6 并通知 | 空 | W2～W6 | 1 | 5 |
-| 回收其余五项 | 空 | 空 | 16 | 0 |
-
-如果直到 W6 发布以后才进行第一次通知，W6 需要的三个描述符又从哪里来？当设备还在等待通知时，前五项就无法向前推进。因此驱动每次结束发布，只要本轮已有请求交给设备，就应先发出通知。
-
-#### 3　从设备中断回到提交线程
-
-设备中断由平台级中断控制器 PLIC 转交内核。内核读出中断源编号，确认是工作盘的中断以后，循环取出已用环中的完成项。完成次序可以和提交次序不同。块号表示请求访问磁盘的什么位置，token 则用来查找完成的是哪一项请求。
-
-上表的第四行中，待发布队列已经空了，仍有五项请求在设备一侧。直到最后一项回收，内核才唤醒等待整组结果的线程。该线程再次获得处理机，便从原来的等待处继续执行。
-
-如果先回收的 W2 出错，驱动记下第一个错误，取消尚在排队的 W6，继续回收另外四项。在途请求全部结束后才向文件系统返回错误。已经写出的内容由上一章的日志机制处理。
-
-<!-- page -->
-
-### 同一盘块的并发读合并
-
-既然已经有了块缓存，为什么两个线程读取同一文件，设备还可能读两次同一盘块？
-
-假设 A 查缓存时没有找到块 1036，于是向设备提交一个读请求并阻塞。这时 B 也来读块 1036。虽然读请求已经发出，数据却还没有放入缓存，B 查缓存仍会失败。为此我们用 `reads` 记录仍可合并的读请求，让 B 和 A 一起等待，读取成功时各自取得一份数据，失败时两者都取得错误。
-
-![图 11　读写同一盘块时可以共用的读取结果](../实验指导书/assets/01-read-after-write.svg)
-
-如果写者要将块中的 17 改为 34，驱动在写请求入队时就要删除旧读登记。这里还需要考虑一种情形。写入期间线程 A 又发起了一个新读请求，它仍有可能取到 17。假如只清理第一次登记，写入成功后才发起读取的线程 B 仍有可能加入 A 的请求。
-
-所以写请求完成时还要再次删除该块的读登记。原读者持有的完成状态继续有效。旧读请求回收时，也只有在登记仍指向自己时才可以删除该项，以免误删后来建立的新请求。
-
-### 测试
-
-写后读测例让先到达的读者延迟领取结果，写入完成后再使该盘块离开文件缓存。另一个读者重新打开文件，检查读出的 512 字节是否都是新值。这样，即使文件缓存无法直接提供新数据，测试仍能检查驱动是否错误地复用了旧请求。
-
-同块读取失败的测例则要求两个读者都结束等待。只要有一个线程仍然阻塞，即使另一个线程已经返回了正确的错误码，这次测试也无法完成。
-
-<!-- page -->
-
-### 批量写入与通知合并
-
-我们把同一组写入分别交给三种方式处理，下面仍以一次写入六个盘块为例。
-
-| 方式 | 提交过程 | 写请求数 | 通知次数 |
-| --- | --- | ---: | ---: |
-| A　逐块等待 | 前一项完成并返回，再提交下一项 | 6 | 6 |
-| B　多项在途 | 先发五项，回收后续发一项，每项通知 | 6 | 6 |
-| C　合并通知 | 发布顺序与 B 相同，每轮通知一次 | 6 | 2 |
-
-如果把第 6 章写入 note 的整个事务计算在内，写日志数据和写目标块各要六次写入，记录和清除提交头各一次，再加四次刷盘，一共有 18 个设备请求。按上表的条件，C 模式在两个六块阶段各通知两次，加上两次提交头写入和四次刷盘，共通知 10 次。
-
-通知是内核要求设备查看可用环。中断则是设备通知内核有请求完成。一次中断可以回收多项请求，因而上述 10 次通知也不能用来计算中断次数。
-
-### QEMU 测试
-
-在 `lab5_answer` 的批量写入用例中，我们用预先制作的镜像写入 32,768 字节，记录写入阶段实际发布的读、写和刷盘请求，再启动一次 QEMU 校验读回的数据。另一次性能测试连续写入 32 份 4 KiB 数据，在关闭文件后结束计时。
-
-| 测试负载 | A | B | C |
-| --- | ---: | ---: | ---: |
-| 32 KiB 回归，设备请求数 | 257 | 257 | 257 |
-| 32 KiB 回归，设备通知次数 | 257 | 257 | 145 |
-| 128 KiB 连续写入，耗时中位数 | 325.81 ms | 255.59 ms | 225.60 ms |
-
-从 A 到 B，同一线程逐块阻塞和重新提交的次数减少了。从 B 到 C，在同样允许多个请求在途的情况下，写设备通知寄存器的次数又有所减少。在本次 128 KiB 负载中，后一步使完成时间缩短了 11.73%。
-
-<!-- page -->
-
-## 第 8 章　系统测试
-
-### 从管道读入文件
-
-前面各章分别说明了每个模块的工作。把这些模块接在一起，还需要解决同一线程在不同位置等待时，哪些信息必须保留下来的问题。这里以一个进程接收另一个进程的 2,048 字节数据并写入文件为例。
-
-设父进程创建一条管道后调用 `fork()`。子进程保留写端，父进程保留读端。父进程预先用 `mmap()` 申请一页私有缓冲区，并已打开空文件 note。
-
-| 时刻 | 发生的操作 | 跨越本次操作仍需保留的状态 |
-| --- | --- | --- |
-| 1 | 父进程读空管道，阻塞 | 读端引用、用户缓冲区地址和已读长度 |
-| 2 | 子进程写满 512 字节并唤醒读者 | 管道内的有效数据和写者剩余长度 |
-| 3 | 父进程第一次向匿名页写回数据 | 匿名区间的原始权限及已建立的页表映射 |
-| 4 | 父子交替运行，父进程取得 2,048 字节 | 用户页帧与打开文件对象 |
-| 5 | 文件系统提交六个日志数据块 | 暂存的新块内容和六个目标块号 |
-| 6 | 等待设备完成，线程切回调度循环 | 在途请求对象、整组完成状态和线程内核栈 |
-| 7 | 四个日志阶段全部结束 | 文件的新长度、数据块索引和打开文件偏移 |
-
-同一个读者可以因管道为空而切出，也可以稍后因磁盘写入而切出。前一次由另一个进程写入数据来唤醒，后一次通常由设备完成中断来唤醒。调度器在两种情况下取得的都是一个可以继续执行的线程。
-
-### 测试方法
-
-上表是按程序控制流推演的一种执行次序。实际测试分别在管道跨环复制、用户缓冲区跨页写回、事务断电恢复和设备请求完成处检查数据。这样，当读回文件内容出现差异时，可以沿着产生数据、传送数据和持久化数据的次序查找出错的位置。
-
-<!-- page -->
-
-### 各模块的测试结果
-
-为了观察一项修改对前面各模块的影响，我们在最终教学内核上重新运行了五项实验的回归测例。文件系统的断电测试另在主机模拟盘上完成，以便在指定的刷盘位置停止并重新挂载。
-
-| 测试入口 | 主要检查内容 | 结果 |
-| --- | --- | --- |
-| test_lab1.py | 同级轮转、累计用时、降级、抢占及提升 | 通过 |
-| test_cow.py | 父子页分离、时间写回与原有进程功能 | 通过 |
-| test_vm.py | 惰性建页、共享零页、换出页继承和槽回收 | 通过 |
-| test_ipc.py | 管道、共享内存、线程参数与条件变量 | 通过 |
-| test_fs.py | 目录和链接，重启后读取相同文件 | 通过 |
-| test_io.py | 请求排队、同块读、通知及故障唤醒 | 通过 |
-| easy-fs 主机测试 | 缓存、日志恢复、组提交与预读 | 22 项通过 |
-
-### 性能对比
-
-在 QEMU 8.2.2 上，我们将教学内核配置为单核、128 MiB 内存，分别启动 10 次，以下给出中位数。每轮往返传递一个字节，共 1,024 轮。吞吐量测试单向传送 256 KiB，每次请求 4 KiB，读端校验收到的内容。
-
-| 内核 | 管道容量 | 往返时间（µs） | 吞吐量（MiB/s） |
-| --- | ---: | ---: | ---: |
-| rCore-Tutorial ch9 | 32 B | 66.76 | 9.53 |
-| rCore-Tutorial ch9 等容量组 | 512 B | 67.66 | 28.61 |
-| xv6-riscv | 512 B | 181.77 | 1.06 |
-| AhaCore | 512 B | 62.29 | 44.55 |
-
-把 rCore 的管道容量扩大到 512 字节后，连续传输的吞吐量已经有所提高。为进一步考察复制方式的影响，我们在实验三的同一内核中固定阻塞等待方式，再将逐字节复制改为切片复制。此时吞吐量从 39.49 MiB/s 提高到 46.34 MiB/s。
-
-国赛测试程序使用独立的 RV64 Linux 兼容分支。该分支增加了动态装载、文件映射、信号处理等接口。上表的 AhaCore 一行使用五个实验完成后的教学内核。
-
-<!-- page -->
-
-## 第 9 章　参照版本与增量贡献
-
-### 参照版本
-
-AhaCore 以 LearningOS 训练营的 rCore-Tutorial ch5 为起点。原内核已经完成了启动、陷阱处理、Sv39 分页、进程创建和时间片轮转等工作。我们保留了这些模块的基本调用关系，在后续各阶段逐步改变它们管理资源的方式。
-
-| 来源 | 本项目采用的部分 |
-| --- | --- |
-| LearningOS ch5，1480adc | 内核基本框架、进程与地址空间 |
-| LearningOS ch6，0d0c8f1 | easy-fs 磁盘布局和镜像制作工具 |
-| rCore-Tutorial-Test，a059366 | 用户态程序库及原有回归程序 |
-| virtio-drivers，4ee80e5 | 设备探测、块请求及描述符队列 |
-| RustSBI Prototyper，v0.4.1 | QEMU virt 平台启动固件 |
-
-### 主要工作
-
-1. **进程与内存。** 在调度器中记录任务的累计运行时间，把任务让出、被抢占和配额耗尽分别处理。通过同一套地址空间管理接口，把惰性分配、写时复制、共享零页和 Clock 页面置换接入用户缺页及内核读写路径。
-2. **线程与通信。** 将调度状态和运行现场移至线程控制块，进程保留对地址空间、文件和同步对象的管理。管道根据写入所需的空间选择等待者，父子进程还可以直接通过匿名共享页传送数据。
-3. **文件与设备。** 利用事务暂存块和物理重做日志实现恢复。以日志阶段为批量提交的边界，驱动根据描述符数发布请求并合并通知。通过同块写入前后的两次清理，限制并发读取的合并范围。
-4. **实验与评测。** 分别提供五个可运行的题目版本、参考实现、设计记录与实验指导。保留原始测量结果，使同一项改动在不同负载下的收益和代价可以重复检查。
-
-项目内核源码采用 GPL-3.0，原创文档采用 CC BY-SA 4.0。VirtIO 驱动与 RustSBI 固件保留各自的 MIT 许可和上游说明。
-
-<!-- page -->
-
-## 第 10 章　参考文献
-
-### 教程与参考实现
-
-1. LearningOS．[rCore-Tutorial-Guide](https://learningos.cn/rCore-Tutorial-Guide/)．进程管理、文件系统、进程间通信和并发。
-2. rCore 开发者．[rCore-Tutorial-Book 第三版](https://rcore-os.github.io/rCore-Tutorial-Book-v3/)．地址空间、进程及 I/O 设备。
-3. Arpaci-Dusseau R. H.，Arpaci-Dusseau A. C. [Operating Systems: Three Easy Pieces](https://pages.cs.wisc.edu/~remzi/OSTEP/)．多级反馈队列、页面替换和崩溃一致性。
-4. rCore Developers．[VirtIO 驱动源代码，版本 4ee80e5](https://github.com/rcore-os/virtio-drivers/tree/4ee80e5)．块请求与虚拟队列。
-5. MIT．[xv6-riscv](https://github.com/mit-pdos/xv6-riscv/tree/fa2ddcb7ca87a77af579380a6eafd5aff163b44f)．跨内核对照版本。
-6. 徐泽逸、汪子昊．《Glenda 内核设计手册》．本文的章节组织与版式参考。
-
-### AhaCore 源码与设计记录
-
-下表列出本文所用的各实验参考版本。代码目录均以相应版本的仓库根目录为起点。
-
-| 实验 | 参考版本 | 主要文件 |
-| --- | --- | --- |
-| [进程管理](../实验设计记录/lab1.md) | [5d809c2](https://github.com/Snowed-night/AhaCore/tree/5d809c2) | os/src/task/mlfq.rs、processor.rs |
-| [内存管理](../实验设计记录/lab2.md) | [e8cf593](https://github.com/Snowed-night/AhaCore/tree/e8cf593) | os/src/mm/memory_set.rs、clock.rs、swap.rs |
-| [进程通信](../实验设计记录/lab3.md) | [cf94243](https://github.com/Snowed-night/AhaCore/tree/cf94243) | os/src/task/wait.rs、os/src/fs/pipe.rs |
-| [文件系统](../实验设计记录/lab4.md) | [87d5c90](https://github.com/Snowed-night/AhaCore/tree/87d5c90) | easy-fs/src/durable.rs、journal.rs |
-| [块设备 I/O](../实验设计记录/lab5.md) | [a65837e](https://github.com/Snowed-night/AhaCore/tree/a65837e) | os/src/disk.rs、easy-fs/src/block_io.rs |
-
-### 测试资料
-
-[教学内核回归记录](../内核测试/evidence/regression.txt)　[管道实测](../内核测试/evidence/ipc-stage2.json)　[缓存与日志实测](../内核测试/evidence/cache-wal.txt)
-
-[跨内核测试报告](../内核测试/benchmarks/README.md)　[逐次数据](../内核测试/benchmarks/raw.csv)　[汇总数据](../内核测试/benchmarks/summary.csv)　[测例与复现方法](../内核测试/benchmarks/reproduce/README.md)
-
-[项目仓库](https://github.com/Snowed-night/AhaCore)　[版本与许可记录](../核心工作与上游来源/README.md)　[实验设计总览](../实验设计记录/README.md)
+[实验设计记录](../实验设计记录/README.md) · [实验指导书](../实验指导书/README.md) · [实验评测机](../实验评测机/README.md) · [性能实测](../内核测试/lab-benchmarks/README.md) · [上游来源](../核心工作与上游来源/README.md)

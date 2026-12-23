@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="454" viewBox="0 0 960 454"><title>一页共享缓冲区的交接</title>
+<rect x="0" y="0" width="960" height="454" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.7"/>
+<rect x="17.0" y="8" width="216" height="56" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="125.0" y="43.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">父进程</text>
+<polyline points="125.00,64.00 125.00,442.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="7 6" fill="none"/>
+<rect x="372.0" y="8" width="216" height="56" rx="8" fill="#E2F5F0" stroke="#08796E" stroke-width="1.7"/>
+<text x="480.0" y="43.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#08796E">共享页</text>
+<polyline points="480.00,64.00 480.00,442.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="7 6" fill="none"/>
+<rect x="727.0" y="8" width="216" height="56" rx="8" fill="#FFF3DD" stroke="#9B5714" stroke-width="1.7"/>
+<text x="835.0" y="43.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#9B5714">子进程</text>
+<polyline points="835.00,64.00 835.00,442.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="7 6" fill="none"/>
+<polyline points="125.00,120.00 480.00,120.00" stroke="#245C99" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="469.09,125.00 480.00,120.00 469.09,115.00" stroke="#245C99" stroke-width="1" stroke-dasharray="none" fill="#245C99"/>
+<rect x="121.0" y="116" width="8" height="8" rx="0" fill="#245C99" stroke="none" stroke-width="1.7"/>
+<text x="302.5" y="104.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">写入第 n 批数据</text>
+<polyline points="125.00,192.00 835.00,192.00" stroke="#245C99" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="824.09,197.00 835.00,192.00 824.09,187.00" stroke="#245C99" stroke-width="1" stroke-dasharray="none" fill="#245C99"/>
+<rect x="121.0" y="188" width="8" height="8" rx="0" fill="#245C99" stroke="none" stroke-width="1.7"/>
+<text x="480.0" y="176.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">就绪管道：本批数据可读</text>
+<polyline points="835.00,264.00 480.00,264.00" stroke="#08796E" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="490.91,259.00 480.00,264.00 490.91,269.00" stroke="#08796E" stroke-width="1" stroke-dasharray="none" fill="#08796E"/>
+<rect x="831.0" y="260" width="8" height="8" rx="0" fill="#08796E" stroke="none" stroke-width="1.7"/>
+<text x="657.5" y="248.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">读取数据并校验</text>
+<polyline points="835.00,336.00 125.00,336.00" stroke="#08796E" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="135.91,331.00 125.00,336.00 135.91,341.00" stroke="#08796E" stroke-width="1" stroke-dasharray="none" fill="#08796E"/>
+<rect x="831.0" y="332" width="8" height="8" rx="0" fill="#08796E" stroke="none" stroke-width="1.7"/>
+<text x="480.0" y="320.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">确认管道：本批读取完成</text>
+<polyline points="125.00,408.00 480.00,408.00" stroke="#245C99" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="469.09,413.00 480.00,408.00 469.09,403.00" stroke="#245C99" stroke-width="1" stroke-dasharray="none" fill="#245C99"/>
+<rect x="121.0" y="404" width="8" height="8" rx="0" fill="#245C99" stroke="none" stroke-width="1.7"/>
+<text x="302.5" y="392.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">复用缓冲区，写入第 n+1 批</text>
+</svg>

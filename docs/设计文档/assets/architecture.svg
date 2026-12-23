@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="610" viewBox="0 0 960 610"><title>AhaCore 教学内核架构</title>
+<rect x="0" y="0" width="960" height="610" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.7"/>
+<rect x="10" y="8" width="940" height="77" rx="9" fill="#EDF3FA" stroke="#C6D4E2" stroke-width="1.7"/>
+<text x="88" y="53.28" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="700" fill="#183550">用户态</text>
+<rect x="169" y="19" width="250" height="53" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="294.0" y="53.42" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">Shell 与用户程序</text>
+<rect x="428" y="19" width="250" height="53" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="553.0" y="53.42" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">内核功能测例</text>
+<rect x="687" y="19" width="250" height="53" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="812.0" y="53.42" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">性能测试程序</text>
+<polyline points="480.00,85.00 480.00,120.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="475.00,109.09 480.00,120.00 485.00,109.09" stroke="#526980" stroke-width="1" stroke-dasharray="none" fill="#526980"/>
+<text x="462" y="108.12" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="400" fill="#245C99">ecall</text>
+<rect x="10" y="122" width="940" height="368" rx="9" fill="#FAFBFD" stroke="#C6D4E2" stroke-width="1.7"/>
+<rect x="26" y="137" width="908" height="54" rx="7" fill="#183550" stroke="none" stroke-width="1.7"/>
+<text x="480" y="171.28" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="700" fill="#FFFFFF">陷阱入口与返回    /    系统调用分发    /    时钟与外部中断</text>
+<polyline points="112.00,192.00 112.00,220.00" stroke="#245C99" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="107.00,209.09 112.00,220.00 117.00,209.09" stroke="#245C99" stroke-width="1" stroke-dasharray="none" fill="#245C99"/>
+<rect x="26" y="222" width="172" height="177" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="112" y="256.64" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" fill="#245C99">进程管理</text>
+<polyline points="40.00,271.00 184.00,271.00" stroke="#245C99" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="112" y="301.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">进程与线程</text>
+<text x="112" y="340.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">MLFQ 调度</text>
+<text x="112" y="379.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">抢占与提升</text>
+<polyline points="112.00,400.00 112.00,426.00" stroke="#245C99" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="107.00,415.09 112.00,426.00 117.00,415.09" stroke="#245C99" stroke-width="1" stroke-dasharray="none" fill="#245C99"/>
+<polyline points="296.00,192.00 296.00,220.00" stroke="#08796E" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="291.00,209.09 296.00,220.00 301.00,209.09" stroke="#08796E" stroke-width="1" stroke-dasharray="none" fill="#08796E"/>
+<rect x="210" y="222" width="172" height="177" rx="8" fill="#E2F5F0" stroke="#08796E" stroke-width="1.7"/>
+<text x="296" y="256.64" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" fill="#08796E">内存管理</text>
+<polyline points="224.00,271.00 368.00,271.00" stroke="#08796E" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="296" y="301.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">惰性分配</text>
+<text x="296" y="340.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">COW 与零页</text>
+<text x="296" y="379.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">Clock 置换</text>
+<polyline points="296.00,400.00 296.00,426.00" stroke="#08796E" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="291.00,415.09 296.00,426.00 301.00,415.09" stroke="#08796E" stroke-width="1" stroke-dasharray="none" fill="#08796E"/>
+<polyline points="480.00,192.00 480.00,220.00" stroke="#9B5714" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="475.00,209.09 480.00,220.00 485.00,209.09" stroke="#9B5714" stroke-width="1" stroke-dasharray="none" fill="#9B5714"/>
+<rect x="394" y="222" width="172" height="177" rx="8" fill="#FFF3DD" stroke="#9B5714" stroke-width="1.7"/>
+<text x="480" y="256.64" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" fill="#9B5714">进程通信</text>
+<polyline points="408.00,271.00 552.00,271.00" stroke="#9B5714" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="480" y="301.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">阻塞式管道</text>
+<text x="480" y="340.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">原子短写</text>
+<text x="480" y="379.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">匿名共享内存</text>
+<polyline points="480.00,400.00 480.00,426.00" stroke="#9B5714" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="475.00,415.09 480.00,426.00 485.00,415.09" stroke="#9B5714" stroke-width="1" stroke-dasharray="none" fill="#9B5714"/>
+<polyline points="664.00,192.00 664.00,220.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="659.00,209.09 664.00,220.00 669.00,209.09" stroke="#526980" stroke-width="1" stroke-dasharray="none" fill="#526980"/>
+<rect x="578" y="222" width="172" height="177" rx="8" fill="#EFF3F7" stroke="#526980" stroke-width="1.7"/>
+<text x="664" y="256.64" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" fill="#526980">文件系统</text>
+<polyline points="592.00,271.00 736.00,271.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="664" y="301.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">多级目录</text>
+<text x="664" y="340.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">LRU 缓存</text>
+<text x="664" y="379.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">事务日志</text>
+<polyline points="664.00,400.00 664.00,426.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="659.00,415.09 664.00,426.00 669.00,415.09" stroke="#526980" stroke-width="1" stroke-dasharray="none" fill="#526980"/>
+<polyline points="848.00,192.00 848.00,220.00" stroke="#704CA0" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="843.00,209.09 848.00,220.00 853.00,209.09" stroke="#704CA0" stroke-width="1" stroke-dasharray="none" fill="#704CA0"/>
+<rect x="762" y="222" width="172" height="177" rx="8" fill="#F0ECF9" stroke="#704CA0" stroke-width="1.7"/>
+<text x="848" y="256.64" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" fill="#704CA0">设备 I/O</text>
+<polyline points="776.00,271.00 920.00,271.00" stroke="#704CA0" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="848" y="301.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">请求排队</text>
+<text x="848" y="340.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">同块读合并</text>
+<text x="848" y="379.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">批量通知</text>
+<polyline points="848.00,400.00 848.00,426.00" stroke="#704CA0" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="843.00,415.09 848.00,426.00 853.00,415.09" stroke="#704CA0" stroke-width="1" stroke-dasharray="none" fill="#704CA0"/>
+<rect x="26" y="428" width="908" height="49" rx="8" fill="#EFF3F7" stroke="#526980" stroke-width="1.7"/>
+<text x="480.0" y="460.42" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#526980">上下文切换    ·    等待队列    ·    同步互斥    ·    运行数据采集</text>
+<polyline points="480.00,490.00 480.00,519.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="475.00,508.09 480.00,519.00 485.00,508.09" stroke="#526980" stroke-width="1" stroke-dasharray="none" fill="#526980"/>
+<rect x="10" y="521" width="940" height="78" rx="8" fill="#ECF7F4" stroke="#C6D4E2" stroke-width="1.7"/>
+<text x="480" y="552.56" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#08796E">RustSBI     /     Sv39     /     PLIC     /     VirtIO</text>
+<text x="480" y="585.56" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#183550">QEMU virt     ·     单核 RISC-V 64</text>
+</svg>

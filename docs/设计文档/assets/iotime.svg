@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="532" viewBox="0 0 960 532"><title>128 KiB 写入窗口的耗时（ms）</title>
+<rect x="0" y="0" width="960" height="532" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.7"/>
+<text x="14" y="32.28" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="700" fill="#183550">128 KiB 写入窗口的耗时（ms）</text>
+<polyline points="262.00,92.00 262.00,490.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="262.0" y="73.48" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#526980">0</text>
+<polyline points="399.50,92.00 399.50,490.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="399.5" y="73.48" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#526980">100</text>
+<polyline points="537.00,92.00 537.00,490.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="537.0" y="73.48" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#526980">200</text>
+<polyline points="674.50,92.00 674.50,490.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="674.5" y="73.48" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#526980">300</text>
+<polyline points="812.00,92.00 812.00,490.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="812.0" y="73.48" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#526980">400</text>
+<text x="244" y="128.56" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" fill="#183550">单逻辑核 · 模式 A</text>
+<rect x="262" y="107" width="278.82951249999996" height="28" rx="0" fill="#245C99" stroke="none" stroke-width="1.7"/>
+<polyline points="535.69,121.00 547.43,121.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="535.69,113.00 535.69,129.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="547.43,113.00 547.43,129.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="940" y="128.92" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">202.785</text>
+<text x="244" y="195.56" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" fill="#183550">单逻辑核 · 模式 B</text>
+<rect x="262" y="174" width="333.34406875" height="28" rx="0" fill="#08796E" stroke="none" stroke-width="1.7"/>
+<polyline points="576.63,188.00 621.89,188.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="576.63,180.00 576.63,196.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="621.89,180.00 621.89,196.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="940" y="195.92" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#08796E">242.432</text>
+<text x="244" y="262.56" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" fill="#183550">单逻辑核 · 模式 C</text>
+<rect x="262" y="241" width="406.2649937500001" height="28" rx="0" fill="#9B5714" stroke="none" stroke-width="1.7"/>
+<polyline points="647.46,255.00 689.38,255.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="647.46,247.00 647.46,263.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="689.38,247.00 689.38,263.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="940" y="262.92" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#9B5714">295.465</text>
+<text x="244" y="329.56" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" fill="#183550">双逻辑核 · 模式 A</text>
+<rect x="262" y="308" width="428.41225625" height="28" rx="0" fill="#245C99" stroke="none" stroke-width="1.7"/>
+<polyline points="687.49,322.00 722.36,322.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="687.49,314.00 687.49,330.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="722.36,314.00 722.36,330.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="940" y="329.92" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">311.573</text>
+<text x="244" y="396.56" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" fill="#183550">双逻辑核 · 模式 B</text>
+<rect x="262" y="375" width="343.79791875" height="28" rx="0" fill="#08796E" stroke="none" stroke-width="1.7"/>
+<polyline points="592.66,389.00 616.29,389.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="592.66,381.00 592.66,397.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="616.29,381.00 616.29,397.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="940" y="396.92" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#08796E">250.035</text>
+<text x="244" y="463.56" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" fill="#183550">双逻辑核 · 模式 C</text>
+<rect x="262" y="442" width="314.7995125" height="28" rx="0" fill="#9B5714" stroke="none" stroke-width="1.7"/>
+<polyline points="571.44,456.00 586.44,456.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="571.44,448.00 571.44,464.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="586.44,448.00 586.44,464.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="940" y="463.92" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#9B5714">228.945</text>
+<text x="15" y="522.12" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="400" fill="#526980">每组 10 轮，条形长度为中位数，误差线为第 25 至第 75 百分位。</text>
+</svg>

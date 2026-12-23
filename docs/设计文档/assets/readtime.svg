@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="532" viewBox="0 0 960 532"><title>同一冷块的并发读取总耗时（ms）</title>
+<rect x="0" y="0" width="960" height="532" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.7"/>
+<text x="14" y="32.28" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="700" fill="#183550">同一冷块的并发读取总耗时（ms）</text>
+<polyline points="262.00,92.00 262.00,490.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="262.0" y="73.48" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#526980">0</text>
+<polyline points="340.57,92.00 340.57,490.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="340.57142857142856" y="73.48" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#526980">0.5</text>
+<polyline points="419.14,92.00 419.14,490.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="419.1428571428571" y="73.48" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#526980">1</text>
+<polyline points="497.71,92.00 497.71,490.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="497.7142857142857" y="73.48" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#526980">1.5</text>
+<polyline points="576.29,92.00 576.29,490.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="576.2857142857142" y="73.48" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#526980">2</text>
+<polyline points="654.86,92.00 654.86,490.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="654.8571428571429" y="73.48" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#526980">2.5</text>
+<polyline points="733.43,92.00 733.43,490.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="733.4285714285714" y="73.48" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#526980">3</text>
+<polyline points="812.00,92.00 812.00,490.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="812.0" y="73.48" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#526980">3.5</text>
+<text x="244" y="128.56" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" fill="#183550">1 个读者 · 独立读</text>
+<rect x="262" y="107" width="296.0571428571429" height="28" rx="0" fill="#245C99" stroke="none" stroke-width="1.7"/>
+<polyline points="554.21,121.00 565.44,121.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="554.21,113.00 554.21,129.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="565.44,113.00 565.44,129.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="940" y="128.92" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">1.884</text>
+<text x="244" y="195.56" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" fill="#183550">1 个读者 · 合并读</text>
+<rect x="262" y="174" width="294.8" height="28" rx="0" fill="#08796E" stroke="none" stroke-width="1.7"/>
+<polyline points="552.67,188.00 565.99,188.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="552.67,180.00 552.67,196.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="565.99,180.00 565.99,196.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="940" y="195.92" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#08796E">1.876</text>
+<text x="244" y="262.56" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" fill="#183550">2 个读者 · 独立读</text>
+<rect x="262" y="241" width="361.97857142857134" height="28" rx="0" fill="#245C99" stroke="none" stroke-width="1.7"/>
+<polyline points="619.03,255.00 645.19,255.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="619.03,247.00 619.03,263.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="645.19,247.00 645.19,263.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="940" y="262.92" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">2.303</text>
+<text x="244" y="329.56" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" fill="#183550">2 个读者 · 合并读</text>
+<rect x="262" y="308" width="349.7214285714286" height="28" rx="0" fill="#08796E" stroke="none" stroke-width="1.7"/>
+<polyline points="605.55,322.00 615.69,322.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="605.55,314.00 605.55,330.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="615.69,314.00 615.69,330.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="940" y="329.92" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#08796E">2.226</text>
+<text x="244" y="396.56" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" fill="#183550">4 个读者 · 独立读</text>
+<rect x="262" y="375" width="403.54285714285714" height="28" rx="0" fill="#245C99" stroke="none" stroke-width="1.7"/>
+<polyline points="659.49,389.00 677.53,389.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="659.49,381.00 659.49,397.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="677.53,381.00 677.53,397.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="940" y="396.92" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">2.568</text>
+<text x="244" y="463.56" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" fill="#183550">4 个读者 · 合并读</text>
+<rect x="262" y="442" width="393.64285714285717" height="28" rx="0" fill="#08796E" stroke="none" stroke-width="1.7"/>
+<polyline points="649.91,456.00 664.33,456.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="649.91,448.00 649.91,464.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="664.33,448.00 664.33,464.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="940" y="463.92" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#08796E">2.505</text>
+<text x="15" y="522.12" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="400" fill="#526980">每组 10 轮，条形长度为中位数，误差线为第 25 至第 75 百分位。</text>
+</svg>

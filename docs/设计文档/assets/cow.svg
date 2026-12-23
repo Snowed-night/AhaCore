@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="402" viewBox="0 0 960 402"><title>父子进程写时分离</title>
+<rect x="0" y="0" width="960" height="402" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.7"/>
+<rect x="14" y="10" width="456" height="375" rx="9" fill="#F8FAFC" stroke="#C6D4E2" stroke-width="1.7"/>
+<text x="242" y="53.64" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" fill="#183550">fork 后，共享只读映射</text>
+<rect x="39" y="86" width="167" height="90" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="122.5" y="123.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">父进程</text>
+<text x="122.5" y="152.84" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" fill="#183550">W=0, COW</text>
+<rect x="39" y="252" width="167" height="90" rx="8" fill="#E2F5F0" stroke="#08796E" stroke-width="1.7"/>
+<text x="122.5" y="289.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#08796E">子进程</text>
+<text x="122.5" y="318.84" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" fill="#183550">W=0, COW</text>
+<rect x="312" y="167" width="136" height="92" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="380.0" y="205.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">页帧 F</text>
+<text x="380.0" y="234.84" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" fill="#183550">引用数 2</text>
+<polyline points="206.00,131.00 312.00,189.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="300.03,188.15 312.00,189.00 304.83,179.38" stroke="#526980" stroke-width="1" stroke-dasharray="none" fill="#526980"/>
+<polyline points="206.00,297.00 312.00,235.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="305.11,244.83 312.00,235.00 300.06,236.19" stroke="#526980" stroke-width="1" stroke-dasharray="none" fill="#526980"/>
+<rect x="492" y="10" width="456" height="375" rx="9" fill="#F8FAFC" stroke="#C6D4E2" stroke-width="1.7"/>
+<text x="720" y="53.64" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" fill="#183550">子进程首次写入后</text>
+<rect x="517" y="86" width="167" height="90" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="600.5" y="123.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">父进程</text>
+<text x="600.5" y="152.84" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" fill="#183550">W=0, COW</text>
+<rect x="517" y="252" width="167" height="90" rx="8" fill="#E2F5F0" stroke="#08796E" stroke-width="1.7"/>
+<text x="600.5" y="289.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#08796E">子进程</text>
+<text x="600.5" y="318.84" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" fill="#183550">W=1</text>
+<rect x="790" y="86" width="136" height="90" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="858.0" y="123.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">页帧 F</text>
+<text x="858.0" y="152.84" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" fill="#183550">引用数 1</text>
+<polyline points="684.00,131.00 790.00,131.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="779.09,136.00 790.00,131.00 779.09,126.00" stroke="#526980" stroke-width="1" stroke-dasharray="none" fill="#526980"/>
+<rect x="790" y="252" width="136" height="90" rx="8" fill="#E2F5F0" stroke="#08796E" stroke-width="1.7"/>
+<text x="858.0" y="289.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#08796E">页帧 G</text>
+<text x="858.0" y="318.84" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" fill="#183550">引用数 1</text>
+<polyline points="684.00,297.00 790.00,297.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="779.09,302.00 790.00,297.00 779.09,292.00" stroke="#526980" stroke-width="1" stroke-dasharray="none" fill="#526980"/>
+<polyline points="857.00,176.00 857.00,251.00" stroke="#08796E" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="852.00,240.09 857.00,251.00 862.00,240.09" stroke="#08796E" stroke-width="1" stroke-dasharray="none" fill="#08796E"/>
+<text x="838" y="218.48" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#08796E">复制</text>
+</svg>

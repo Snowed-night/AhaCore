@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="598" viewBox="0 0 960 598"><title>设备发布与中断完成</title>
+<rect x="0" y="0" width="960" height="598" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.7"/>
+<rect x="17.0" y="8" width="216" height="56" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="125.0" y="43.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">调用线程</text>
+<polyline points="125.00,64.00 125.00,586.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="7 6" fill="none"/>
+<rect x="253.66666666666663" y="8" width="216" height="56" rx="8" fill="#E2F5F0" stroke="#08796E" stroke-width="1.7"/>
+<text x="361.66666666666663" y="43.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#08796E">驱动队列</text>
+<polyline points="361.67,64.00 361.67,586.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="7 6" fill="none"/>
+<rect x="490.33333333333326" y="8" width="216" height="56" rx="8" fill="#FFF3DD" stroke="#9B5714" stroke-width="1.7"/>
+<text x="598.3333333333333" y="43.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#9B5714">VirtIO 设备</text>
+<polyline points="598.33,64.00 598.33,586.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="7 6" fill="none"/>
+<rect x="727.0" y="8" width="216" height="56" rx="8" fill="#EFF3F7" stroke="#526980" stroke-width="1.7"/>
+<text x="835.0" y="43.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#526980">中断处理</text>
+<polyline points="835.00,64.00 835.00,586.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="7 6" fill="none"/>
+<polyline points="125.00,120.00 361.67,120.00" stroke="#245C99" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="350.76,125.00 361.67,120.00 350.76,115.00" stroke="#245C99" stroke-width="1" stroke-dasharray="none" fill="#245C99"/>
+<rect x="121.0" y="116" width="8" height="8" rx="0" fill="#245C99" stroke="none" stroke-width="1.7"/>
+<text x="243.33333333333331" y="104.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">登记请求与完成对象</text>
+<polyline points="361.67,192.00 598.33,192.00" stroke="#245C99" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="587.43,197.00 598.33,192.00 587.43,187.00" stroke="#245C99" stroke-width="1" stroke-dasharray="none" fill="#245C99"/>
+<rect x="357.66666666666663" y="188" width="8" height="8" rx="0" fill="#245C99" stroke="none" stroke-width="1.7"/>
+<text x="479.99999999999994" y="176.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">发布并通知</text>
+<polyline points="598.33,264.00 835.00,264.00" stroke="#245C99" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="824.09,269.00 835.00,264.00 824.09,259.00" stroke="#245C99" stroke-width="1" stroke-dasharray="none" fill="#245C99"/>
+<rect x="594.3333333333333" y="260" width="8" height="8" rx="0" fill="#245C99" stroke="none" stroke-width="1.7"/>
+<text x="716.6666666666666" y="248.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">完成并触发中断</text>
+<polyline points="835.00,336.00 361.67,336.00" stroke="#08796E" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="372.57,331.00 361.67,336.00 372.57,341.00" stroke="#08796E" stroke-width="1" stroke-dasharray="none" fill="#08796E"/>
+<rect x="831.0" y="332" width="8" height="8" rx="0" fill="#08796E" stroke="none" stroke-width="1.7"/>
+<text x="598.3333333333333" y="320.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">取回 token，回收描述符</text>
+<polyline points="361.67,408.00 125.00,408.00" stroke="#08796E" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="135.91,403.00 125.00,408.00 135.91,413.00" stroke="#08796E" stroke-width="1" stroke-dasharray="none" fill="#08796E"/>
+<rect x="357.66666666666663" y="404" width="8" height="8" rx="0" fill="#08796E" stroke="none" stroke-width="1.7"/>
+<text x="243.33333333333331" y="392.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">写入结果并唤醒线程</text>
+<polyline points="361.67,480.00 598.33,480.00" stroke="#245C99" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="587.43,485.00 598.33,480.00 587.43,475.00" stroke="#245C99" stroke-width="1" stroke-dasharray="none" fill="#245C99"/>
+<rect x="357.66666666666663" y="476" width="8" height="8" rx="0" fill="#245C99" stroke="none" stroke-width="1.7"/>
+<text x="479.99999999999994" y="464.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">继续发布待处理请求</text>
+<polyline points="125.00,552.00 361.67,552.00" stroke="#245C99" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="350.76,557.00 361.67,552.00 350.76,547.00" stroke="#245C99" stroke-width="1" stroke-dasharray="none" fill="#245C99"/>
+<rect x="121.0" y="548" width="8" height="8" rx="0" fill="#245C99" stroke="none" stroke-width="1.7"/>
+<text x="243.33333333333331" y="536.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">复查完成数</text>
+</svg>

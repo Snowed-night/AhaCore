@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="334" viewBox="0 0 960 334"><title>按空闲空间选择写者</title>
+<rect x="0" y="0" width="960" height="334" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.7"/>
+<text x="139" y="73.20" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">初始</text>
+<rect x="157" y="44" width="660" height="44" rx="0" fill="#D4F0E9" stroke="#08796E" stroke-width="1.7"/>
+<rect x="157" y="44" width="608.4375" height="44" rx="0" fill="#245C99" stroke="none" stroke-width="1.7"/>
+<text x="438" y="73.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="700" fill="#FFFFFF">已用 472 B</text>
+<text x="835" y="73.20" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="700" fill="#08796E">B 可写入</text>
+<text x="817" y="33.48" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#08796E">空闲 40 B</text>
+<text x="139" y="162.20" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">B 写入 32 B</text>
+<rect x="157" y="133" width="660" height="44" rx="0" fill="#D4F0E9" stroke="#08796E" stroke-width="1.7"/>
+<rect x="157" y="133" width="649.6875" height="44" rx="0" fill="#245C99" stroke="none" stroke-width="1.7"/>
+<text x="438" y="162.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="700" fill="#FFFFFF">已用 504 B</text>
+<text x="835" y="162.20" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="700" fill="#08796E">A 仍等待</text>
+<text x="817" y="122.48" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#08796E">空闲 8 B</text>
+<text x="139" y="251.20" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">读走 56 B</text>
+<rect x="157" y="222" width="660" height="44" rx="0" fill="#D4F0E9" stroke="#08796E" stroke-width="1.7"/>
+<rect x="157" y="222" width="577.5" height="44" rx="0" fill="#245C99" stroke="none" stroke-width="1.7"/>
+<text x="438" y="251.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="700" fill="#FFFFFF">已用 448 B</text>
+<text x="835" y="251.20" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="700" fill="#08796E">可唤醒 A</text>
+<text x="817" y="211.48" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#08796E">空闲 64 B</text>
+<text x="480" y="311.84" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" fill="#526980">管道容量 512 B。写者 A 等待 64 B，写者 B 申请写入 32 B。</text>
+</svg>

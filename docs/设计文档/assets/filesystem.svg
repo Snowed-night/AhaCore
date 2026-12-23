@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="452" viewBox="0 0 960 452"><title>文件访问的分层结构</title>
+<rect x="0" y="0" width="960" height="452" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.7"/>
+<rect x="8" y="7" width="944" height="78" rx="7" fill="#F4F7FA" stroke="#C6D4E2" stroke-width="1.7"/>
+<rect x="8" y="7" width="153" height="78" rx="7" fill="#183550" stroke="none" stroke-width="1.7"/>
+<text x="84" y="53.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">文件接口</text>
+<rect x="170.0" y="15" width="249.33333333333331" height="62" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="294.66666666666663" y="53.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">openat / chdir</text>
+<rect x="427.3333333333333" y="15" width="249.33333333333331" height="62" rx="8" fill="#E2F5F0" stroke="#08796E" stroke-width="1.7"/>
+<text x="552.0" y="53.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#08796E">read / write</text>
+<rect x="684.6666666666666" y="15" width="249.33333333333331" height="62" rx="8" fill="#FFF3DD" stroke="#9B5714" stroke-width="1.7"/>
+<text x="809.3333333333333" y="53.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#9B5714">linkat / unlinkat</text>
+<rect x="8" y="117" width="944" height="78" rx="7" fill="#F4F7FA" stroke="#C6D4E2" stroke-width="1.7"/>
+<rect x="8" y="117" width="153" height="78" rx="7" fill="#183550" stroke="none" stroke-width="1.7"/>
+<text x="84" y="163.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">目录与文件</text>
+<rect x="170.0" y="125" width="249.33333333333331" height="62" rx="8" fill="#E2F5F0" stroke="#08796E" stroke-width="1.7"/>
+<text x="294.66666666666663" y="163.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#08796E">路径分量解析</text>
+<rect x="427.3333333333333" y="125" width="249.33333333333331" height="62" rx="8" fill="#FFF3DD" stroke="#9B5714" stroke-width="1.7"/>
+<text x="552.0" y="163.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#9B5714">目录项和 inode</text>
+<rect x="684.6666666666666" y="125" width="249.33333333333331" height="62" rx="8" fill="#EFF3F7" stroke="#526980" stroke-width="1.7"/>
+<text x="809.3333333333333" y="163.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#526980">混合索引寻址</text>
+<polyline points="555.00,87.00 555.00,114.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="550.00,103.09 555.00,114.00 560.00,103.09" stroke="#526980" stroke-width="1" stroke-dasharray="none" fill="#526980"/>
+<rect x="8" y="227" width="944" height="78" rx="7" fill="#F4F7FA" stroke="#C6D4E2" stroke-width="1.7"/>
+<rect x="8" y="227" width="153" height="78" rx="7" fill="#183550" stroke="none" stroke-width="1.7"/>
+<text x="84" y="273.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">块访问</text>
+<rect x="170.0" y="235" width="249.33333333333331" height="62" rx="8" fill="#FFF3DD" stroke="#9B5714" stroke-width="1.7"/>
+<text x="294.66666666666663" y="273.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#9B5714">已提交块缓存</text>
+<rect x="427.3333333333333" y="235" width="249.33333333333331" height="62" rx="8" fill="#EFF3F7" stroke="#526980" stroke-width="1.7"/>
+<text x="552.0" y="273.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#526980">事务暂存块</text>
+<rect x="684.6666666666666" y="235" width="249.33333333333331" height="62" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="809.3333333333333" y="273.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">物理重做日志</text>
+<polyline points="555.00,197.00 555.00,224.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="550.00,213.09 555.00,224.00 560.00,213.09" stroke="#526980" stroke-width="1" stroke-dasharray="none" fill="#526980"/>
+<rect x="8" y="337" width="944" height="78" rx="7" fill="#F4F7FA" stroke="#C6D4E2" stroke-width="1.7"/>
+<rect x="8" y="337" width="153" height="78" rx="7" fill="#183550" stroke="none" stroke-width="1.7"/>
+<text x="84" y="383.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">设备接口</text>
+<rect x="170.0" y="345" width="249.33333333333331" height="62" rx="8" fill="#EFF3F7" stroke="#526980" stroke-width="1.7"/>
+<text x="294.66666666666663" y="383.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#526980">read_block</text>
+<rect x="427.3333333333333" y="345" width="249.33333333333331" height="62" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="552.0" y="383.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">write_blocks</text>
+<rect x="684.6666666666666" y="345" width="249.33333333333331" height="62" rx="8" fill="#E2F5F0" stroke="#08796E" stroke-width="1.7"/>
+<text x="809.3333333333333" y="383.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#08796E">flush</text>
+<polyline points="555.00,307.00 555.00,334.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="550.00,323.09 555.00,334.00 560.00,323.09" stroke="#526980" stroke-width="1" stroke-dasharray="none" fill="#526980"/>
+</svg>

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="408" viewBox="0 0 960 408"><title>提交、核验与成绩表更新</title>
+<rect x="0" y="0" width="960" height="408" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.7"/>
+<rect x="12" y="9" width="268" height="82" rx="8" fill="#EFF3F7" stroke="#526980" stroke-width="1.7"/>
+<text x="146.0" y="42.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#526980">上传与校验</text>
+<text x="146.0" y="71.84" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" fill="#183550">源码包或本地打包</text>
+<rect x="349" y="9" width="262" height="82" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="480.0" y="42.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">提交记录</text>
+<text x="480.0" y="71.84" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" fill="#183550">本地预评单独展示</text>
+<rect x="680" y="9" width="268" height="82" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="814.0" y="42.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">核验策略</text>
+<text x="814.0" y="71.84" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" fill="#183550">检查入队条件</text>
+<polyline points="280.00,50.00 348.00,50.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="337.09,55.00 348.00,50.00 337.09,45.00" stroke="#526980" stroke-width="1" stroke-dasharray="none" fill="#526980"/>
+<polyline points="611.00,50.00 679.00,50.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="668.09,55.00 679.00,50.00 668.09,45.00" stroke="#526980" stroke-width="1" stroke-dasharray="none" fill="#526980"/>
+<polyline points="814.00,92.00 814.00,150.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="809.00,139.09 814.00,150.00 819.00,139.09" stroke="#526980" stroke-width="1" stroke-dasharray="none" fill="#526980"/>
+<rect x="680" y="151" width="268" height="75" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="814.0" y="181.42" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">隔离复评</text>
+<text x="814.0" y="210.34" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" fill="#183550">统一镜像与基线</text>
+<polyline points="680.00,188.00 612.00,188.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="622.91,183.00 612.00,188.00 622.91,193.00" stroke="#526980" stroke-width="1" stroke-dasharray="none" fill="#526980"/>
+<rect x="349" y="151" width="262" height="75" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="480.0" y="181.42" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">逐项核对</text>
+<text x="480.0" y="210.34" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" fill="#183550">用例、得分、状态</text>
+<polyline points="349.00,188.00 281.00,188.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="291.91,183.00 281.00,188.00 291.91,193.00" stroke="#526980" stroke-width="1" stroke-dasharray="none" fill="#526980"/>
+<rect x="12" y="151" width="268" height="75" rx="8" fill="#FFF3DD" stroke="#9B5714" stroke-width="1.7"/>
+<text x="146.0" y="181.42" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#9B5714">异常记录</text>
+<text x="146.0" y="210.34" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" fill="#183550">保留明细，不计榜</text>
+<polyline points="480.00,226.00 480.00,263.00" stroke="#08796E" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="475.00,252.09 480.00,263.00 485.00,252.09" stroke="#08796E" stroke-width="1" stroke-dasharray="none" fill="#08796E"/>
+<polyline points="480.00,263.00 230.00,263.00 230.00,300.00" stroke="#08796E" stroke-width="2.3" stroke-dasharray="none" fill="none"/>
+<polygon points="225.00,289.09 230.00,300.00 235.00,289.09" stroke="#08796E" stroke-width="1" stroke-dasharray="none" fill="#08796E"/>
+<polyline points="480.00,263.00 731.00,263.00 731.00,300.00" stroke="#08796E" stroke-width="2.3" stroke-dasharray="none" fill="none"/>
+<polygon points="726.00,289.09 731.00,300.00 736.00,289.09" stroke="#08796E" stroke-width="1" stroke-dasharray="none" fill="#08796E"/>
+<rect x="12" y="301" width="436" height="95" rx="8" fill="#E2F5F0" stroke="#08796E" stroke-width="1.7"/>
+<text x="230.0" y="341.42" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#08796E">已核验功能成绩</text>
+<text x="230.0" y="370.34" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" fill="#183550">更新功能榜与课程进度</text>
+<rect x="512" y="301" width="436" height="95" rx="8" fill="#E2F5F0" stroke="#08796E" stroke-width="1.7"/>
+<text x="730.0" y="341.42" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#08796E">必做满分且性能数据有效</text>
+<text x="730.0" y="370.34" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" fill="#183550">同一基线下更新性能榜</text>
+<text x="793" y="126.48" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#526980">需要复评</text>
+</svg>

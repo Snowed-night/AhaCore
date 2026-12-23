@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="398" viewBox="0 0 960 398"><title>三级就绪队列与配额转移</title>
+<rect x="0" y="0" width="960" height="398" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.7"/>
+<rect x="65" y="18" width="196" height="77" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="163.0" y="64.42" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">Q0  ·  10 ms</text>
+<polyline points="261.00,56.00 324.00,56.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="313.09,61.00 324.00,56.00 313.09,51.00" stroke="#526980" stroke-width="1" stroke-dasharray="none" fill="#526980"/>
+<rect x="329" y="28" width="74" height="57" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="366.0" y="64.42" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">队首</text>
+<rect x="413" y="28" width="74" height="57" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="450.0" y="64.42" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">…</text>
+<rect x="497" y="28" width="74" height="57" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="534.0" y="64.42" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">队尾</text>
+<text x="600" y="63.56" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" fill="#183550">新建任务进入队尾</text>
+<polyline points="164.00,95.00 164.00,146.00" stroke="#245C99" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="159.00,135.09 164.00,146.00 169.00,135.09" stroke="#245C99" stroke-width="1" stroke-dasharray="none" fill="#245C99"/>
+<text x="181" y="125.48" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#526980">用尽本级配额</text>
+<rect x="65" y="147" width="196" height="77" rx="8" fill="#E2F5F0" stroke="#08796E" stroke-width="1.7"/>
+<text x="163.0" y="193.42" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#08796E">Q1  ·  20 ms</text>
+<polyline points="261.00,185.00 324.00,185.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="313.09,190.00 324.00,185.00 313.09,180.00" stroke="#526980" stroke-width="1" stroke-dasharray="none" fill="#526980"/>
+<rect x="329" y="157" width="74" height="57" rx="8" fill="#E2F5F0" stroke="#08796E" stroke-width="1.7"/>
+<text x="366.0" y="193.42" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#08796E">队首</text>
+<rect x="413" y="157" width="74" height="57" rx="8" fill="#E2F5F0" stroke="#08796E" stroke-width="1.7"/>
+<text x="450.0" y="193.42" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#08796E">…</text>
+<rect x="497" y="157" width="74" height="57" rx="8" fill="#E2F5F0" stroke="#08796E" stroke-width="1.7"/>
+<text x="534.0" y="193.42" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#08796E">队尾</text>
+<text x="600" y="192.56" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" fill="#183550">被抢占者保留余额回队首</text>
+<polyline points="164.00,224.00 164.00,275.00" stroke="#245C99" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="159.00,264.09 164.00,275.00 169.00,264.09" stroke="#245C99" stroke-width="1" stroke-dasharray="none" fill="#245C99"/>
+<text x="181" y="254.48" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#526980">用尽本级配额</text>
+<rect x="65" y="276" width="196" height="77" rx="8" fill="#FFF3DD" stroke="#9B5714" stroke-width="1.7"/>
+<text x="163.0" y="322.42" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#9B5714">Q2  ·  40 ms</text>
+<polyline points="261.00,314.00 324.00,314.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="313.09,319.00 324.00,314.00 313.09,309.00" stroke="#526980" stroke-width="1" stroke-dasharray="none" fill="#526980"/>
+<rect x="329" y="286" width="74" height="57" rx="8" fill="#FFF3DD" stroke="#9B5714" stroke-width="1.7"/>
+<text x="366.0" y="322.42" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#9B5714">队首</text>
+<rect x="413" y="286" width="74" height="57" rx="8" fill="#FFF3DD" stroke="#9B5714" stroke-width="1.7"/>
+<text x="450.0" y="322.42" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#9B5714">…</text>
+<rect x="497" y="286" width="74" height="57" rx="8" fill="#FFF3DD" stroke="#9B5714" stroke-width="1.7"/>
+<text x="534.0" y="322.42" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#9B5714">队尾</text>
+<text x="600" y="321.56" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" fill="#183550">用尽后在本级轮转</text>
+<polyline points="65.00,315.00 24.00,315.00 24.00,55.00 64.00,55.00" stroke="#08796E" stroke-width="2.5" stroke-dasharray="none" fill="none"/>
+<polygon points="53.09,60.00 64.00,55.00 53.09,50.00" stroke="#08796E" stroke-width="1" stroke-dasharray="none" fill="#08796E"/>
+<text x="480" y="384.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="700" fill="#08796E">全局提升时，低层就绪任务重新进入 Q0</text>
+</svg>

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="348" viewBox="0 0 960 348"><title>日志写入的持久化顺序</title>
+<rect x="0" y="0" width="960" height="348" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.7"/>
+<rect x="12" y="22" width="210" height="94" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="117.0" y="61.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">写日志区</text>
+<text x="117.0" y="90.84" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" fill="#183550">块的新内容</text>
+<polyline points="222.00,69.00 253.00,69.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="242.09,74.00 253.00,69.00 242.09,64.00" stroke="#526980" stroke-width="1" stroke-dasharray="none" fill="#526980"/>
+<polyline points="117.00,116.00 117.00,150.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="112.00,139.09 117.00,150.00 122.00,139.09" stroke="#526980" stroke-width="1" stroke-dasharray="none" fill="#526980"/>
+<rect x="32" y="152" width="170" height="52" rx="8" fill="#EFF3F7" stroke="#526980" stroke-width="1.7"/>
+<text x="117.0" y="185.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#526980">flush 1</text>
+<rect x="254" y="22" width="210" height="94" rx="8" fill="#FFF3DD" stroke="#9B5714" stroke-width="1.7"/>
+<text x="359.0" y="61.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#9B5714">写提交头</text>
+<text x="359.0" y="90.84" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" fill="#183550">目标块号与数量</text>
+<polyline points="464.00,69.00 495.00,69.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="484.09,74.00 495.00,69.00 484.09,64.00" stroke="#526980" stroke-width="1" stroke-dasharray="none" fill="#526980"/>
+<polyline points="359.00,116.00 359.00,150.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="354.00,139.09 359.00,150.00 364.00,139.09" stroke="#526980" stroke-width="1" stroke-dasharray="none" fill="#526980"/>
+<rect x="274" y="152" width="170" height="52" rx="8" fill="#EFF3F7" stroke="#526980" stroke-width="1.7"/>
+<text x="359.0" y="185.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#526980">flush 2</text>
+<rect x="496" y="22" width="210" height="94" rx="8" fill="#E2F5F0" stroke="#08796E" stroke-width="1.7"/>
+<text x="601.0" y="61.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#08796E">写目标区</text>
+<text x="601.0" y="90.84" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" fill="#183550">安装新版本</text>
+<polyline points="706.00,69.00 737.00,69.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="726.09,74.00 737.00,69.00 726.09,64.00" stroke="#526980" stroke-width="1" stroke-dasharray="none" fill="#526980"/>
+<polyline points="601.00,116.00 601.00,150.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="596.00,139.09 601.00,150.00 606.00,139.09" stroke="#526980" stroke-width="1" stroke-dasharray="none" fill="#526980"/>
+<rect x="516" y="152" width="170" height="52" rx="8" fill="#EFF3F7" stroke="#526980" stroke-width="1.7"/>
+<text x="601.0" y="185.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#526980">flush 3</text>
+<rect x="738" y="22" width="210" height="94" rx="8" fill="#EFF3F7" stroke="#526980" stroke-width="1.7"/>
+<text x="843.0" y="61.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#526980">清提交头</text>
+<text x="843.0" y="90.84" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" fill="#183550">回收日志区</text>
+<polyline points="843.00,116.00 843.00,150.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="838.00,139.09 843.00,150.00 848.00,139.09" stroke="#526980" stroke-width="1" stroke-dasharray="none" fill="#526980"/>
+<rect x="758" y="152" width="170" height="52" rx="8" fill="#EFF3F7" stroke="#526980" stroke-width="1.7"/>
+<text x="843.0" y="185.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#526980">flush 4</text>
+<polyline points="482.00,216.00 482.00,326.00" stroke="#9B5714" stroke-width="2.2" stroke-dasharray="7 6" fill="none"/>
+<text x="241" y="260.28" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="700" fill="#245C99">提交头持久化之前</text>
+<text x="241" y="306.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">没有有效提交头，保留旧版本</text>
+<text x="718" y="260.28" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="700" fill="#08796E">提交头持久化之后</text>
+<text x="718" y="306.20" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#183550">有效提交头仍存在时重放新版本</text>
+</svg>

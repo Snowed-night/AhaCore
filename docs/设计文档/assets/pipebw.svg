@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="398" viewBox="0 0 960 398"><title>4 KiB 写入请求的管道吞吐量（MiB/s）</title>
+<rect x="0" y="0" width="960" height="398" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.7"/>
+<text x="14" y="32.28" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="700" fill="#183550">4 KiB 写入请求的管道吞吐量（MiB/s）</text>
+<polyline points="262.00,92.00 262.00,356.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="262.0" y="73.48" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#526980">0</text>
+<polyline points="372.00,92.00 372.00,356.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="372.0" y="73.48" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#526980">9</text>
+<polyline points="482.00,92.00 482.00,356.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="482.0" y="73.48" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#526980">18</text>
+<polyline points="592.00,92.00 592.00,356.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="592.0" y="73.48" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#526980">27</text>
+<polyline points="702.00,92.00 702.00,356.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="702.0" y="73.48" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#526980">36</text>
+<polyline points="812.00,92.00 812.00,356.00" stroke="#C6D4E2" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="812.0" y="73.48" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#526980">45</text>
+<text x="244" y="128.56" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" fill="#183550">轮询 · 逐字节</text>
+<rect x="262" y="107" width="17.356342465989368" height="28" rx="0" fill="#526980" stroke="none" stroke-width="1.7"/>
+<polyline points="279.18,121.00 279.45,121.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="279.18,113.00 279.18,129.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="279.45,113.00 279.45,129.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="940" y="128.92" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#526980">1.42</text>
+<text x="244" y="195.56" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" fill="#183550">轮询 · 批量</text>
+<rect x="262" y="174" width="19.423045589890993" height="28" rx="0" fill="#526980" stroke="none" stroke-width="1.7"/>
+<polyline points="281.38,188.00 281.45,188.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="281.38,180.00 281.38,196.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="281.45,180.00 281.45,196.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="940" y="195.92" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#526980">1.589</text>
+<text x="244" y="262.56" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" fill="#183550">阻塞 · 逐字节</text>
+<rect x="262" y="241" width="381.2778029950351" height="28" rx="0" fill="#245C99" stroke="none" stroke-width="1.7"/>
+<polyline points="640.54,255.00 647.41,255.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="640.54,247.00 640.54,263.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="647.41,247.00 647.41,263.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="940" y="262.92" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">31.195</text>
+<text x="244" y="329.56" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" fill="#183550">阻塞 · 批量</text>
+<rect x="262" y="308" width="415.49723000476985" height="28" rx="0" fill="#08796E" stroke="none" stroke-width="1.7"/>
+<polyline points="672.09,322.00 680.86,322.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="672.09,314.00 672.09,330.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polyline points="680.86,314.00 680.86,330.00" stroke="#102B44" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<text x="940" y="329.92" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#08796E">33.995</text>
+<text x="15" y="388.12" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="400" fill="#526980">每组 10 轮，条形长度为中位数，误差线为第 25 至第 75 百分位。</text>
+</svg>

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="347" viewBox="0 0 960 347"><title>Clock 的第二次访问机会</title>
+<rect x="0" y="0" width="960" height="347" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.7"/>
+<text x="15" y="75.56" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#183550">初始状态</text>
+<rect x="173" y="37" width="181" height="62" rx="8" fill="#E2F5F0" stroke="#08796E" stroke-width="1.7"/>
+<text x="263.5" y="75.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#08796E">P0 · A=1</text>
+<rect x="368" y="37" width="181" height="62" rx="8" fill="#FFF3DD" stroke="#9B5714" stroke-width="1.7"/>
+<text x="458.5" y="75.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#9B5714">P1 · A=0</text>
+<rect x="563" y="37" width="181" height="62" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="653.5" y="75.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">P2 · A=1</text>
+<rect x="758" y="37" width="181" height="62" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="848.5" y="75.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">P3 · A=0</text>
+<polyline points="263.00,100.00 263.00,130.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="258.00,119.09 263.00,130.00 268.00,119.09" stroke="#526980" stroke-width="1" stroke-dasharray="none" fill="#526980"/>
+<text x="15" y="170.56" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#183550">清除访问位</text>
+<rect x="173" y="132" width="181" height="62" rx="8" fill="#FFF3DD" stroke="#9B5714" stroke-width="1.7"/>
+<text x="263.5" y="170.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#9B5714">P1 · A=0</text>
+<rect x="368" y="132" width="181" height="62" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="458.5" y="170.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">P2 · A=1</text>
+<rect x="563" y="132" width="181" height="62" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="653.5" y="170.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">P3 · A=0</text>
+<rect x="758" y="132" width="181" height="62" rx="8" fill="#E2F5F0" stroke="#08796E" stroke-width="1.7"/>
+<text x="848.5" y="170.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#08796E">P0 · A=0</text>
+<polyline points="263.00,195.00 263.00,225.00" stroke="#526980" stroke-width="2.2" stroke-dasharray="none" fill="none"/>
+<polygon points="258.00,214.09 263.00,225.00 268.00,214.09" stroke="#526980" stroke-width="1" stroke-dasharray="none" fill="#526980"/>
+<text x="15" y="265.56" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" fill="#183550">换出 P1 后</text>
+<rect x="173" y="227" width="181" height="62" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="263.5" y="265.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">P2 · A=1</text>
+<rect x="368" y="227" width="181" height="62" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="458.5" y="265.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">P3 · A=0</text>
+<rect x="563" y="227" width="181" height="62" rx="8" fill="#E2F5F0" stroke="#08796E" stroke-width="1.7"/>
+<text x="653.5" y="265.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#08796E">P0 · A=0</text>
+<rect x="758" y="227" width="181" height="62" rx="8" fill="#EAF2FC" stroke="#245C99" stroke-width="1.7"/>
+<text x="848.5" y="265.92" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#245C99">新页 · A=1</text>
+<text x="262" y="20.48" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="700" fill="#245C99">扫描起点</text>
+<text x="856" y="20.48" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" fill="#526980">队尾</text>
+<text x="480" y="333.84" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" fill="#526980">示例假定各页均独占页帧，发生换出后再插入新分配的页。</text>
+</svg>
