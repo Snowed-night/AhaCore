@@ -2,7 +2,7 @@
 
 本目录集中存放与学生本地评测机及完整起点包构建相关的非内核文件，与 `os/`、`easy-fs/` 解耦，方便独立审阅与回溯。
 
-学生请下载 [starters/](starters/) 中对应的 `*-judge.zip`，按[本地评测指南](../../docs/testing/local-judge-commands.md)准备依赖。在解压后的根目录执行 `make judge`、`make judge-watch` 或 `make pack`。本目录只保存评测机源码、配置和发布包，不能在此直接运行评测。
+学生请下载 [starters/](starters/) 中对应的 `*-judge.zip`，按[本地评测指南](../../docs/实验评测机/local-judge-commands.md)准备依赖。在解压后的根目录执行 `make judge`、`make judge-watch` 或 `make pack`。本目录只保存评测机源码、配置和发布包，不能在此直接运行评测。
 
 ## 目录结构
 
