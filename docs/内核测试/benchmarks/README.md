@@ -93,7 +93,7 @@ IOzone 也完成 10 次选测。Linux 的文件位于 initramfs 根文件系统�
 
 主报告引用的正式测量共 350 次 QEMU 冷启动，另有两批 Linux ABI 预跑共 50 次。缓存 I/O 控制组使用独立主机模拟测试。相应的启动记录保留测例、内核及磁盘摘要，复现目录的 `analyze.py` 从日志重建两张 CSV。rCore ch9 的文件测试超时、CosmOS 的低内存启动失败、早期 LmBench 校准超时也在归档中保留。
 
-测试于 2026-12-19 在本地 WSL2 完成，沿用学生平台的正确性通过标记、IPC 原生计数和 `perf.d` 工作负载。测例设计、移植和结果复核中的 AI 辅助工作见[开发记录](https://github.com/Snowed-night/AhaCore/blob/90e5a5d/docs/east/sources.md#ai)。
+测试于 2026-12-19 在本地 WSL2 完成，沿用学生平台的正确性通过标记、IPC 原生计数和 `perf.d` 工作负载。[AI 辅助说明](../../AI辅助说明/README.md)
 
 
 公开复现材料提供自编测例、测量适配和原始日志。重跑 Linux ABI 兼容版的精确结果需要团队保存的本地 `fd02592` 内核。原始日志复算可以直接在公开材料中完成。

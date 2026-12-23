@@ -10,3 +10,4 @@
 | [实验评测机](实验评测机/README.md) | 评测环境、分关测试、评分规则、提示与提交方式 | [本地评测指南](实验评测机/local-judge-commands.md) · [用例与指标规范](实验评测机/specs/README.md) |
 | [内核测试](内核测试/README.md) | 功能回归、算法对照、跨内核对比与 RV64 兼容性验证 | [实验测试报告](内核测试/reports/00-总览与测试结果速查.md) · [算法对照](内核测试/lab-benchmarks/README.md) · [跨内核测试](内核测试/benchmarks/README.md) |
 | [核心工作与上游来源](核心工作与上游来源/README.md) | 本队工作、上游版本、开发记录与开源许可 | [主要工作](核心工作与上游来源/README.md#主要工作) · [上游课程说明](核心工作与上游来源/learningos-course.md) |
+| [AI 辅助说明](AI辅助说明/README.md) | AI 使用范围、代码移植与实验设计取舍 | [辅助设计讨论记录](AI辅助说明/README.md#ai-辅助设计讨论记录) |
