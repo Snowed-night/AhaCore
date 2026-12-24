@@ -2,7 +2,7 @@
 
 杭州电子科技大学 · 愚人众先遣队　｜　2026 年操作系统设计赛华东区域赛 · OS 原理赛道 · 完整实验设计方向
 
-**[实验教学与评测平台](https://seclog.91666.icu:60000/?lab=proc)　[设计文档 PDF](docs/设计文档/AhaCore-设计文档.pdf)**
+**[实验教学与评测平台](https://seclog.91666.icu:60000/?lab=proc)　[设计文档 PDF](docs/设计文档/AhaCore-设计文档.pdf)     [演示视频网盘链接](https://pan.baidu.com/s/1Ra0j0_IUo4fkTyzx0I3BEA?pwd=3ynr)     [演示视频仓库路径](PPT和演示视频/实验平台演示视频.mp4)**  
 
 ## 目录
 
@@ -39,17 +39,17 @@
 
 ### 教学内核与实验设计
 
-AhaCore 使用 Rust 开发，运行于 QEMU virt 单核 RV64 平台。团队沿用 rCore 第五章的启动、分页和进程管理框架，修复了用户堆边界问题，补充了直接创建进程（`spawn`）、时间查询、Stride 调度和匿名内存映射，形成 [AhaCore 基线内核](https://github.com/Snowed-night/AhaCore/tree/main)。
+AhaCore 使用 Rust 开发，运行于 QEMU virt 单核 RV64 平台。团队沿用 rCore 第五章的启动、分页和进程管理框架，修复了用户堆边界问题，补充了直接创建进程（`spawn`）、时间查询、Stride 调度和匿名内存映射，形成 AhaCore 基线内核。
 
 后续实验依次继承上一实验的参考实现。团队在实验之间完成多线程、同步原语、文件系统和设备驱动的移植与适配，将各阶段的核心算法作为实验任务。五个实验共设 **16 个必做关卡**，既可连续开展，也可独立使用。
 
 | 实验 | 起始代码已提供 | 学生实现的核心增量 | 实验平台与配套材料 |
 | --- | --- | --- | --- |
-| [Lab 1 · 进程管理](#lab-1-进程管理) | 运行计时、RR 与 Stride 调度 | 三级就绪队列、累计用时与降级、抢占与周期性提升 | [平台](https://seclog.91666.icu:60000/?lab=proc) · [指导书](docs/实验指导书/lab1.md)<br>[题目](https://github.com/Snowed-night/AhaCore/tree/lab1) · [答案](https://github.com/Snowed-night/AhaCore/tree/lab1_answer) |
-| [Lab 2 · 内存管理](#lab-2-内存管理) | 匿名映射、独立交换盘与交换槽管理 | 惰性分配、写时复制、共享零页、Clock 页面置换 | [平台](https://seclog.91666.icu:60000/?lab=mm) · [指导书](docs/实验指导书/lab2.md)<br>[题目](https://github.com/Snowed-night/AhaCore/tree/lab2) · [答案](https://github.com/Snowed-night/AhaCore/tree/lab2_answer) |
-| [Lab 3 · 进程通信](#lab-3-进程通信) | 多线程、同步原语、文件描述符、轮询管道 | 事件驱动等待、原子短写与批量复制、匿名共享内存 | [平台](https://seclog.91666.icu:60000/?lab=ipc) · [指导书](docs/实验指导书/lab3.md)<br>[题目](https://github.com/Snowed-night/AhaCore/tree/lab3) · [答案](https://github.com/Snowed-night/AhaCore/tree/lab3_answer) |
-| [Lab 4 · 文件系统](#lab-4-文件系统) | easy-fs、镜像工具、块读写与刷盘 | 多级目录、LRU 块缓存、日志提交与崩溃恢复 | [平台](https://seclog.91666.icu:60000/?lab=fs) · [指导书](docs/实验指导书/lab4.md)<br>[题目](https://github.com/Snowed-night/AhaCore/tree/lab4) · [答案](https://github.com/Snowed-night/AhaCore/tree/lab4_answer) |
-| [Lab 5 · 设备 I/O](#lab-5-设备-io) | 外部中断、VirtIO 驱动与请求缓冲区 | 请求排队与完成处理、同块并发读取合并、批量写入与通知合并 | [平台](https://seclog.91666.icu:60000/?lab=io) · [指导书](docs/实验指导书/lab5.md)<br>[题目](https://github.com/Snowed-night/AhaCore/tree/lab5) · [答案](https://github.com/Snowed-night/AhaCore/tree/lab5_answer) |
+| [Lab 1 · 进程管理](#lab-1-进程管理) | 运行计时、RR 与 Stride 调度 | 三级就绪队列、累计用时与降级、抢占与周期性提升 | [平台](https://seclog.91666.icu:60000/?lab=proc) · [指导书](https://seclog.91666.icu:60000/guides/lab1/guide.html)<br> |
+| [Lab 2 · 内存管理](#lab-2-内存管理) | 匿名映射、独立交换盘与交换槽管理 | 惰性分配、写时复制、共享零页、Clock 页面置换 | [平台](https://seclog.91666.icu:60000/?lab=mm) · [指导书](https://seclog.91666.icu:60000/guides/lab2/guide.html)<br> |
+| [Lab 3 · 进程通信](#lab-3-进程通信) | 多线程、同步原语、文件描述符、轮询管道 | 事件驱动等待、原子短写与批量复制、匿名共享内存 | [平台](https://seclog.91666.icu:60000/?lab=ipc) · [指导书](https://seclog.91666.icu:60000/guides/lab3/guide.html)<br> |
+| [Lab 4 · 文件系统](#lab-4-文件系统) | easy-fs、镜像工具、块读写与刷盘 | 多级目录、LRU 块缓存、日志提交与崩溃恢复 | [平台](https://seclog.91666.icu:60000/?lab=fs) · [指导书](https://seclog.91666.icu:60000/guides/lab4/guide.html)<br> |
+| [Lab 5 · 设备 I/O](#lab-5-设备-io) | 外部中断、VirtIO 驱动与请求缓冲区 | 请求排队与完成处理、同块并发读取合并、批量写入与通知合并 | [平台](https://seclog.91666.icu:60000/?lab=io) · [指导书](https://seclog.91666.icu:60000/guides/lab5/guide.html)<br> |
 
 五个实验共用一套内核接口。内存管理实验区分私有映射和共享映射，进程通信实验在此基础上实现共享内存。文件系统按事务阶段组织块写入，设备驱动在同一阶段内合并通知，保留日志提交与恢复所需的刷盘顺序。
 
@@ -57,6 +57,7 @@ AhaCore 使用 Rust 开发，运行于 QEMU virt 单核 RV64 平台。团队沿�
 
 ### 实验教学与评测平台
 实验平台演示视频链接：https://pan.baidu.com/s/1Ra0j0_IUo4fkTyzx0I3BEA?pwd=3ynr
+ 也可以在仓库直接打开[演示视频](PPT和演示视频/实验平台演示视频.mp4)
 
 [实验工作台](https://seclog.91666.icu:60000/?lab=proc)将实验资料、源码提交和评测结果集中在同一页面。学生从在线指导书进入实验，在本地按关卡验证代码，再由服务器在统一环境下复评。平台分别保存功能与性能的最佳有效提交，支持从学情画像回溯到具体测试项和源码版本。
 
@@ -71,8 +72,6 @@ AhaCore 使用 Rust 开发，运行于 QEMU virt 单核 RV64 平台。团队沿�
 | 学情画像 | 根据五项实验的已核验结果展示各模块的掌握情况，关联未通过的测试项、性能薄弱项与对应提交。 |
 | 智能助教 | 支持在指导书中划词提问。助教「阿哈」结合当前章节、评测结果和学生本人的源码改动提供排查建议。 |
 | 实验报告 | 根据评测记录生成包含功能明细、性能图表和指标分析的报告，支持 Word、Markdown 和 HTML 导出。 |
-
-[实验工作台](https://seclog.91666.icu:60000/?lab=proc) · [在线指导书](https://seclog.91666.icu:60000/guides/lab2/guide.html) · [评测规则](docs/实验评测机/README.md) · [本地评测机源码](tools/local-judge/)
 
 <details>
 <summary><strong>平台展示 · 学情画像、性能排行与智能助教</strong></summary>
